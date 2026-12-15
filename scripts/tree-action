@@ -405,6 +405,49 @@ apply_rename() {
   esac
 }
 
+name_agent_task() {
+  local pane root source owner process birth status key current prompt_target='' response_key response option
+  local sep=$'\037'
+  if ! canopy_agents_enabled "$client"; then
+    sidebar_message 'tmux-canopy: enable agents with A to name a task'
+    return
+  fi
+  pane="$(pane_for_token "$1")"
+  [[ "$pane" =~ ^%[0-9]+$ ]] || return
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/../lib/agent-process.sh"
+  IFS="$sep" read -r root source owner process birth status key current < <(
+    tmux display-message -p -t "$pane" "#{pane_pid}$sep#{@tmux_canopy_agent_source}$sep#{@tmux_canopy_agent_pane_pid}$sep#{@tmux_canopy_agent_process_pid}$sep#{@tmux_canopy_agent_process_birth}$sep#{@tmux_canopy_agent_status}$sep#{@tmux_canopy_agent_task_key}$sep#{@tmux_canopy_agent_alias}"
+  )
+  if [[ ! "$key" =~ ^[a-f0-9]{64}$ || "$root" != "$owner" || "$status" == session-ended ]] ||
+      ! canopy_process_identity "$root" "$process" "$birth" "${source%-hook}"; then
+    sidebar_message 'tmux-canopy: task names need a live agent with a session report'
+    return
+  fi
+  [[ -z "$client" ]] || prompt_target="-t $(tmux_quote "$client")"
+  response_key="@tmux_canopy_name_${BASHPID}_${RANDOM}"
+  # As in the send prompt, keep pane IDs out of the substitution block.
+  # shellcheck disable=SC2064
+  trap "$(shell_join tmux set-option -gu "$response_key") 2>/dev/null || true" EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  tmux if-shell -F 1 \
+    "command-prompt -l $prompt_target -I $(tmux_quote "${current//#/##}") -p 'Task name (empty clears):' { set-option -g $response_key %1 }"
+  response="$(tmux show-option -gv "$response_key" 2>/dev/null)" || return 0
+  response=${response//[[:cntrl:]]/ }
+  response=${response:0:80}
+  option="@tmux_canopy_task_$key"
+  # A new conversation may have taken over the pane while the prompt was
+  # open. Store against the original conversation, never relabel its successor.
+  local -a save=(set-option -guq "$option")
+  if [[ "$response" == *[![:space:]]* ]]; then
+    [[ "$response" != *';' ]] || response="${response%;}\\;"
+    save=(set-option -gq "$option" "$response")
+  fi
+  tmux "${save[@]}" \; set-option -pqF -t "$pane" @tmux_canopy_agent_alias \
+    "#{?#{==:#{@tmux_canopy_agent_task_key},$key},#{$option},#{@tmux_canopy_agent_alias}}"
+}
+
 rename_token() {
   local target="$1" current object_id command label prompt_target='' scope='' response
   local response_key="@tmux_canopy_rename_${BASHPID}_${RANDOM}" scope_args=()
@@ -419,6 +462,7 @@ rename_token() {
       scope='-w'; scope_args=(-w)
       current="$(tmux display-message -p -t "$object_id" '#{window_name}' 2>/dev/null || true)"
       ;;
+    P:*) name_agent_task "$target"; return ;;
     *) sidebar_message 'tmux-canopy: select a session or window to rename'; return ;;
   esac
   # Parse a native block BEFORE substituting the response. Save its argv data
@@ -627,7 +671,10 @@ sync_window_toggle() {
 
 show_action_menu() {
   local target="$1"
-  local -a client_args
+  local -a client_args task_action=()
+  if [[ "$target" == [PW]:* ]] && canopy_agents_enabled "$client"; then
+    task_action=('Name agent task…' T "$(action_menu_command task-name "$target")")
+  fi
   [[ -n "$client" ]] && client_args=(-c "$client") || client_args=()
   case "$target" in
     S:*)
@@ -646,6 +693,7 @@ show_action_menu() {
         'Focus' f "$(action_menu_command activate "$target")" \
         'Zoom/unzoom' z "$(action_menu_command zoom "$target")" \
         'Rename' r "$(action_menu_command rename "$target")" \
+        "${task_action[@]}" \
         'Send text…' '>' "$(action_menu_command send "$target")" \
         'Move up' k "$(action_menu_command window-up "$target")" \
         'Move down' j "$(action_menu_command window-down "$target")" \
@@ -667,6 +715,7 @@ show_action_menu() {
         'Swap up' k "$(action_menu_command pane-up "$target")" \
         'Swap down' j "$(action_menu_command pane-down "$target")" \
         'Mark to move' m "$(action_menu_command move-toggle "$target")" \
+        "${task_action[@]}" \
         'Send text…' '>' "$(action_menu_command send "$target")" \
         'Break into window' b "$(action_menu_command break-window "$target")" \
         'Respawn dead pane' R "$(action_menu_command respawn "$target")" \
@@ -858,6 +907,10 @@ case "$action" in
 
   rename)
     rename_token "$token"
+    ;;
+
+  task-name)
+    name_agent_task "$token"
     ;;
 
   send)

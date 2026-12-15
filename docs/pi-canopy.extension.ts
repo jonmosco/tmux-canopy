@@ -16,7 +16,8 @@ export default function (pi: any) {
       child.on('error', () => { clearTimeout(timer); resolve(); });
       child.on('close', () => { clearTimeout(timer); resolve(); });
       child.stdin.on('error', () => {});
-      child.stdin.end(JSON.stringify({ type, session_id, ...extra }));
+      const session_name = ctx.sessionManager?.getSessionName?.();
+      child.stdin.end(JSON.stringify({ type, session_id, session_name, ...extra }));
     });
   }
 

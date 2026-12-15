@@ -45,6 +45,7 @@ $1 == "P" {
     sidebar[p]=$9; slot[p]=$10; pa[p]=$11+0; pb[p]=$12+0; pz[p]=$13+0; target[p]=$14; target_session[p]=$15
     pane_pid[p]=$17; report_source[p]=$18; report_session[p]=$19; report_pid[p]=$20; report_status[p]=$21; report_updated[p]=$22
     subagent_list[p]=$25; pane_zoomed[p]=($26+0 == 1); request_summary[p]=$27; request_command[p]=$28
+    task_alias[p]=$29; task_title[p]=$30
     if (sidebar[p] != 1 && slot[p] != 1) {
         panes[$3,++np[$3]]=p
         if (pa[p] || pb[p] || pz[p]) unread_panes[$3]++
@@ -152,6 +153,9 @@ function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,label,window_ne
                     # mark and color), working, and finished. "unknown" is not
                     # actionable and is left out of the rollup entirely.
                     label=agent_label(p)
+                    # A stale status may still belong to a live conversation.
+                    if (label != "" && report_status[p] != "session-ended")
+                        task[p]=(task_alias[p] != "" ? task_alias[p] : task_title[p])
                     load_subagents(p)
                     if (label=="approval" || sub_need[p]) { w_need[w]++; w_agent_shown[w]++ }
                     else if (label=="interrupted") { w_err[w]++; w_agent_shown[w]++ }
@@ -938,7 +942,9 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 prefix=dim dir_stem (wlast ? branch_end : branch_mid) reset " " (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
                 prefix=prefix (icon != "" && icon != " " ? icon_style(cmd, p, s) icon reset : dim window_icon reset) " " dim wi[s SUBSEP w] ":" reset
                 cmd_disp=(cmd == "" || cmd == win_names[windex] ? "" : dim " · " cmd reset)
-                if (place_labels()) {
+                if (task[p] != "") {
+                    line=quiet_pane_line(prefix, task_caption(p,cmd), (w_zoomed[w] ? " " dim "[Z]" reset : "") subagent_count(p), quiet_pane_edge(p), width-3)
+                } else if (place_labels()) {
                     line=(w == current_w && s == current_s ? bold : "") label_row(p, s, win_names[windex], !wauto[w] || tmux_names) reset
                     line=label_line(prefix, line, (w_zoomed[w] ? " " dim "[Z]" reset : "") subagent_count(p), quiet_pane_edge(p))
                 } else {
@@ -965,6 +971,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 cmd=command[p]; icon=appicon(cmd)
                 pm=(pt == del ? "✕" : pt == move ? "⇢" : p == current_p && s == current_s ? "●" : dead[p] == 1 ? "×" : " ")
                 cmd_disp=(unnamed_cmd[p] || (appearance == "quiet" && idle_shell(p, s)) ? dim cmd reset : cmd)
+                if (task[p] != "") cmd_disp=task_caption(p,cmd)
                 pane_last=(idx == win_last[windex])
                 if (appearance == "quiet") {
                     # A left-hand location dot leaves the right edge for agent
@@ -972,7 +979,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                     prefix=dim win_stem reset pane_indent (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
                     if (icon != "" && icon != " ") prefix=prefix icon_style(cmd, p, s) icon reset
                     prefix=prefix sprintf("%*s", 2 - text_width(icon == " " ? "" : icon), "") " "
-                    if (place_labels())
+                    if (place_labels() && task[p] == "")
                         line=label_line(prefix dim pi[p] ":" reset, label_pane(p, w, s), (pane_zoomed[p] ? " " dim "[Z]" reset : "") subagent_count(p), quiet_pane_edge(p))
                     else
                         line=quiet_pane_line(prefix dim pi[p] ":" reset,cmd_disp,(pane_zoomed[p] ? " " dim "[Z]" reset : "") subagent_count(p),
@@ -1011,6 +1018,7 @@ function pills_session(s, st,    wpos,w,key,wt,ppos,p,pt,shown,name,icon,mark,li
             p=panes[w,ppos]; pt="P:" p
             if (!visible_p[p]) continue
             name=(agent_view && agent_kind[p] != "" ? agent_name(agent_kind[p]) : command[p])
+            if (task[p] != "") name=task_caption(p,name)
             cmd_disp=(unnamed_cmd[p] ? dim name reset : name)
             icon=appicon(agent_view && agent_kind[p] != "" ? agent_kind[p] : command[p])
             mark=(p == current_p && s == current_s ? green "●" reset : dead[p]==1 ? dim "×" reset : " ")
@@ -1020,6 +1028,14 @@ function pills_session(s, st,    wpos,w,key,wt,ppos,p,pt,shown,name,icon,mark,li
             row(pt, edge_count(git_line(line,p,width-6), note, width-2) subagent_lines(p, sprintf("%*s", 2+text_width(icon), "")), pt ":" s)
         }
     }
+}
+function task_caption(p,program,    room,name) {
+    # Leave space for location and status. The switcher searches the full text.
+    room=width-(appearance == "classic" ? 24 : 14)
+    if (room < 6) room=6
+    name=task[p]
+    if (text_width(name)>room) name=quiet_clip(name,room-1) (icons=="ascii" ? "." : "…")
+    return name (text_width(task[p])+text_width(program)+3<=room ? dim " · " program reset : "")
 }
 function agent_badge(p, label,style,origin,word) {
     if (!agents_enabled || appearance == "pills" || appearance == "lazygit") return ""
@@ -1459,7 +1475,8 @@ END {
                 row(wt,"Window   " context (w_zoomed[w] ? " [Z]" : ""),wt)
                 for (ppos=1;ppos<=np[w];ppos++) {
                     p=panes[w,ppos]; pt="P:" p
-                    row(pt,git_line("Pane     " context "." pi[p] "  " icon_style(command[p], p, s) appicon(command[p]) reset " " command[p] (pane_zoomed[p] ? " [Z]" : "") " " useful_title(p) "  " path[p] (dead[p] == 1 ? " [exited]" : ""),p,0),pt ":" s)
+                    names=(task[p] == "" ? "" : "  " task[p] (task_title[p] != "" && task_title[p] != task[p] ? "  " task_title[p] : ""))
+                    row(pt,git_line("Pane     " context "." pi[p] "  " icon_style(command[p], p, s) appicon(command[p]) reset " " command[p] names (pane_zoomed[p] ? " [Z]" : "") " " useful_title(p) "  " path[p] (dead[p] == 1 ? " [exited]" : ""),p,0),pt ":" s)
                 }
             }
         }
@@ -1547,6 +1564,7 @@ END {
                 compact_duration=(appearance == "pills" ? pill_word(p) : appearance == "lazygit" ? quiet_mark(compact_label) : compact_label != "" && compact_label != "stale" ? agent_duration_text(p) : "")
                 w_name=(unnamed_w[key] ? dim wn[key] reset : wn[key])
                 cmd_disp=(unnamed_cmd[p] ? dim command[p] reset : command[p])
+                if (task[p] != "") cmd_disp=task_caption(p,command[p])
                 row(wt,edge_colored(git_line(dim branch reset " " (wm != " " ? mark(wm) " " : "") window_glyph window_style (appearance == "pills" || appearance == "lazygit" ? w_name : wi[key] ":" w_name) reset "  " icon_style(command[p], p, s) appicon(command[p]) reset " " cmd_disp agent_badge(p) status_mark(compact_duration) dim meta compact_path reset,p,width-7),pane_edge(unread_glyph(pa[p]||vwa[w], pb[p]||vwb[w], pz[p]||vwz[w]), p == current_p && s == current_s),width-3),wt)
                 continue
             }
@@ -1572,6 +1590,7 @@ END {
                 compact_label=agent_label(p)
                 duration=(appearance == "pills" ? pill_word(p) : appearance == "lazygit" ? quiet_mark(compact_label) : compact_label != "" && compact_label != "stale" ? agent_duration_text(p) : "")
                 display_command=(agent_view ? agent_name(agent_kind[p]) : command[p])
+                if (task[p] != "") display_command=task_caption(p,display_command)
                 cmd_disp=(unnamed_cmd[p] ? dim display_command reset : display_command)
                 icon=appicon(agent_view ? agent_kind[p] : command[p])
                 zoom_badge=(pane_zoomed[p] ? " " dim "[Z]" reset : "")

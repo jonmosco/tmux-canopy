@@ -111,7 +111,7 @@ Add `~/.tmux/plugins/tmux-canopy` to your `PATH` if you want the short `canopy` 
 | `s` / `v` | Split selected pane horizontally / vertically (inherits selected pane's directory) |
 | `t` | Create new window in the selected session (inherits selected pane's directory) |
 | `S` / `N` | Create session named for the git repo (or `session-N`) / prompt for session name |
-| `r` | Rename selected session or window |
+| `r` | Rename a session or window, or name a verified agent task on a pane row |
 | `z` | Toggle zoom (`[Z]`) on the selected pane or window |
 | `b` | Break selected pane into its own window |
 | `m` / `c` | Mark source window or pane for two-stage move or link / cancel move mode |
@@ -168,6 +168,7 @@ Pick your installed agents (or type `detected` / `all`), then restart any runnin
 
 ### What agent mode adds
 
+- **Task names:** Press `r` on an agent pane in `4` or use `a`, then `T` on a compact window. A name like `Fix sidebar flicker` follows that conversation across turns and resumes on the same tmux server. Clear the field and press Enter to use the agent's reported title again. `Ctrl-g` finds both names. [Details](docs/reference.md#agent-task-names)
 - **Status & subagents in the tree:** In the default quiet appearance, working agents show `▷` (a pulsing `●` when animation is enabled), waiting agents show `!` with the pending command or question on a dim line underneath, and folded windows/sessions roll counts up as `◆` and `▷`. Running subagents appear indented beneath their parent pane.
 - **Jump (`n`) and inline reply (`>`):** Press `n` to jump to the agent that has been waiting for you longest (or the oldest unread finished agent if none are waiting) across all sessions; repeated presses cycle to the next-longest. *(Verified reports expire after 15 minutes without an update so abandoned sessions do not stay in the queue.)* Press `>` to send a prompt or confirmation line to the selected pane without switching focus; the preview refreshes immediately.
 - **Agent filters (`4`, then `F`):** Filter by status (all, needing input, working, completed with unread notifications, or interrupted) and optionally by Git repository root. Filters stay separate from Tree filters, while `n` and `Ctrl-g` remain global.

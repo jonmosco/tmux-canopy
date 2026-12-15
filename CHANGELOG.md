@@ -6,6 +6,10 @@
 
 - Record session visits on tmux 3.7c so previous-session navigation and recent sessions work for each attached client.
 
+### Added
+
+- Name a verified agent task with `r` on a pane or `a`, then `T` on a pane or compact window. Names follow the agent session across turns and resumes on the same tmux server. `Ctrl-g` searches both manual aliases and reported session titles.
+
 ## 0.9.0 - 2026-12-15
 
 ### Fixed

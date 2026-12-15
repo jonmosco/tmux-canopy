@@ -22,12 +22,13 @@ if ((list_mode)); then
   [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]] && cfg_target=(-t "$TMUX_PANE")
   cfg_fmt="CFG${sep}#{@tmux-canopy-theme}${sep}#{@tmux_canopy_icon_theme}${sep}#{@tmux_canopy_notifications}${sep}#{@tmux_canopy_target}"
   pane_fmt="P${sep}#{pane_id}${sep}#{pane_pid}${sep}#{${clean}:pane_current_command}${sep}#{${clean}:session_name}${sep}#{window_index}${sep}#{pane_index}${sep}#{pane_dead}${sep}#{@tmux_canopy}${sep}#{@tmux_canopy_slot}${sep}#{@tmux_canopy_notice_pane_activity}${sep}#{@tmux_canopy_notice_pane_bell}${sep}#{@tmux_canopy_notice_pane_silence}${sep}#{@tmux_canopy_agent_source}${sep}#{@tmux_canopy_agent_pane_pid}${sep}#{${clean}:@tmux_canopy_agent_session}${sep}#{@tmux_canopy_agent_updated}${sep}#{@tmux_canopy_agent_process_pid}${sep}#{${clean}:@tmux_canopy_agent_process_birth}${sep}#{@tmux_canopy_agent_status}${sep}#{${clean}:@tmux_canopy_agent_summary}${sep}#{${clean}:@tmux_canopy_agent_command}${sep}#{${clean}:@tmux_canopy_agent_subagents}${sep}#{${clean}:@tmux_canopy_agent_tool}"
+  pane_fmt+="${sep}#{${clean}:@tmux_canopy_agent_alias}${sep}#{${clean}:@tmux_canopy_agent_title}"
   snapshot="$(tmux display-message -p "${cfg_target[@]}" "$cfg_fmt" \; list-panes -a -F "$pane_fmt" 2>/dev/null)" || snapshot=''
   theme='ansi' icons='unicode' notices='' active_target=''
   printf -v now '%(%s)T' -1
   declare -A seen_panes=()
   {
-    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23; do
+    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 task_alias task_title; do
       if [[ "$tag" == CFG ]]; then
         [[ -n "$f1" ]] && theme="$f1"
         [[ -n "$f2" ]] && icons="$f2"
@@ -61,6 +62,8 @@ if ((list_mode)); then
       brief='Detected'
       tool_label=''
       if ((verified_hook)); then
+        task=${task_alias:-$task_title}
+        if [[ -n "$task" && "$report_status" != session-ended ]]; then agent="$agent: $task"; fi
         age=$((now - 10#$report_updated))
         if ((age >= 0 && age <= 900)); then
           sub_need=0 sub_work=0 sub_question=0
@@ -295,9 +298,10 @@ fi
 sep=$'\037'
 clean=$'s/[\001-\037\177]/ /'
 format="#{pane_id}$sep#{pane_pid}$sep#{${clean}:pane_current_command}$sep#{${clean}:pane_current_path}$sep#{${clean}:session_name}$sep#{window_index}$sep#{${clean}:window_name}$sep#{@tmux_canopy}$sep#{@tmux_canopy_slot}$sep#{@tmux-canopy-theme}$sep#{@tmux_canopy_icon_theme}$sep#{@tmux-canopy-git-context}$sep#{@tmux_canopy_agent_source}$sep#{@tmux_canopy_agent_pane_pid}$sep#{@tmux_canopy_agent_session}$sep#{@tmux_canopy_agent_updated}$sep#{@tmux_canopy_agent_process_pid}$sep#{@tmux_canopy_agent_process_birth}$sep#{@tmux_canopy_agent_status}$sep#{@tmux_canopy_agent_summary}$sep#{@tmux_canopy_agent_command}$sep#{${clean}:@tmux_canopy_agent_tool}"
+format+="${sep}#{${clean}:@tmux_canopy_agent_alias}${sep}#{${clean}:@tmux_canopy_agent_title}"
 metadata="$(tmux display-message -p -t "$pane" "$format" 2>/dev/null)" || metadata=''
 if [[ -z "$metadata" ]]; then printf 'Pane %s is no longer available.\n' "$pane"; exit 0; fi
-IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool <<< "$metadata"
+IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool task_alias task_title <<< "$metadata"
 if [[ "$actual" != "$pane" ]]; then
   printf 'Pane %s is no longer available.\n' "$pane"; exit 0
 fi
@@ -329,6 +333,7 @@ infer_request=1
 request=''
 request_command=''
 tool_label=''
+task=''
 if [[ -z "$agent" ]]; then
   agent='Terminal'
   state='No agent'
@@ -336,6 +341,7 @@ if [[ -z "$agent" ]]; then
   infer_request=0
 fi
 if ((verified_hook)); then
+  [[ "$report_status" == session-ended ]] || task=${task_alias:-$task_title}
   printf -v now '%(%s)T' -1
   age=$((now - 10#$report_updated))
   if [[ "$kind" == opencode ]]; then trust="plugin · ${age}s"; else trust="lifecycle hook · ${age}s"; fi
@@ -404,7 +410,7 @@ if ((infer_request)); then
   tmux capture-pane -p -t "$pane" 2>/dev/null
 fi |
   CANOPY_PREVIEW_AGENT="$agent" CANOPY_PREVIEW_STATE="$state" \
-  CANOPY_PREVIEW_TOOL="$tool_label" \
+  CANOPY_PREVIEW_TOOL="$tool_label" CANOPY_PREVIEW_TASK="$task" \
   CANOPY_PREVIEW_TRUST="$trust" CANOPY_PREVIEW_PROCESS="$command" \
   CANOPY_PREVIEW_REQUEST="$request" CANOPY_PREVIEW_COMMAND="$request_command" \
   CANOPY_PREVIEW_DIRECTORY="$directory" CANOPY_PREVIEW_GIT="$git_line" \
@@ -474,6 +480,8 @@ fi |
     if (need>0 && limit-used > need) req_cost++
     identity_budget=limit-used-req_cost
     if (identity_budget<0) identity_budget=0
+    task=ENVIRON["CANOPY_PREVIEW_TASK"]
+    if (identity_budget>0 && task!="") { emit("Task: " task, ""); identity_budget-- }
     if (identity_budget>0 && trust!="") { emit(trust, dim); identity_budget-- }
     else if (identity_budget>0 && state=="No agent" && process!="") {
       emit(process, dim); identity_budget--

@@ -337,7 +337,7 @@ def report(kind, event, event_name=None):
         request = event.get('request') if isinstance(event.get('request'), dict) else {}
         if state == 'needs-input' and not any(request.get(k) for k in ('id', 'summary', 'tool')):
             return
-        event = {'session_id': event.get('session_id'), 'state': state,
+        event = {'session_id': event.get('session_id'), 'session_name': event.get('session_name'), 'state': state,
                  'tool_name': request.get('tool'), 'tool_input': {'description': request.get('summary', ''),
                  'command': request.get('command', '')}, 'error': event.get('error') or request.get('summary', ''),
                  'request': request, '_contract': True}
@@ -391,6 +391,11 @@ def report(kind, event, event_name=None):
     agent = subagent_id(kind, event, current)
     child_event = kind in ('opencode', 'agy') and bool(agent)
     if kind == 'opencode' and name == 'session.updated' and not child_event:
+        # Renaming a conversation must not renew its status or clear a request.
+        title = core.field(opencode_info(event).get('title'), 80)
+        if session == current['session'] and title and title != current['title']:
+            if core.write(dict(current, title=title)):
+                core.refresh()
         return
     # Grok can deliver a cancelled turn's report after the next prompt starts;
     # its promptId says which turn a report belongs to.
@@ -426,6 +431,12 @@ def report(kind, event, event_name=None):
     else:
         subagent_event = event
     values = dict(current)
+    if not child_event:
+        title = core.field(event.get('session_name'), 80)
+        if kind == 'opencode' and name == 'session.created':
+            title = core.field(opencode_info(event).get('title'), 80)
+        if title:
+            values['title'] = title
     values.update(source=kind + '-hook', session=stored_session, pane_pid=pid,
                   process_pid=process_pid, process_birth=process_birth,
                   subagents=next_entries(current['subagents'], agent, subagent_event, state, now))

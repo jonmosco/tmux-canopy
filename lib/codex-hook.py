@@ -200,7 +200,7 @@ def report(event):
             return
         owner_session = current["session"] or session
     else:
-        if kind == "SessionStart" and current["session"] != session:
+        if kind in ("SessionStart", "UserPromptSubmit") and current["session"] != session:
             current = {key: "" for key in fields}
         if kind not in ("SessionStart", "UserPromptSubmit") and current["session"] not in ("", session):
             return
@@ -212,6 +212,10 @@ def report(event):
             ("turn-ended", "interrupted", "session-ended"):
         return
     values = dict(current)
+    if not agent:
+        title = field(event.get("thread_name") or event.get("session_name"), 80)
+        if title:
+            values["title"] = title
     now = str(int(time.time()))
     sub_stop = kind == "SubagentStop" or (bool(agent) and kind in ("Stop", "Interrupt", "SessionEnd"))
     sub_start = kind == "SubagentStart" or (bool(agent) and kind in ("SessionStart", "UserPromptSubmit"))

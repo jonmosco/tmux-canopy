@@ -1,5 +1,6 @@
 """Shared tmux state mechanics for observational agent lifecycle reporters."""
 import fcntl
+import hashlib
 import os
 import re
 import shlex
@@ -14,7 +15,7 @@ PANE = os.environ.get("TMUX_PANE", "")
 PREFIX = "@tmux_canopy_agent_"
 FIELDS = ("source", "session", "turn", "pane_pid", "status", "tool",
           "summary", "command", "request", "updated", "process_pid",
-          "process_birth", "request_agent", "subagents")
+          "process_birth", "request_agent", "subagents", "title")
 
 
 def tmux(*args):
@@ -86,8 +87,18 @@ def write(values):
     for key in FIELDS:
         if command:
             command.append(";")
-        command += ["set-option", "-pq", "-t", PANE, PREFIX + key,
-                    str(values.get(key, ""))]
+        value = str(values.get(key, ""))
+        # tmux treats a trailing semicolon in an argv element as a separator.
+        if value.endswith(";"):
+            value = value[:-1] + r"\;"
+        command += ["set-option", "-pq", "-t", PANE, PREFIX + key, value]
+    # Manual aliases belong to a provider conversation, not a process or
+    # checkout. Resolve them inside the same batch, including on resume.
+    identity = values["source"] + SEP + values["session"]
+    key = hashlib.sha256(identity.encode()).hexdigest()
+    command += [";", "set-option", "-pq", "-t", PANE, PREFIX + "task_key", key,
+                ";", "set-option", "-pqF", "-t", PANE, PREFIX + "alias",
+                "#{@tmux_canopy_task_" + key + "}"]
     return tmux(*command).returncode == 0
 
 

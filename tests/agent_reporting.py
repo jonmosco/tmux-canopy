@@ -24,8 +24,6 @@ assert codex.core is core, "all reporters use the shared reporting module"
 def harness(kind, path="/repo"):
     written = {}
     core.PANE = "%4"
-    core.FIELDS = ("source", "session", "turn", "pane_pid", "status", "tool", "summary",
-                   "command", "request", "updated", "process_pid", "process_birth", "request_agent", "subagents")
     core.process_identity = lambda root, agent_kind="codex": (str(int(root) + 1), "123") if root in ("4000", "5000") else None
     core.refresh = lambda: None
     core.schedule_expiry = lambda *args: None
@@ -259,6 +257,11 @@ check(state["status"] == "needs-input" and state["request"] == "perm-1" and
 send("opencode", {"type": "permission.replied", "properties": {
     "sessionID": "o1", "permissionID": "other"}})
 check(state["status"] == "needs-input", "unmatched OpenCode reply does not clear pending request")
+before = dict(state)
+send("opencode", {"type": "session.updated", "properties": {"info": {"id": "o1", "title": "Fix\nlayout"}}})
+check(state == dict(before, title="Fix layout"), "OpenCode rename leaves the pending request and timestamp intact")
+send("opencode", {"type": "session.updated", "properties": {"info": {"id": "different", "title": "Wrong"}}})
+check(state["title"] == "Fix layout", "another session cannot rename this task")
 send("opencode", {"type": "permission.replied", "properties": {
     "sessionID": "o1", "permissionID": "perm-1"}})
 check(state["status"] == "working" and not state["request"], "matching OpenCode reply clears request")

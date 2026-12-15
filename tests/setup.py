@@ -138,6 +138,7 @@ with tempfile.TemporaryDirectory(prefix="canopy-setup-", ignore_cleanup_errors=T
                 signal = options.signal;
                 for (const [type, extra] of [
                     ['session.execution.started', {}],
+                    ['session.renamed', {title: 'Fix layout'}],
                     ['form.created', {form: {id: 'q', sessionID: 's', title: 'Which?'}}],
                     ['form.replied', {id: 'q', answer: 'private'}],
                     ['session.execution.succeeded', {}],
@@ -151,9 +152,10 @@ with tempfile.TemporaryDirectory(prefix="canopy-setup-", ignore_cleanup_errors=T
             stop();
             assert(signal.aborted);
             assert.deepEqual(reports.map(e => e.type), [
-                'session.next.prompted', 'question.asked', 'question.replied', 'session.idle']);
-            assert.equal(reports[1].properties.metadata.description, 'Which?');
-            assert.deepEqual(reports[2].properties, {sessionID: 's', requestID: 'q'});
+                'session.next.prompted', 'session.updated', 'question.asked', 'question.replied', 'session.idle']);
+            assert.deepEqual(reports[1].properties.info, {id: 's', title: 'Fix layout'});
+            assert.equal(reports[2].properties.metadata.description, 'Which?');
+            assert.deepEqual(reports[3].properties, {sessionID: 's', requestID: 'q'});
         """, str(plugin), env=env)
     plugin.write_text(plugin.read_text() + "\n// user change\n")
     result = run(cli, "integration", "uninstall", "opencode", env=env, ok=False)

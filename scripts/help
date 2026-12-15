@@ -149,6 +149,10 @@ help_records() {
   key 'z' 'Toggle zoom on the selected pane or window'
   key 'b' 'Break selected pane into its own window'
   key 'r' 'Rename a session or window'
+  if [[ "$agents_enabled" == on ]]; then
+    key 'r on a pane' 'Name a verified agent task. Clear the field and press Enter to remove the alias'
+    key 'a, then T' 'Name a task on a pane or window. Ctrl-g searches aliases and reported titles'
+  fi
   key '>' 'Type a line into the selected pane, such as a reply to an agent'
   key 'x, then x' 'Confirm deletion of a pane, window, session or buffer'
   key 'a, then D' 'Open diagnostics'
@@ -227,6 +231,7 @@ legend_records() {
   note 'Default selection uses a background row highlight, not an underline. An explicit selection background or reverse/solid style changes that emphasis; the green dot still marks the active location.'
   legend_item '▶ / ● green' 'Your current content pane: ▶ at the edge by default, ● by its name in quiet (> with ASCII icons). Folded branches carry ▶ (> with ASCII icons) on their folder, window or session.' green
   legend_item 'bold name' 'Current session or window.'
+  [[ "$agents_enabled" != on ]] || legend_item 'Task · agent' 'A manual alias or reported title for a verified agent session. Press r on its pane to edit the alias.'
   legend_item 'Previous / Recent' 'Ctrl-g lists up to five other sessions in visit order for this terminal, newest first.'
   legend_item '▼ / ▶' 'Open / folded branch, left of its name (▾ / ▸ in quiet and classic).'
   legend_item '📂 api' 'Folder: panes grouped by working directory. h / l fold and unfold it.'

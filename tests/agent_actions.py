@@ -63,9 +63,9 @@ try:
         socket_path = tm('display-message', '-p', '#{socket_path}')
         base = env | {'TMUX': f'{socket_path},0,0', 'TMUX_CANOPY_STATE': str(state)}
 
-        def event(payload):
+        def event(payload, pane=agent):
             result = sp.run([str(ROOT / 'scripts/agent-hook'), 'claude'], input=json.dumps(payload),
-                            env=base | {'TMUX_PANE': agent}, text=True, capture_output=True, timeout=10)
+                            env=base | {'TMUX_PANE': pane}, text=True, capture_output=True, timeout=10)
             assert result.returncode == 0, result.stderr
 
         def lines(*args, nul=True):
@@ -131,13 +131,13 @@ try:
         tm('select-pane', '-t', sidebar)
         action_env = base | {'TMUX_PANE': sidebar, 'TMUX_CANOPY_CLIENT': client_name}
 
-        def send(token, keys, label=None, script='sidebar-action'):
+        def send(token, keys, label=None, script='sidebar-action', action='send'):
             output.clear()
-            pending = sp.Popen([str(ROOT / 'scripts' / script), 'send', token], env=action_env,
+            pending = sp.Popen([str(ROOT / 'scripts' / script), action, token], env=action_env,
                                stdout=sp.PIPE, stderr=sp.PIPE)
             try:
                 if label is not None:
-                    wait(lambda: label.encode() in output, f'send prompt for {token}')
+                    wait(lambda: label.encode() in output, f'{action} prompt for {token}')
                     os.write(master, keys)
                 _, error = pending.communicate(timeout=5)
                 assert pending.returncode == 0, error
@@ -184,6 +184,45 @@ try:
         assert refresh_count() == before + 3, 'cancelled or empty prompts do not refresh the sidebar'
         assert '@tmux_canopy_send_' not in tm('show-options', '-g'), 'a cancelled prompt leaves no state'
         print('ok - window and Agents rows send to their content pane, never the sidebar; Escape and an empty line send nothing')
+
+        task_prompt = 'Task name'
+        pane_token = 'P:' + agent
+        window_token = 'W:' + tm('display-message', '-p', '-t', agent, '#{window_id}:#{session_id}')
+        event(session | {'hook_event_name': 'SessionStart', 'session_name': 'Original title'})
+        send(window_token, b"Sam's #{pane_id};\r", task_prompt, action='task-name')
+        event(session | {'hook_event_name': 'UserPromptSubmit'})
+        alias = "Sam's #{pane_id};"
+        for view in ((), ('--agents',), ('--switcher',)):
+            assert alias in lines(*view)[0], (view, lines(*view))
+        assert 'Original title' in lines('--switcher')[0]
+        second_agent = tm('new-window', '-d', '-t', 'work:', '-n', 'peer', '-P', '-F', '#{pane_id}',
+                          str(temp / 'claude') + ' 600')
+        event({'hook_event_name': 'SessionStart', 'session_id': 'peer', 'session_name': 'Fix layout'}, second_agent)
+        assert tm('display-message', '-p', '-t', second_agent, '#{pane_current_path}') == tm(
+            'display-message', '-p', '-t', agent, '#{pane_current_path}')
+        assert not tm('show-option', '-pqv', '-t', second_agent, '@tmux_canopy_agent_alias')
+        tm('resize-pane', '-t', sidebar, '-x', '24')
+        assert len(lines()[0]) <= 21 and alias in lines('--switcher')[0], lines()
+        tm('resize-pane', '-t', sidebar, '-x', '42')
+        assert tm('display-message', '-p', '-t', agent, '#{window_name}') == 'agent'
+        for args in ([pane_token], ['--list']):
+            preview = sp.check_output([str(ROOT / 'scripts/agent-preview'), *args],
+                                      env=action_env | {'FZF_PREVIEW_COLUMNS': '90'}, text=True)
+            assert alias in plain(preview), preview
+        send(pane_token, b'\x1b', task_prompt, action='rename')
+        assert alias in lines()[0]
+        event({'hook_event_name': 'SessionStart', 'session_id': 'other'})
+        assert alias not in lines('--switcher')[0] and 'Original title' not in lines('--switcher')[0]
+        event(session | {'hook_event_name': 'SessionStart'}, second_agent)
+        assert tm('show-option', '-pqv', '-t', second_agent, '@tmux_canopy_agent_alias') == alias
+        tm('kill-pane', '-t', second_agent)
+        event(session | {'hook_event_name': 'SessionStart', 'session_name': 'Renamed task'})
+        assert alias in lines()[0]
+        send(pane_token, b'\x15\r', task_prompt, action='rename')
+        assert 'Renamed task' in lines()[0] and alias not in lines('--switcher')[0], lines()
+        tm('set-option', '-p', '-t', agent, '@tmux_canopy_agent_process_birth', 'wrong')
+        assert 'Renamed task' not in lines('--switcher')[0]
+        print('ok - literal aliases follow verified sessions through turns and resume; clearing reveals the reported name')
 
         tm('set-option', '-p', '-t', reader, 'remain-on-exit', 'on')
         tm('respawn-pane', '-k', '-t', reader, 'true')

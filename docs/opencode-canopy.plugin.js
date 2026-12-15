@@ -64,6 +64,7 @@ const plugin = async ({ directory }) => ({
 // an idle notification after a failure would erase the interrupted state.
 const v2Types = new Map([
   ['session.created', 'session.created'],
+  ['session.renamed', 'session.updated'],
   ['session.deleted', 'session.deleted'],
   ['session.execution.started', 'session.next.prompted'],
   ['session.execution.succeeded', 'session.idle'],
@@ -87,7 +88,7 @@ async function observe(ctx, signal) {
     const location = event.location ?? data?.location;
     if (!type || !data || (location && location.directory !== ctx.location.directory)) continue;
     let properties = { sessionID: data.sessionID };
-    if (type === 'session.created') {
+    if (type === 'session.created' || type === 'session.updated') {
       properties.info = { id: data.sessionID, parentID: data.parentID, title: data.title };
     } else if (type === 'session.next.tool.called') {
       properties.tool = data.name;

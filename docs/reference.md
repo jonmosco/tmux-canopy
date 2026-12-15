@@ -89,7 +89,7 @@ The default binding is `prefix + T`. With tmux’s default prefix, press `Ctrl-b
 | `prefix + Space` | Cycle content layouts while leaving the sidebar fixed |
 | `m` | Mark the selected window or pane as the move source; press again to cancel |
 | `c` | Cancel move mode |
-| `r` | Rename the selected session or window |
+| `r` | Rename the selected session or window, or name a verified agent task on a pane row |
 | `>` | Type a line into the selected pane (a window row sends to its active content pane) from a tmux prompt, followed by Enter; focus stays where it is |
 | `x`, `x` | Arm and confirm deletion of the selected pane, window, session, or paste buffer within five seconds |
 | `u` | Clear notifications for the selected pane/window/session |
@@ -894,12 +894,37 @@ Agent alerts need a lifecycle adapter, since a `[process]`-only agent reports no
 
 An agent's hooks normally inherit `TMUX_PANE` from the pane the agent runs in. When it is missing, Canopy finds the pane itself rather than dropping the report. If the agent runs inside a pane, the pane is the one whose root process is an ancestor of that agent. A Claude Code background session runs outside tmux altogether, viewed from a pane by a client such as `claude attach <id>` or the original `claude --resume <id>`; its pane is the one whose `claude` resumes or attaches to the same session (an attach id may be a prefix). Only a single matching pane counts, so two clients viewing one session report to neither. Without `TMUX` either, Canopy asks the default tmux server. The usual identity checks still apply, with the pane's client as the agent process.
 
+### Agent task names
+
+When two agents share a checkout, open Agents (`4`), select a pane and press
+`r` to give its task a short name. Or choose **Name agent task** (`a`, then
+`T`) on a pane or window. On a window the action targets the active content
+pane, or the first content pane when the dock has focus. `r` on a compact
+window still renames the tmux window. Clear the field and press Enter to
+remove the alias; Esc cancels.
+
+Tree, Agents, the inspector and the agent list prefer your alias over the
+reported title. `Ctrl-g` searches both names even when the row is folded or
+the sidebar clips the label. A live, verified lifecycle report is required.
+Process detection alone cannot identify a conversation.
+
+Manual aliases are limited to 80 characters. They are shared across clients
+on this tmux server, keyed by agent kind and session ID. Resuming the same
+session restores the alias on its next report, even in another pane. A new
+session ID gets its own name. Aliases last until cleared or the server exits.
+Canopy does not rename the agent's own session or derive names from prompts.
+
+OpenCode reports session titles and renames; Pi and Oh My Pi report a name
+when their session manager provides one. Update older copies of these adapters
+to receive the new fields. Other adapters can supply `session_name` (or
+`thread_name` for Codex). If no title is available, manual aliases still work.
+
 ### Common reporter contract
 
 External integrations can report normalized state without implementing an agent-specific Canopy adapter. Send one JSON object to `scripts/agent-report` from the supported agent's process context inside its tmux pane:
 
 ```json
-{"agent":"pi","session_id":"session-123","state":"needs-input","request":{"id":"request-9","tool":"shell","summary":"Confirm command","command":"make test"}}
+{"agent":"pi","session_id":"session-123","session_name":"Fix layout","state":"needs-input","request":{"id":"request-9","tool":"shell","summary":"Confirm command","command":"make test"}}
 ```
 
 `agent` must identify a supported live process (`claude`, `codex`, `opencode`, `gemini`, `pi`, `omp`, `agy` or `antigravity`, `cursor-agent`, `copilot`, `grok`, or `hermes`), and `session_id` must remain stable for that agent session. Send `ready` to begin or replace a session, then `working`, `needs-input`, `turn-ended`, `interrupted`, or `session-ended` as lifecycle events occur. A needs-input report must include a request ID, tool, or summary. The optional request object accepts `id`, `tool`, `summary`, and `command`; Canopy bounds and sanitizes these fields. Send a later lifecycle state to clear the pending request. Reports are accepted only when `TMUX_PANE` identifies a live pane containing the matching agent process. The endpoint is observational: it cannot approve, deny, or send input to an agent. Unknown agent kinds, malformed states, stale sessions, and unverified panes are ignored.
