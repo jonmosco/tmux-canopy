@@ -1,5 +1,15 @@
 # Canopy demo storyboard and review
 
+## README and landing page still
+
+`uv run --with pillow python docs/demo/record.py --hero` regenerates
+`docs/assets/canopy-hero.png` using the recording tools below. The active pane
+shows a fictional Claude Code transcript while the real dock inspects an
+OpenCode question in a different session. Check that the question appears
+both under the selected window and in the inspector. The recording and GIF
+are temporary; only the framed PNG is needed. Open `docs/index.html` directly
+to review the page and switch between the still and the three recordings.
+
 The recorder is [`record.py`](record.py), not a mockup. It builds fictional projects and agent events on a private tmux server and records an attached client; it never records your real sessions. Keys are checked against `scripts/ui-options.sh` (`j/k`, `h/l`, `/`, `p`, `4`, `n`) and the plugin toggle (`prefix + T` in `tmux-canopy.tmux`). Keep the scenes tied to those bindings when they change.
 
 ## README preview (~18 seconds)
@@ -14,7 +24,7 @@ The recorder is [`record.py`](record.py), not a mockup. It builds fictional proj
 
 ## README tour (~41 seconds)
 
-`python3 docs/demo/record.py --demo tour` records the README hero (100 columns wide, since GitHub scales the GIF to about 830 px and text size on the page follows the column count, not agg's font size; rendered at 1.25x, and `--speed 1` plays it at real time): a fuller workspace (four sessions, multi-pane windows, three agents and two subagents) with agent mode starting off. The agents report their state before recording, so pressing `A` reveals them all at once.
+`python3 docs/demo/record.py --demo tour` records the workspace tour (100 columns wide, since GitHub scales the GIF to about 830 px and text size on the page follows the column count, not agg's font size; rendered at 1.25x, and `--speed 1` plays it at real time): a fuller workspace (four sessions, multi-pane windows, three agents and two subagents) with agent mode starting off. The agents report their state before recording, so pressing `A` reveals them all at once.
 
 | Beat | On screen | Evidence to review |
 |---|---|---|

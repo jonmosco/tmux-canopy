@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tmux-canopy — A sidebar for your tmux workspace</title>
+<meta name="description" content="Browse tmux sessions, preview panes and follow coding agents from a single docked sidebar.">
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#101217; color:#f0f4fa; font:16px/1.6 system-ui,sans-serif }
+  main, nav { width:min(1040px,92%); margin:auto }
+  nav, .links, .views { display:flex; align-items:center; gap:1.4rem; justify-content:center }
+  nav { padding:18px 0; border-bottom:1px solid #2b303b; font-size:.92rem }
+  nav strong { margin-right:auto; font:600 1rem monospace }
+  svg { vertical-align:middle; margin-right:8px; color:#97e7c1 }
+  a { color:#b9d8fc; text-decoration:none }
+  a:hover { text-decoration:underline }
+  header { text-align:center; padding:clamp(36px,6vw,78px) 0 32px }
+  h1 { font-size:clamp(2rem,7vw,4.6rem); line-height:1.1; letter-spacing:-.055em; margin:0 }
+  p { color:#bac3d1 }
+  header p { font-size:clamp(1rem,2vw,1.26rem); max-width:670px; margin:18px auto 24px }
+  .primary { color:#0e2120; background:#97e7c1; border-radius:8px; padding:10px 20px; font-weight:650 }
+  img { display:block; width:100%; border-radius:12px }
+  .views { gap:.4rem; margin:16px 0 40px; flex-wrap:wrap }
+  button { border:0; background:none; cursor:pointer; color:#bac3d1; border-radius:7px; font:inherit; font-size:.9rem; padding:7px 14px }
+  button:hover, button[aria-pressed=true] { color:#97e7c1; background:#203433 }
+  article { border:1px solid #313742; border-radius:12px; padding:22px }
+  h2, h3, article p { margin:0 0 .4em }
+  section { margin:44px auto 72px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:16px }
+  code, kbd { font: .94em ui-monospace,monospace; color:#b9d8fc }
+  pre { padding:18px; background:#1c212b; border-radius:8px; overflow:auto }
+  @media(max-width:520px) { nav { gap:.7rem } nav strong { font-size:.85rem } button { padding:6px } }
+</style>
+<nav>
+  <strong><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="1" y="3" width="22" height="18" rx="3"/><path d="M10 3v18M4 8h3m-3 4h3m-3 4h3"/></svg>tmux-canopy</strong>
+  <a href="https://github.com/jonmosco/tmux-canopy/blob/main/docs/reference.md">Reference</a>
+  <a href="https://github.com/jonmosco/tmux-canopy">GitHub ↗</a>
+</nav>
+<main>
+  <header>
+    <h1>tmux-canopy</h1>
+    <p>Every session, window, and pane in one tmux sidebar. Follow Claude Code, Codex, and OpenCode across projects and reply to a waiting agent without switching windows.</p>
+    <div class="links"><a class="primary" href="#install">Get started →</a><a href="https://github.com/jonmosco/tmux-canopy#ai-agent-monitoring">Set up agents ↗</a></div>
+  </header>
+  <a id="full" href="assets/canopy-hero.png" aria-label="Open full-size preview">
+    <img id="preview" src="assets/canopy-hero.png" alt="Canopy shows Claude Code subagents and an OpenCode question about caching beside the active login task.">
+  </a>
+  <div class="views" role="group" aria-label="Choose a demo">
+    <button aria-pressed="true" data-file="hero.png">Overview</button>
+    <button aria-pressed="false" data-file="tour.gif">Workspace tour</button>
+    <button aria-pressed="false" data-file="demo.gif">Agent workflow</button>
+    <button aria-pressed="false" data-file="walkthrough.gif">Full walkthrough</button>
+  </div>
+  <div class="grid">
+    <article><h3>Find a pane</h3><p>Press <kbd>Ctrl-g</kbd> to search across sessions, even inside folded branches. Recent sessions appear first.</p></article>
+    <article><h3>Inspect a request</h3><p>With agent hooks installed, press <kbd>n</kbd> to jump to the longest-waiting agent or <kbd>i</kbd> to inspect a selected request.</p></article>
+    <article><h3>Follow your work</h3><p>The dock moves with you across windows. Press <kbd>prefix + Alt-s</kbd> to return to your previous session.</p></article>
+    <article><h3>Preview before switching</h3><p>Press <kbd>p</kbd> to see a pane’s output in the drawer. Press <kbd>Shift-p</kbd> for a larger, scrollable view.</p></article>
+  </div>
+  <section id="install">
+    <h2>Quick start</h2>
+    <p>On macOS or Linux with tmux, fzf, and Bash 4.4+, add this line to <code>~/.tmux.conf</code> before TPM starts:</p>
+    <pre><code>set -g @plugin 'jonmosco/tmux-canopy'</code></pre>
+    <p>Reload your configuration, press <kbd>prefix + I</kbd> to install, then <kbd>prefix + T</kbd> to open Canopy. The default tmux prefix is <kbd>Ctrl-b</kbd>.</p>
+    <a href="https://github.com/jonmosco/tmux-canopy#quick-start">Requirements and manual installation →</a>
+  </section>
+</main>
+<script>
+  const preview = document.querySelector('#preview')
+  const overview = preview.alt
+  const buttons = document.querySelectorAll('.views button')
+  for (const button of buttons) {
+    button.onclick = () => {
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+      preview.src = 'assets/canopy-' + button.dataset.file
+      preview.alt = button === buttons[0] ? overview : 'Canopy: ' + button.textContent
+      document.querySelector('#full').href = preview.src
+    }
+  }
+</script>
+</html>

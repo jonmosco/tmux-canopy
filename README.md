@@ -2,17 +2,21 @@
 
 [![Release](https://img.shields.io/github/v/release/jonmosco/tmux-canopy?sort=semver)](https://github.com/jonmosco/tmux-canopy/releases/latest) [![Test](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml/badge.svg)](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml)
 
-**A native sidebar for your tmux workspace, with optional AI agent monitoring.**
+**One sidebar for every tmux session, window, and pane.** See what Claude Code, Codex, and OpenCode are doing, inspect a pending question, and reply without leaving your editor.
 
-Canopy puts every session, window, and pane of the tmux workspace you already have into one persistent, foldable sidebar (or an on-demand popup). Search with `/` or jump anywhere with `Ctrl-g`, preview panes live, split and move windows or panes across sessions, and manage pane-attributed processes (`2`) or paste buffers (`3`). As you switch windows and sessions, the docked sidebar follows you cleanly while preserving your selection, folded branches, and content-pane geometry.
+[Quick start](#quick-start) · [Agent setup](#ai-agent-monitoring) · [Watch the demos](#preview) · [Reference](docs/reference.md)
 
-Canopy runs on tmux hooks with Bash, `awk`, and `fzf`, with no daemon or compiled binary. It watches the agents you start yourself and never launches or manages them.
+[![Canopy in tmux: Claude Code works on login rate limits while the sidebar shows its subagents, a Codex pane and an OpenCode question about caching.](docs/assets/canopy-hero.png)](docs/assets/canopy-hero.png)
 
-Press `A` to detect running coding agents. With optional lifecycle adapters installed through `canopy setup`, press `n` to jump to the longest-waiting agent, inspect its request with `i`, or send a reply with `>` without leaving your current pane.
+Open the dock with `prefix + T` and jump anywhere with `Ctrl-g`. Agent monitoring is optional: press `A` for process detection and run `canopy setup` for lifecycle reports. Canopy uses tmux hooks, Bash, `awk`, and `fzf`, with no daemon.
 
 ## Preview
 
+<details>
+<summary><strong>Workspace tour (navigation, folding, and agent mode)</strong></summary>
+
 [![Canopy tour: dock the sidebar beside Neovim, walk a four-session tree with j and k, jump between windows with Enter or by clicking the status-line tabs while the tree follows, fold branches, and turn agent mode on and off with A](docs/assets/canopy-tour.gif?v=13)](docs/assets/canopy-tour.gif?v=13)
+</details>
 
 <details>
 <summary><strong>Agent workflow (questions, inline reply, and jumping to a waiting agent)</strong></summary>

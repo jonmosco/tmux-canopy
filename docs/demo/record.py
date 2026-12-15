@@ -52,9 +52,13 @@ def main():
     parser.add_argument('--theme', default='dracula')
     parser.add_argument('--poster', type=float, default=7.5, help='preview GIF time in seconds for the still')
     parser.add_argument('--demo', choices=('both', 'preview', 'walkthrough', 'tour'), default='both')
+    parser.add_argument('--hero', action='store_true', help='frame the agent inspector for the README (requires Pillow)')
     parser.add_argument('--speed', type=float, default=None, help='GIF playback speed (the tour defaults to 1.25)')
     parser.add_argument('--smoke', action='store_true', help='run attached PTY actions and assertions without agg')
     args = parser.parse_args()
+    if args.hero:
+        args.demo = 'preview'
+        args.theme = 'kanagawa'
     if args.demo == 'both':
         extra = ['--smoke'] if args.smoke else []
         for demo in ('preview', 'walkthrough'):
@@ -73,7 +77,7 @@ def main():
     # (10 for status-left plus editor/api/server/release). The longest caption is 48,
     # so under 100 columns tmux starts truncating them and the status-line click
     # stops landing on the tab it aims at.
-    cols = 100 if args.demo == 'tour' else COLS
+    cols = 98 if args.hero else 100 if args.demo == 'tour' else COLS
     required = ('tmux', 'fzf', 'git', 'asciinema') if args.smoke else ('tmux', 'fzf', 'git', 'asciinema', 'agg')
     for tool in required:
         if not shutil.which(tool):
@@ -92,6 +96,8 @@ def main():
     cast, gif = output / f'{name}.cast', output / f'{name}.gif'
 
     with tempfile.TemporaryDirectory(prefix='canopy-demo-') as directory:
+        if args.hero:
+            cast, gif = Path(directory) / 'hero.cast', Path(directory) / 'hero.gif'
         home = Path(directory).resolve() / 'home'
         bin_dir = Path(directory) / 'bin'
         for path in (home / 'acme-api' / 'src' / 'auth',
@@ -216,6 +222,33 @@ def main():
 
  \033[38;5;173m⏺\033[0m Updating src/pages/settings.tsx
  \033[38;5;173m⏺\033[0m Running the component tests…''', f'exec {bin_dir}/claude 3600')
+        if args.hero:
+            api_agent = program('login', '''
+  \033[38;5;173m✻\033[0m \033[1mClaude Code\033[0m   \033[2macme-api · main\033[0m
+
+  \033[36m❯ Add rate limiting to the login endpoint.\033[0m
+    Keep the existing session flow intact.
+
+  \033[38;5;173m●\033[0m \033[1mExplore\033[0m  Trace the login flow
+    \033[2m└─ Reading src/auth/login.ts\033[0m
+  \033[38;5;173m●\033[0m \033[1mPlan\033[0m     Check retry behavior
+    \033[2m└─ Reviewing integration tests\033[0m
+
+  \033[32m●\033[0m Read  src/auth/limiter.ts
+  \033[32m●\033[0m Edit  src/auth/login.ts  \033[32m+6\033[0m \033[31m−1\033[0m
+
+  \033[2m  10   export async function login(req) {\033[0m
+  \033[32m+ 11     const allowed = await checkRateLimit(
+  + 12       req.ip, { maxAttempts: 5 }
+  + 13     );
+  + 14     if (!allowed) {
+  + 15       return { status: 429 };
+  + 16     }\033[0m
+
+  \033[36m●\033[0m Bash  npm test -- login
+    \033[2m└─ Running integration tests…\033[0m
+
+  \033[38;5;173m✻ Working…\033[0m''', f'exec {bin_dir}/claude 3600')
         cache_agent = program('cache-agent', '''
  \033[36m▣\033[0m \033[1mOpenCode\033[0m \033[2m(demo)\033[0m
 
@@ -293,7 +326,8 @@ set -g @tmux-canopy-icon-theme nerdfont
 set -g @tmux-canopy-agents {agents_default}
 set -g @tmux-canopy-width {sidebar_width}
 set -g @tmux-canopy-preview-height 30%
-set -g @tmux-canopy-animate on
+set -g @tmux-canopy-animate {'off' if args.hero else 'on'}
+set -g @tmux-canopy-density {'detailed' if args.hero else 'normal'}
 set -g @tmux-canopy-alerts {alerts_mode}
 set -g @tmux-canopy-appearance quiet
 set -g @tmux-canopy-git-context branch
@@ -318,8 +352,13 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                 billing = tm('new-session', '-d', '-s', 'billing', '-n', 'webhooks',
                              '-c', str(home / 'projects' / 'payments'),
                              '-P', '-F', '#{pane_id}', billing_agent)
-                tm('select-window', '-t', 'acme-api:0')
-                tm('select-pane', '-t', editor)
+                if args.hero:
+                    tm('new-window', '-d', '-t', 'acme-web:', '-n', 'settings',
+                       '-c', str(home / 'acme-web' / 'src' / 'pages'), web_agent)
+                    tm('new-window', '-d', '-t', 'billing:', '-n', 'tests',
+                       '-c', str(home / 'projects' / 'payments' / 'tests'), shell)
+                tm('select-window', '-t', api if args.hero else editor)
+                tm('select-pane', '-t', api if args.hero else editor)
                 tm('set-option', '-g', '@demo_caption', f'{key}prefix T{plain}  open Canopy beside Neovim')
                 for _ in range(60):
                     if tm('display-message', '-p', '-t', editor, '#{pane_current_command}') in ('nvim', 'vim') and \
@@ -526,13 +565,25 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                                                    'questions': [{'question': 'Use Redis or memory cache?'}]}})
                 time.sleep(.9)
 
-                caption(f'{key}i{plain}  inspect question & git diff without leaving Neovim')
-                keys('j', 'j', 'j', pause=.22)
+                caption(f'{key}>{plain} reply inline    {key}n{plain} jump to agent' if args.hero else
+                        f'{key}i{plain}  inspect question & git diff without leaving Neovim')
+                if not args.hero:
+                    keys('j', pause=.22)
+                else:
+                    keys('C-r', pause=.5)
+                keys('j', 'j', pause=.22)
                 keys('i', pause=.25)
                 time.sleep(2.4)
                 inspector_view = tm('capture-pane', '-p', '-t', sidebar)
                 if 'Agent inspector' not in inspector_view or 'Use Redis or memory cache?' not in inspector_view or '(+' not in inspector_view:
                     raise RuntimeError(f'inspector label/question/diff did not appear:\n{inspector_view}')
+
+                if args.hero:
+                    control('detach-client', '-t', control_client)
+                    recorder.wait(timeout=20)
+                    if not args.smoke:
+                        render_hero(cast, gif, args, output / 'canopy-hero.png', (directory, real_home, str(ROOT)))
+                    return
 
                 caption(f'{key}>{plain}  reply inline without switching sessions')
                 keys('>', pause=.25)
@@ -768,6 +819,42 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
         sp.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(args.poster), '-i', str(gif),
                 '-frames:v', '1', str(png)], check=True)
         print(f'wrote {png}')
+
+
+def render_hero(cast, gif, args, output, forbidden):
+    from PIL import Image, ImageDraw, ImageFilter
+
+    # Stop before the detach sequence, while the inspector is open.
+    lines = cast.read_text().splitlines()
+    end = next(i for i in range(len(lines)-1, 0, -1) if '\\u001b[?1l' in lines[i])
+    trimmed = '\n'.join(lines[:end]) + '\n'
+    if any(path in trimmed for path in forbidden):
+        raise RuntimeError('private path leaked into hero recording')
+    cast.write_text(trimmed)
+    sp.run(['agg', '--quiet', '--font-family', args.font_family, '--font-size', '32',
+            '--line-height', '1.12', '--theme', args.theme, '--fps-cap', '3',
+            str(cast), str(gif)], check=True)
+    with Image.open(gif) as frames:
+        frames.seek(frames.n_frames - 1)
+        terminal = frames.convert('RGB')
+    w, h = terminal.size
+    # Slightly soften the content pane so the dock is the focal point.
+    split = round(w * 43 / 98)
+    terminal.paste(terminal.crop((split, 0, w, h-40)).filter(ImageFilter.GaussianBlur(1)), (split, 0))
+    frame = Image.new('RGB', (w+36, h+82), terminal.getpixel((0, 0)))
+    frame.paste(terminal, (18, 70))
+    draw = ImageDraw.Draw(frame)
+    draw.rectangle((0, 0, frame.width, 54), '#11111b')
+    for x, color in zip((32, 68, 104), ('#ff605c', '#ffbd44', '#00ca4e')):
+        draw.ellipse((x-10, 17, x+10, 37), color)
+    mask = Image.new('L', frame.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, frame.width-1, frame.height-1), 25, fill=255)
+    poster = Image.new('RGB', (frame.width+128, frame.height+136), '#c9e3f6')
+    shadow = Image.new('L', poster.size)
+    shadow.paste(155, (64, 86), mask)
+    poster.paste('#16233e', (0, 0, *poster.size), shadow.filter(ImageFilter.GaussianBlur(32)))
+    poster.paste(frame, (64, 60), mask)
+    poster.save(output)
 
 
 if __name__ == '__main__':
