@@ -282,6 +282,10 @@ def main():
             third = tm('new-session', '-d', '-s', 'third', '-P', '-F', '#{session_id}', 'sleep 600')
             tm('switch-client', '-c', client, '-t', third)
             tm('switch-client', '-c', other_client, '-t', third)
+            visits = tm('show-options', '-gqv', '@tmux_canopy_session_history').split()
+            for tty, previous in ((client, session_a), (other_client, session_c)):
+                assert [v for v in visits if v.startswith(tty + '=')][:2] == [
+                    f'{tty}={third}', f'{tty}={previous}'], visits
             run('navigate', client, 'last-session')
             assert current()[0] == session_a
             run('navigate', other_client, 'last-session')

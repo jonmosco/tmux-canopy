@@ -320,7 +320,9 @@ exec {shlex.quote(fzf)} --bind {shlex.quote('alt-z:execute-silent(' + probe_comm
             def exit_ui():
                 if not sidebars():
                     return True
-                tm('send-keys', '-t', sidebar, 'C-q')
+                # fzf can miss a quit during the probe, or finish quitting
+                # between list-panes and this retry. Verify removal above.
+                tm('send-keys', '-t', sidebar, 'C-q', check=False)
                 return False
             wait(exit_ui, 'owner UI exit frees dock')
             sidebar = open_dock(guest, second)

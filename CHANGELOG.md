@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Record session visits on tmux 3.7c so previous-session navigation and recent sessions work for each attached client.
+
 ## 0.9.0 - 2026-12-15
 
 ### Fixed

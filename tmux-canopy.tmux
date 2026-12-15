@@ -246,11 +246,14 @@ any_sidebar_event="#{S:#{W:#{P:#{?#{==:#{@tmux_canopy},1},1,}}}}"
 # hook's client, not client_tty: with linked sessions tmux may format the
 # latter against a different attached client. No shell runs to record a visit.
 history_option=@tmux_canopy_session_history
-history_id='#{s/[^0-9]//:hook_session}'
+# tmux 3.7c supplies hook_client but no hook_session for client events.
+# The hook's target session is available on both 3.7c and 3.8.
+history_id='#{s/[^0-9]//:session_id}'
 canopy_queue set-hook -g 'client-session-changed[9000]' \
-  "set-option -gF $history_option '#{hook_client}=#{hook_session} #{s|#{hook_client}=.${history_id} ||:$history_option}'"
+  "set-option -gF $history_option '#{hook_client}=#{session_id} #{s|#{hook_client}=.${history_id} ||:$history_option}'"
 canopy_queue set-hook -g 'client-detached[9000]' \
   "set-option -gF $history_option '#{s|#{hook_client}=[^ ]+ ||:$history_option}'"
+history_id='#{s/[^0-9]//:hook_session}'
 canopy_queue set-hook -g 'session-closed[9000]' \
   "set-option -gF $history_option '#{s|[^ ]+=.${history_id} ||:$history_option}'"
 # Both scripts have nothing to do without a sidebar (follow and refresh-sidebar

@@ -223,16 +223,26 @@ def main():
             # *next* Ctrl-r; otherwise that startup reload may paint over it.
             focus = tm('display-message', '-p', '-t', a,
                        '#{session_id}|#{window_id}|#{pane_id}')
+            loaded = None
             while True:
                 pending, _, location = tm('display-message', '-p', '-t', sidebar,
                                           '#{@tmux_canopy_focus_pending}|#{@tmux_canopy_focus_location}').partition('|')
-                if not pending and location == focus and list(temp.glob('tmux-canopy.*.ready')):
-                    break
+                # Publishing focus only queues Ctrl-o. Its background transform
+                # can still have a cached list waiting for fzf to consume.
+                ready = next(temp.glob('tmux-canopy.*.ready'), None)
+                stamp = None
+                if not pending and location == focus and ready and not list(temp.glob('tmux-canopy.*.rows.*')):
+                    rendered = ready.with_suffix('.render').stat().st_mtime_ns
+                    completed = ready.stat().st_mtime_ns
+                    if completed >= rendered:
+                        stamp = (rendered, completed)
+                        if stamp == loaded:
+                            break
+                loaded = stamp
                 assert time.monotonic() < deadline, 'sidebar did not finish opening'
                 time.sleep(.05)
             tm('set-option', '-g', '@tmux-canopy-git-context', 'off')
             assert 'now/updated' not in run('tree-source'), 'the source ignored git-context off'
-            ready = next(temp.glob('tmux-canopy.*.ready'))
             ready_before = ready.stat().st_mtime_ns
             tm('send-keys', '-t', sidebar, 'C-r')
             deadline = time.monotonic() + 10
