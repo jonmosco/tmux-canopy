@@ -131,12 +131,14 @@ def main():
         assert tm('show-option', '-gqv', '@tmux_canopy_animate') == 'on'
         assert 'navigate' in binding('n') and 'toggle' in binding('T')
         assert 'toggle' in binding('M-t') and 'focus' in binding('M-t')
+        assert 'last-session' in binding('M-s')
         assert 'global' in binding('T') and 'slot' in binding('T')
         installed = binding('n')
         load()
         assert binding('n') == installed
         tm('set-option', '-g', '@tmux-canopy-smooth-navigation', 'off')
         tm('set-option', '-g', '@tmux-canopy-last-window-key', 'off')
+        tm('set-option', '-g', '@tmux-canopy-last-session-key', 'off')
         tm('set-option', '-g', '@tmux-canopy-key', 'Y')
         tm('set-option', '-g', '@tmux-canopy-focus-key', 'off')
         tm('set-option', '-g', '@tmux-canopy-notifications', 'none')
@@ -146,6 +148,11 @@ def main():
         assert binding('Tab') == ''
         assert 'toggle' in binding('Y')
         assert binding('M-t') == ''
+        assert binding('M-s') == ''
+        tm('bind-key', 'M-s', 'display-message', 'my session picker')
+        tm('set-option', '-gu', '@tmux-canopy-last-session-key')
+        load()
+        assert 'my session picker' in binding('M-s')
         assert tm('show-window-option', '-gv', 'monitor-activity') == 'off'
         assert tm('show-window-option', '-gv', 'monitor-bell') == 'on'
         assert tm('show-window-option', '-gv', 'monitor-silence') == '17'

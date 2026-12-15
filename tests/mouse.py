@@ -45,15 +45,13 @@ def main():
         install_fzf_probe(temp, [], script_env, extra_options=(f'--listen={fzf_socket}',))
         try:
             first = tm('-f', '/dev/null', 'new-session', '-d', '-s', 'one', '-x', '120', '-y', '30',
-                       '-P', '-F', '#{pane_id}')
+                       '-P', '-F', '#{pane_id}', 'sleep 600')
             # Long enough that the tree scrolls, even with one row per
-            # single-pane window.
+            # single-pane window. Avoid 49 shell startup sequences triggering
+            # command-monitor reloads while the test sends a click.
             for _ in range(48):
-                tm('new-window', '-d', '-t', 'one:')
+                tm('new-window', '-d', '-t', 'one:', 'sleep 600')
             tm('set-option', '-g', 'mouse', 'on')
-            # Every new shell's prompt is activity, and each alert reloads the
-            # sidebar, which drops wheel input mid-reload. This test is about
-            # the mouse, so keep notifications out of it.
             tm('set-option', '-g', '@tmux-canopy-notifications', 'none')
             tm('set-option', '-g', 'status', 'off')
             base = script_env | {'TMUX': tm('display-message', '-p', '-t', first, '#{socket_path},#{pid},0')}
@@ -86,7 +84,8 @@ def main():
                                 if row.endswith('|1')), '')
                 return sidebar and fzf_socket.exists()
             wait(find_sidebar, 'sidebar opened')
-            time.sleep(1)
+            wait(lambda: tm('display-message', '-p', '-t', sidebar, '#{mouse_any_flag}') == '1',
+                 'fzf enables mouse tracking')
 
             def selected():
                 with unix_socket.socket(unix_socket.AF_UNIX, unix_socket.SOCK_STREAM) as connection:

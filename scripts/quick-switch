@@ -6,12 +6,16 @@ if [[ "${1:-}" == --render ]]; then
   export TMUX_CANOPY_ROOT="${SCRIPT_DIR%/scripts}"
   export TMUX_CANOPY_STABLE=1 TMUX_CANOPY_NUL=1 TMUX_CANOPY_HEADER=0
   folder="${TMUX_CANOPY_SWITCH_DIR:?}"
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/lib.sh"
+  canopy_session_history "$TMUX_CANOPY_CLIENT"
+  export TMUX_CANOPY_RECENT="${CANOPY_RECENT[*]:0:5}"
   if ! "$SCRIPT_DIR/tree-source" --switcher > "$folder/source"; then
     printf 'Targets unavailable. Press any key to close and try again.'
     IFS= read -r -s -n 1 </dev/tty || true
     exit 1
   fi
-  theme="$(tmux show-option -gqv @tmux-canopy-theme 2>/dev/null || true)"
+  theme=$CANOPY_SWITCH_THEME
   colors='fg:-1,bg:-1,hl:6:bold,hl+:6:bold,pointer:6,prompt:6,header:-1:dim'
   [[ "$theme" != mono ]] || colors=bw
   stty status undef discard undef 2>/dev/null || true

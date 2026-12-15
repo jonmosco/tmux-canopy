@@ -107,6 +107,7 @@ def main():
             threading.Thread(target=drain, daemon=True).start()
             wait(lambda: client in tm('list-clients', '-F', '#{client_tty}'), 'attached client')
             script_env['TMUX_CANOPY_CLIENT'] = client
+            script_env.update(TMUX_CANOPY_SCOPE='global', TMUX_CANOPY_TRANSITION='slot')
             sp.run([str(ROOT / 'tmux-canopy.tmux')], env=script_env, check=True, timeout=15)
             run('toggle', client, first, '42', 'global', 'T', 'Tab', 'slot')
             sidebar = next(row.split('|')[0] for row in tm('list-panes', '-a', '-F', '#{pane_id}|#{@tmux_canopy}').splitlines() if row.endswith('|1'))
@@ -177,6 +178,38 @@ def main():
             assert tm('list-clients', '-F', '#{session_id}|#{pane_id}') == f'{sid}|{target}'
             assert state.read_bytes() == saved
             print('ok - deleted popup targets do not change focus or consume pending operations')
+
+            # The first visit predates plugin load. Switch back via the real
+            # binding, then visit a third session to distinguish MRU from sort.
+            os.write(master, b'\x02\x1bs')
+            first_sid = display(first, '#{session_id}')
+            wait(lambda: tm('list-clients', '-F', '#{session_id}') == first_sid, 'prefix Alt-s returns to one')
+            third = tm('new-session', '-d', '-s', 'aaa', '-P', '-F', '#{session_id}', 'sleep 600')
+            tm('switch-client', '-c', client, '-t', third)
+            tm('rename-session', '-t', sid, 'renamed')
+            wait(lambda: display(sidebar, '#{@tmux_canopy_focus_location}').startswith(third + '|')
+                 and not display(sidebar, '#{@tmux_canopy_focus_pending}'), 'dock follows native session switch')
+            probe()
+            open_switch()
+            assert probe(True)[0] == f'S:{first_sid}', 'previous session first'
+            os.write(master, b'\x0e')
+            wait(lambda: probe(True)[0] == f'S:{sid}', 'older renamed session second')
+            os.write(master, b'\x1b')
+            probe()
+            assert tm('list-clients', '-F', '#{session_id}') == third
+            print('ok - previous-session binding and Ctrl-g preserve visit order across native switches and renames')
+
+            # Delete the immediate predecessor. The older renamed session
+            # should beat a never-visited session which sorts first.
+            run('navigate', client, 'last-session', '42', 'global', 'slot')
+            assert tm('list-clients', '-F', '#{session_id}') == first_sid
+            tm('kill-session', '-t', third)
+            tm('new-session', '-d', '-s', 'aaa', 'sleep 600')
+            for _ in range(2):
+                run('tree-action', 'delete', f'S:{first_sid}')
+            wait(lambda: tm('list-clients', '-F', '#{session_id}') == sid, 'delete uses surviving history')
+            wait(lambda: display(sidebar, '#{window_id}') == target_window, 'dock survives session deletion')
+            print('ok - deletion returns to a surviving linked session and keeps the dock')
         finally:
             sp.run([executable, '-L', socket, 'kill-server'], env=env, capture_output=True)
             if process is not None:

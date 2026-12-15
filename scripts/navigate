@@ -14,6 +14,14 @@ case "$direction" in
   next) target_spec=':+' ;;
   previous) target_spec=':-' ;;
   last) target_spec=':!' ;;
+  last-session)
+    canopy_session_history "$client"
+    target_spec=${CANOPY_RECENT[0]:-}
+    if [[ -z "$target_spec" ]]; then
+      tmux display-message -c "$client" 'Canopy: no previous session'
+      exit 0
+    fi
+    ;;
   index:[0-9]) target_spec=":${direction#index:}" ;;
   # A window clicked on the status line: "window:$session:@window".
   window:\$[0-9]*:@[0-9]*) target_spec="${direction#window:}" ;;

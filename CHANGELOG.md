@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 - 2026-12-15
 
 ### Fixed
 
@@ -11,6 +11,7 @@
 - Text typed at Canopy's prompts arrives literally again on tmux 3.8. Replying to an agent with `>`, filtering by window name or pane title, renaming a session or window, and naming a new session all turned a typed apostrophe into `'\''`, because tmux 3.8 made the `%%` response placeholder escape single quotes for use inside `'...'`. The placeholder is now `%1`, which both 3.7c and 3.8 insert verbatim; it stays safe from command injection because tmux substitutes into an already-parsed argument rather than into command text.
 - Tree filter text prompts no longer discard what you type when the sidebar is pane `%1`, which is the first sidebar opened on a fresh tmux server. tmux replaces `%1` in every argument of a prompt's command block, so the block's own `-t %1` target became the typed text and the filter was never stored. The response is now held in a global option, keeping pane ids out of the block. This affected tmux 3.7c as well as 3.8.
 - `tests/integration.sh` checks dead-pane respawn by counting the runs a pane's own command records, instead of comparing `#{pane_pid}` before and after: tmux 3.8 reports no pid for a dead pane, so the old check compared two empty strings and could not fail for the right reason. It also now checks that a live pane keeps its process.
+- Canopy now loads in OpenCode 2 and tracks execution, permission, and form events. Replace older copies of `canopy-agent-state.js` with the current adapter.
 - The focus regression test counts only debounce-worker commits; conditional same-pane requests during a burst no longer produce false CI failures. The Agent-filter UI test waits for the All selection to commit and render before opening its next prompt.
 - Switching windows by clicking a tab on the status line, or by scrolling the wheel over it, no longer makes the sidebar blink. Those mouse bindings now use the same one-step transition as `prefix + n`, `p`, and the number keys, instead of showing the new window first and moving the sidebar in from a follow hook. Canopy only replaces tmux's default `MouseDown1Status`, `WheelUpStatus`, and `WheelDownStatus` bindings (a binding of yours is left alone, a click off the tabs keeps its default action, and `@tmux-canopy-smooth-navigation 'off'` keeps all three native), and restores the previous bindings when turned off.
 
@@ -39,6 +40,7 @@
 
 - `tests/monitor_hook.py` covers the tmux 3.8 pane-command monitor, which had no test and so was registered with unparseable `set-hook -B` flags for as long as it existed. It probes the capability rather than the version, then checks that one subscription is registered, that reloading replaces it instead of stacking another, that the format tmux stored reports a content pane's command but nothing for sidebar and slot panes, and that `canopy doctor` surfaces it. It skips where `set-hook -B` does not exist.
 
+- `prefix + Alt-s` switches back to the previous session (`@tmux-canopy-last-session-key`, `off` to disable). `Ctrl-g` puts up to five recent sessions first without reordering the tree. Each attached client has its own history, also used when deleting the current session in Canopy.
 - `prefix + Alt-t` focuses the sidebar or returns to the previous content pane without closing it; it opens Canopy when closed. Set `@tmux-canopy-focus-key` to change the key or `off` to disable it.
 
 - `tests/prompt_targets.py` drives the Tree filter text prompts and the named-session prompt against a real attached client, on a sidebar whose pane id is the one that collides with tmux's response placeholder, and checks the response reaches Canopy's state verbatim without becoming a target or a command.

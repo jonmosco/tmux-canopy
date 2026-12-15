@@ -505,14 +505,16 @@ delete_token_now() {
     fi
     tmux kill-window -t "$id" 2>/dev/null || true
   elif [[ "$kind" == 'S' ]]; then
-    total_count="$(tmux list-sessions -F '#{session_id}' 2>/dev/null | wc -l)"
-    if ((total_count <= 1)); then
+    canopy_session_history "$client"
+    if ((CANOPY_SESSION_COUNT <= 1)); then
       sidebar_message 'tmux-canopy: refusing to delete the last tmux session'
       clear_delete
       return 0
     fi
-    if [[ -n "$sidebar_pane" && "$(tmux display-message -p -t "$sidebar_pane" '#{session_id}' 2>/dev/null || true)" == "$id" ]]; then
-      fallback="$(fallback_pane session "$id")"
+    if [[ "$CANOPY_SESSION" == "$id" || ( -z "$CANOPY_SESSION" && -n "$sidebar_pane" &&
+          "$(tmux display-message -p -t "$sidebar_pane" '#{session_id}' 2>/dev/null || true)" == "$id" ) ]]; then
+      fallback=${CANOPY_RECENT[0]:-}
+      [[ -n "$fallback" ]] || fallback="$(fallback_pane session "$id")"
       [[ -n "$fallback" ]] || return 0
       show_target "$fallback"
     fi

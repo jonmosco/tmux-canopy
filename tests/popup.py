@@ -4,6 +4,7 @@ import fcntl
 import os
 from pathlib import Path
 import pty
+import shlex
 import shutil
 import signal
 import struct
@@ -86,7 +87,21 @@ def main():
 
             def toggle():
                 cur = tm('display-message', '-c', client, '-p', '#{pane_id}')
-                tm('run-shell', '-b', f'{ROOT}/scripts/toggle "{client}" "{cur}" 42 global T Tab slot')
+                done = temp / f'toggle-{time.monotonic_ns()}'
+                command = shlex.join([str(ROOT / 'scripts/toggle'), client, cur, '42', 'global', 'T', 'Tab', 'slot'])
+                tm('run-shell', '-b', f'{command}; touch {shlex.quote(str(done))}')
+                return done
+
+            def open_popup(description):
+                started.unlink(missing_ok=True)
+                done = toggle()
+                wait(lambda: started.exists() and is_popup_active(), description)
+                return done
+
+            def wait_closed(done, description):
+                # The sidebar clears its flag before tmux removes the overlay.
+                # Wait for display-popup to return before opening another one.
+                wait(lambda: done.exists() and not is_popup_active(), description)
 
             def probe_selection():
                 selected.unlink(missing_ok=True)
@@ -107,38 +122,33 @@ def main():
             initial_panes = tm('list-panes', '-t', 'test:0', '-F', '#{pane_id}').splitlines()
             assert len(initial_panes) == 1, 'only one content pane initially'
 
-            toggle()
-            wait(is_popup_active, 'popup opened and active')
+            popup = open_popup('popup opened and active')
             panes_during_popup = tm('list-panes', '-t', 'test:0', '-F', '#{pane_id}').splitlines()
             assert len(panes_during_popup) == 1, 'no sidebar split pane created in popup mode'
             print('ok - popup mode opens via display-popup without altering window pane splits')
 
             # 2. Re-toggling while popup is active closes the popup
             toggle()
-            wait(lambda: not is_popup_active(), 'popup closed by re-toggle')
+            wait_closed(popup, 'popup closed by re-toggle')
             print('ok - re-toggle closes active popup via display-popup -C')
 
             # 3. Pressing 'q' inside popup closes it cleanly
-            started.unlink(missing_ok=True)
-            toggle()
-            wait(is_popup_active, 'popup opened again')
-            time.sleep(.3)
+            popup = open_popup('popup opened again')
             os.write(master, b'q')
-            wait(lambda: not is_popup_active(), 'popup closed via q')
+            wait_closed(popup, 'popup closed via q')
             print('ok - pressing q inside popup exits and closes the popup')
 
             # 4. Switching to another window and reopening popup highlights the new window and pane
             session_id = tm('display-message', '-t', 'test:', '-p', '#{session_id}')
             tm('select-window', '-t', 'test:second')
             wait(lambda: tm('display-message', '-c', client, '-p', '#{window_name}') == 'second', 'client switched to second window')
-            toggle()
-            wait(is_popup_active, 'popup opened on second window')
+            popup = open_popup('popup opened on second window')
             # quiet shows a single-pane window as one row with the window's identity.
             second_window = display(second_pane, '#{window_id}')
             wait(lambda: probe_selection() in (f'P:{second_pane}:{session_id}', f'W:{second_window}:{session_id}'),
                  'active second window highlighted')
             os.write(master, b'\r')
-            wait(lambda: not is_popup_active(), 'popup closed via Enter')
+            wait_closed(popup, 'popup closed via Enter')
             assert tm('display-message', '-c', client, '-p', '#{window_name}') == 'second'
             print('ok - active window and pane are highlighted upon reopening popup')
 
@@ -146,11 +156,10 @@ def main():
             third_pane = tm('split-window', '-d', '-t', 'test:second', '-P', '-F', '#{pane_id}', 'sleep 600')
             tm('select-pane', '-t', third_pane)
             wait(lambda: tm('display-message', '-c', client, '-p', '#{pane_id}') == third_pane, 'client switched to split pane')
-            toggle()
-            wait(is_popup_active, 'popup opened on split pane')
+            popup = open_popup('popup opened on split pane')
             wait(lambda: probe_selection() == f'P:{third_pane}:{session_id}', 'active third split pane highlighted')
             os.write(master, b'q')
-            wait(lambda: not is_popup_active(), 'popup closed via q')
+            wait_closed(popup, 'popup closed via q')
             print('ok - active split pane is highlighted upon reopening popup')
 
             # 6. Adaptive auto mode threshold
@@ -162,11 +171,10 @@ def main():
             fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 80, 0, 0))
             os.kill(process.pid, signal.SIGWINCH)
             wait(lambda: display(first, '#{window_width}') == '80', 'terminal resized to 80')
-            toggle()
-            wait(is_popup_active, 'narrow window uses popup in auto mode')
+            popup = open_popup('narrow window uses popup in auto mode')
             assert len(tm('list-panes', '-t', 'test:0', '-F', '#{pane_id}').splitlines()) == 1
             os.write(master, b'q')
-            wait(lambda: not is_popup_active(), 'narrow popup closed')
+            wait_closed(popup, 'narrow popup closed')
             print('ok - auto mode selects popup when terminal width is below threshold')
 
             # Wide terminal (120 cols >= 100 threshold) -> opens as sidebar split pane

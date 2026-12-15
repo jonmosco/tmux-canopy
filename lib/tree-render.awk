@@ -1443,9 +1443,16 @@ END {
     # A separate flat inventory ignores presentation folds without editing state.
     # Every linked occurrence retains its session, including pane targets.
     if (switcher) {
+        count_recent=split(ENVIRON["TMUX_CANOPY_RECENT"],recent_ids," ")
+        for (ri=1;ri<=count_recent;ri++) {
+            s=recent_ids[ri]
+            if (!(s in sname) || s == current_s || recent_shown[s]) continue
+            recent_shown[s]=1
+            row("S:" s,(++recent_count == 1 ? "Previous " : "Recent   ") sname[s],"S:" s)
+        }
         for (si=1;si<=ns;si++) {
             s=sessions[si]; st="S:" s
-            row(st,"Session  " sname[s],st)
+            if (!recent_shown[s]) row(st,"Session  " sname[s],st)
             for (wpos=1;wpos<=nw[s];wpos++) {
                 w=windows[s,wpos]; key=s SUBSEP w; wt="W:" w ":" s
                 context=sname[s] ":" wi[key] ":" wn[key]

@@ -115,7 +115,8 @@ help_records() {
   key 'Shift-l' 'Expand all sessions and windows'
   key '/' 'Search the current view'
   key 'F / Ctrl-f' 'Filters for Tree or Agents view; Ctrl-f also works while searching'
-  key 'Ctrl-g' 'Search all sessions, windows and panes, including collapsed branches; Enter switches, Esc cancels'
+  key 'Ctrl-g' 'Search all sessions, windows and panes, including collapsed branches. Recent sessions first; Enter switches, Esc cancels'
+  key 'prefix Alt-s' 'Return to the previous session for this terminal (default binding); repeat to switch back'
   key 'Esc' 'Leave search and clear its query'
   key 'Ctrl-r' 'Refresh; retry if data is unavailable'
   key 'Ctrl-h / Ctrl-l' 'In a dock, focus the left / right pane; Ctrl-h is Backspace while searching'
@@ -226,6 +227,7 @@ legend_records() {
   note 'Default selection uses a background row highlight, not an underline. An explicit selection background or reverse/solid style changes that emphasis; the green dot still marks the active location.'
   legend_item '▶ / ● green' 'Your current content pane: ▶ at the edge by default, ● by its name in quiet (> with ASCII icons). Folded branches carry ▶ (> with ASCII icons) on their folder, window or session.' green
   legend_item 'bold name' 'Current session or window.'
+  legend_item 'Previous / Recent' 'Ctrl-g lists up to five other sessions in visit order for this terminal, newest first.'
   legend_item '▼ / ▶' 'Open / folded branch, left of its name (▾ / ▸ in quiet and classic).'
   legend_item '📂 api' 'Folder: panes grouped by working directory. h / l fold and unfold it.'
   note 'Session and window names use the tree guides; they have no default icon.'
@@ -271,7 +273,7 @@ legend_records() {
     legend_item '[turn ended·hook]' 'An agent reported a turn end; task completion is not implied.' dim
     legend_item '[interrupted·hook]' 'An agent reported an interrupted turn.' red
     legend_item '├─ Explore WORKING' 'Classic subagent line: WORKING or NEEDS INPUT.' cyan
-    legend_item '[working·plugin?]' 'OpenCode plugin event; its pane/session association may be ambiguous.' dim
+    legend_item '[working·plugin?]' 'OpenCode plugin event; its pane/session association may be ambiguous. Check /plugins in OpenCode 2.' dim
     note 'Below 36 columns, reported states use wrk, req, rdy, end, int, and ? before ·hook.'
     note 'Hook labels require a matching live agent process, pane PID, session, and recent report. Screen hints appear only in the drawer and say unverified.'
   fi

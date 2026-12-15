@@ -42,6 +42,36 @@ client_pane() {
     awk -F '|' -v client="$client" '$1 == client { print $2; exit }'
 }
 
+# Keep only live IDs; names can change or be reused between visits.
+canopy_session_history() {
+  local client="$1" kind a b history='' item id
+  local -a visits=()
+  local -A live=()
+  CANOPY_SESSION='' CANOPY_RECENT=() CANOPY_SWITCH_THEME=''
+  while IFS='|' read -r kind a b; do
+    case "$kind" in
+      C) if [[ "$a" == "$client" ]]; then CANOPY_SESSION=$b; fi ;;
+      S) live[$a]=1 ;;
+      H)
+        # shellcheck disable=SC2034 # quick-switch reads the theme in this batch.
+        CANOPY_SWITCH_THEME=$a; history=$b ;;
+    esac
+  done < <(tmux list-clients -F 'C|#{client_tty}|#{session_id}' \; \
+    list-sessions -F 'S|#{session_id}' \; \
+    display-message -p 'H|#{@tmux-canopy-theme}|#{@tmux_canopy_session_history}' 2>/dev/null)
+  # shellcheck disable=SC2034 # Also supplies the final-session deletion guard.
+  CANOPY_SESSION_COUNT=${#live[@]}
+  [[ -n "$CANOPY_SESSION" ]] || return 0
+  read -ra visits <<< "$history"
+  for item in "${visits[@]}"; do
+    [[ "$item" == "$client="* ]] || continue
+    id=${item#*=}
+    [[ "$id" =~ ^\$[0-9]+$ && "$id" != "$CANOPY_SESSION" && -n "${live[$id]:-}" ]] || continue
+    CANOPY_RECENT+=("$id")
+    unset 'live[$id]'
+  done
+}
+
 sidebar_rows() {
   tmux list-panes -a \
     -F $'#{pane_id}\t#{@tmux_canopy}\t#{@tmux_canopy_client}' \

@@ -276,6 +276,21 @@ def main():
             assert current()[1] == window_a
             assert '1' not in tm('list-panes', '-a', '-F', '#{@tmux_canopy}').splitlines()
             print('ok - navigation still works with the sidebar closed')
+
+            # Both clients end up in the same session but came from different
+            # places. Their previous targets must not depend on attach order.
+            third = tm('new-session', '-d', '-s', 'third', '-P', '-F', '#{session_id}', 'sleep 600')
+            tm('switch-client', '-c', client, '-t', third)
+            tm('switch-client', '-c', other_client, '-t', third)
+            run('navigate', client, 'last-session')
+            assert current()[0] == session_a
+            run('navigate', other_client, 'last-session')
+            clients = dict(line.split('|') for line in tm('list-clients', '-F', '#{client_tty}|#{session_id}').splitlines())
+            assert clients == {client: session_a, other_client: session_c}, clients
+            tm('detach-client', '-t', other_client)
+            visits = tm('show-options', '-gqv', '@tmux_canopy_session_history')
+            assert other_client + '=' not in visits and client + '=' in visits, visits
+            print('ok - previous sessions are client-local and detaching drops only that history')
         finally:
             subprocess.run([real_tmux, '-L', socket, 'kill-server'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for process in (client_process, other_process):

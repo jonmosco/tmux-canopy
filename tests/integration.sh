@@ -76,8 +76,9 @@ notice_file="$(mktemp)"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE=/dev/null TMUX_CANOPY_CLIENT='' '$PROJECT_DIR/scripts/tree-source' > '$notice_file'"
 # quiet (the default) draws plain activity dim, on the pane row or, for a
 # single-pane window, on the window row.
-grep -E "^(P:$target|W:$source_window)" "$notice_file" | grep -Fq $'\033[38;5;245m●' || fail 'tree renders one dim pane activity badge'
-if grep -E '^([SW]):' "$notice_file" | grep -Fq $'\033[1;33m'; then fail 'expanded ancestors must not repeat pane notifications'; fi
+# Drain the producer under pipefail: grep -q can close the pipe early.
+grep -E "^(P:$target|W:$source_window)" "$notice_file" | grep -F $'\033[38;5;245m●' >/dev/null || fail 'tree renders one dim pane activity badge'
+if grep -E '^([SW]):' "$notice_file" | grep -F $'\033[1;33m' >/dev/null; then fail 'expanded ancestors must not repeat pane notifications'; fi
 rm -f "$notice_file"
 run_in_server "$target" "'$PROJECT_DIR/scripts/notify' clear-window '$source_window'"
 sleep 0.3
@@ -89,7 +90,7 @@ run_in_server "$target" "'$PROJECT_DIR/tmux-canopy.tmux'"
 assert_eq 'none' "$("${TMUX_TEST[@]}" show-option -gqv @tmux_canopy_notifications)" 'status target disables sidebar notification rendering'
 assert_eq 'reverse' "$("${TMUX_TEST[@]}" show-window-option -gv window-status-activity-style)" 'status target restores the original activity style'
 assert_eq 'other' "$("${TMUX_TEST[@]}" show-option -gv bell-action)" 'status target enables configured tmux alert actions'
-if "${TMUX_TEST[@]}" show-hooks -g alert-activity 2>/dev/null | grep -Fq 'alert-activity[9002]'; then
+if "${TMUX_TEST[@]}" show-hooks -g alert-activity 2>/dev/null | grep -F 'alert-activity[9002]' >/dev/null; then
   fail 'status target removes sidebar alert hooks'
 fi
 "${TMUX_TEST[@]}" set-option -g @tmux-canopy-notification-target sidebar
@@ -97,21 +98,21 @@ run_in_server "$target" "'$PROJECT_DIR/tmux-canopy.tmux'"
 assert_eq 'activity,bell' "$("${TMUX_TEST[@]}" show-option -gqv @tmux_canopy_notifications)" 'sidebar target enables sidebar notification rendering'
 assert_eq 'default' "$("${TMUX_TEST[@]}" show-window-option -gv window-status-activity-style)" 'sidebar target suppresses status-bar alert styling'
 assert_eq 'none' "$("${TMUX_TEST[@]}" show-option -gv bell-action)" 'sidebar target restores the original tmux alert action'
-"${TMUX_TEST[@]}" show-hooks -g alert-activity | grep -Fq 'alert-activity[9002]' || fail 'sidebar target installs alert hooks'
+"${TMUX_TEST[@]}" show-hooks -g alert-activity | grep -F 'alert-activity[9002]' >/dev/null || fail 'sidebar target installs alert hooks'
 printf 'ok - makes sidebar and status-bar notification presentation mutually selectable\n'
 
 "${TMUX_TEST[@]}" set-option -g @tmux-canopy-resize-mode live
 run_in_server "$target" "'$PROJECT_DIR/tmux-canopy.tmux'"
-"${TMUX_TEST[@]}" show-hooks -g after-resize-pane | grep -Fq 'after-resize-pane[9001]' || fail 'live resize mode retains the resize hook'
+"${TMUX_TEST[@]}" show-hooks -g after-resize-pane | grep -F 'after-resize-pane[9001]' >/dev/null || fail 'live resize mode retains the resize hook'
 "${TMUX_TEST[@]}" set-option -g @tmux-canopy-resize-mode staged
 run_in_server "$target" "'$PROJECT_DIR/tmux-canopy.tmux'"
-if "${TMUX_TEST[@]}" show-hooks -g after-resize-pane 2>/dev/null | grep -Fq 'after-resize-pane[9001]'; then
+if "${TMUX_TEST[@]}" show-hooks -g after-resize-pane 2>/dev/null | grep -F 'after-resize-pane[9001]' >/dev/null; then
   fail 'staged resize mode removes the per-column resize hook'
 fi
 printf 'ok - makes staged resizing avoid per-column hook processes\n'
 
-"${TMUX_TEST[@]}" show-hooks -g after-new-window | grep -Fq 'after-new-window[9001]' || fail 'global scope follows ordinary newly created windows'
-"${TMUX_TEST[@]}" show-hooks -g after-new-window | grep -Fq "scripts/follow" || fail 'new-window hook delegates to client-aware follow logic'
+"${TMUX_TEST[@]}" show-hooks -g after-new-window | grep -F 'after-new-window[9001]' >/dev/null || fail 'global scope follows ordinary newly created windows'
+"${TMUX_TEST[@]}" show-hooks -g after-new-window | grep -F "scripts/follow" >/dev/null || fail 'new-window hook delegates to client-aware follow logic'
 printf 'ok - follows the owning client into newly created windows\n'
 
 "${TMUX_TEST[@]}" new-window -d -t test -n destination
@@ -217,10 +218,10 @@ assert_eq "$order_a_index" "$("${TMUX_TEST[@]}" display-message -p -t "$order_b"
 destination_session_id="$("${TMUX_TEST[@]}" display-message -p -t "$tmux_session_name" '#{session_id}')"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' link-toggle 'W:$order_b_window:\$0'"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' activate 'S:$destination_session_id'"
-"${TMUX_TEST[@]}" list-windows -t "$destination_session_id" -F '#{window_id}' | grep -Fqx "$order_b_window" || fail 'link action adds the window to the destination session'
+"${TMUX_TEST[@]}" list-windows -t "$destination_session_id" -F '#{window_id}' | grep -Fx "$order_b_window" >/dev/null || fail 'link action adds the window to the destination session'
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' unlink 'W:$order_b_window:$destination_session_id'"
-if "${TMUX_TEST[@]}" list-windows -t "$destination_session_id" -F '#{window_id}' | grep -Fqx "$order_b_window"; then fail 'unlink removes only the selected session occurrence'; fi
-"${TMUX_TEST[@]}" list-windows -t test -F '#{window_id}' | grep -Fqx "$order_b_window" || fail 'unlink preserves the source occurrence'
+if "${TMUX_TEST[@]}" list-windows -t "$destination_session_id" -F '#{window_id}' | grep -Fx "$order_b_window" >/dev/null; then fail 'unlink removes only the selected session occurrence'; fi
+"${TMUX_TEST[@]}" list-windows -t test -F '#{window_id}' | grep -Fx "$order_b_window" >/dev/null || fail 'unlink preserves the source occurrence'
 printf 'ok - reorders, links, and unlinks native windows\n'
 
 # Pane operations and window-level controls.
@@ -330,9 +331,9 @@ printf 'VIEW\tbuffers\n' > "$state_file"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='' '$PROJECT_DIR/scripts/sidebar-source' > '$view_file'"
 grep -Fq 'B2:747265652d746573742d627566666572' "$view_file" || fail 'buffer view lists native tmux buffers'
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/sidebar-action' delete 'B:tree-test-buffer'"
-"${TMUX_TEST[@]}" list-buffers -F '#{buffer_name}' | grep -Fqx tree-test-buffer || fail 'buffer delete action only arms on the first press'
+"${TMUX_TEST[@]}" list-buffers -F '#{buffer_name}' | grep -Fx tree-test-buffer >/dev/null || fail 'buffer delete action only arms on the first press'
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/sidebar-action' delete 'B:tree-test-buffer'"
-if "${TMUX_TEST[@]}" list-buffers -F '#{buffer_name}' | grep -Fqx tree-test-buffer; then fail 'buffer delete action removes the native buffer'; fi
+if "${TMUX_TEST[@]}" list-buffers -F '#{buffer_name}' | grep -Fx tree-test-buffer >/dev/null; then fail 'buffer delete action removes the native buffer'; fi
 printf 'VIEW\ttree\n' > "$state_file"
 rm -f "$view_file"
 printf 'ok - exposes process and buffer views in the persistent sidebar\n'
@@ -344,10 +345,10 @@ run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='cl
 grep -Fq $'DELETE\tP:'"$delete_second_pane" "$state_file" || fail 'first x arms deletion without deleting'
 "${TMUX_TEST[@]}" display-message -p -t "$delete_second_pane" '#{pane_id}' >/dev/null || fail 'first x preserves the target'
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_CANOPY_SCOPE=global TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' delete 'P:$delete_second_pane'"
-if "${TMUX_TEST[@]}" list-panes -a -F '#{pane_id}' | grep -Fqx "$delete_second_pane"; then fail 'second x deletes the armed pane'; fi
+if "${TMUX_TEST[@]}" list-panes -a -F '#{pane_id}' | grep -Fx "$delete_second_pane" >/dev/null; then fail 'second x deletes the armed pane'; fi
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_CANOPY_SCOPE=global TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' delete 'W:$delete_window_id'"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_CANOPY_SCOPE=global TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' delete 'W:$delete_window_id'"
-if "${TMUX_TEST[@]}" list-windows -a -F '#{window_id}' | grep -Fqx "$delete_window_id"; then fail 'confirmed window deletion removes the window'; fi
+if "${TMUX_TEST[@]}" list-windows -a -F '#{window_id}' | grep -Fx "$delete_window_id" >/dev/null; then fail 'confirmed window deletion removes the window'; fi
 printf 'ok - confirms destructive pane and window actions\n'
 
 move_source_pane="$("${TMUX_TEST[@]}" new-window -d -t test: -n move-pane-source -P -F '#{pane_id}')"
@@ -358,7 +359,7 @@ marker_file="$(mktemp)"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='' '$PROJECT_DIR/scripts/tree-source' > '$marker_file'"
 # A single-pane window is one row in quiet (the default), so the mark may sit there.
 move_source_window="$("${TMUX_TEST[@]}" display-message -p -t "$move_source_pane" '#{window_id}')"
-grep -E "^(P:$move_source_pane|W:$move_source_window)" "$marker_file" | grep -Fq '⇢' || fail 'move source is visibly marked in the tree'
+grep -E "^(P:$move_source_pane|W:$move_source_window)" "$marker_file" | grep -F '⇢' >/dev/null || fail 'move source is visibly marked in the tree'
 rm -f "$marker_file"
 run_in_server "$sidebar" "TMUX_CANOPY_STATE='$state_file' TMUX_CANOPY_CLIENT='client-a' TMUX_CANOPY_WIDTH=42 TMUX_CANOPY_SCOPE=global TMUX_PANE='$sidebar' '$PROJECT_DIR/scripts/tree-action' complete-move 'P:$move_source_pane' 'P:$move_destination_pane' right"
 sleep 0.3

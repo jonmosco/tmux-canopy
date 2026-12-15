@@ -1,7 +1,7 @@
 // Observational OpenCode adapter. Copy to ~/.config/opencode/plugins/ and set the reporter path.
-// OpenCode 1.x loads the default export as an async plugin function.
 // Reports lifecycle state only. Never approves a permission, blocks a tool, or rewrites a prompt.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 
 const reporter = '/absolute/path/to/tmux-canopy/scripts/agent-hook';
 const types = new Set([
@@ -19,10 +19,10 @@ function report(event) {
   if (!event || !types.has(event.type)) return;
   const child = spawn(reporter, ['opencode'], { stdio: ['pipe', 'ignore', 'ignore'] });
   const timer = setTimeout(() => child.kill(), 3000);
-  child.on('error', () => clearTimeout(timer));
-  child.on('close', () => clearTimeout(timer));
+  const done = once(child, 'close').catch(() => {}).finally(() => clearTimeout(timer));
   child.stdin.on('error', () => {});
   child.stdin.end(JSON.stringify(event));
+  return done;
 }
 
 // Hooks are observational only. They do not change a permission decision,
@@ -60,5 +60,60 @@ const plugin = async ({ directory }) => ({
   },
 });
 
-export default plugin;
-export const CanopyPlugin = plugin;
+// Use execution boundaries rather than duplicate idle/status notifications:
+// an idle notification after a failure would erase the interrupted state.
+const v2Types = new Map([
+  ['session.created', 'session.created'],
+  ['session.deleted', 'session.deleted'],
+  ['session.execution.started', 'session.next.prompted'],
+  ['session.execution.succeeded', 'session.idle'],
+  ['session.execution.failed', 'session.error'],
+  ['session.execution.interrupted', 'session.error'],
+  ['session.step.started', 'session.next.step.started'],
+  ['session.tool.input.started', 'session.next.tool.called'],
+  ['permission.asked', 'permission.asked'],
+  ['permission.replied', 'permission.replied'],
+  ['form.created', 'question.asked'],
+  ['form.replied', 'question.replied'],
+  ['form.cancelled', 'question.rejected'],
+]);
+
+async function observe(ctx, signal) {
+  const events = ctx.event.subscribe({ signal, types: [...v2Types.keys()] });
+  for await (const event of events) {
+    if (signal.aborted) return;
+    const type = v2Types.get(event.type);
+    const data = event.data;
+    const location = event.location ?? data?.location;
+    if (!type || !data || (location && location.directory !== ctx.location.directory)) continue;
+    let properties = { sessionID: data.sessionID };
+    if (type === 'session.created') {
+      properties.info = { id: data.sessionID, parentID: data.parentID, title: data.title };
+    } else if (type === 'session.next.tool.called') {
+      properties.tool = data.name;
+    } else if (type === 'session.error') {
+      properties.error = data.error ?? { message: data.reason };
+    } else if (type === 'question.asked') {
+      const { sessionID, id, title } = data.form;
+      properties = { sessionID, id, metadata: { description: title } };
+    } else if (type === 'permission.asked') {
+      properties = data;
+    } else if (type.endsWith('.replied') || type === 'question.rejected') {
+      properties.requestID = data.requestID ?? data.id;
+    }
+    // Finish each write before a later event can change the same pane.
+    await report({ type, properties, location });
+  }
+}
+
+export default {
+  id: 'canopy-agent-state',
+  server: plugin, // OpenCode 1.18.29+
+  setup(ctx) {
+    const controller = new AbortController();
+    observe(ctx, controller.signal).catch(error => {
+      if (!controller.signal.aborted) console.warn('Canopy event stream failed', error);
+    });
+    return () => controller.abort();
+  },
+};

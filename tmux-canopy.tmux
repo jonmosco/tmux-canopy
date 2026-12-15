@@ -34,7 +34,7 @@ plugin_job() {
 # ---------------------------------------------------------------------------
 # Read every setting, Canopy's ownership records, and the options it may own
 # in two tmux calls (see canopy_load_state); unset settings read as empty.
-settings=(key focus-key width scope smooth-navigation last-window-key transition notifications notification-target
+settings=(key focus-key width scope smooth-navigation last-window-key last-session-key transition notifications notification-target
   silence-seconds icon-theme appearance animate resize-mode width-presets mode popup-threshold popup-width popup-height
   alerts alert-events alert-sound alert-detail directory-refresh)
 canopy_load_state "${settings[@]/#/@tmux-canopy-}" \
@@ -44,6 +44,7 @@ canopy_load_state "${settings[@]/#/@tmux-canopy-}" \
 setting() { printf -v "$1" '%s' "${CANOPY_STATE["@tmux-canopy-$2"]:-}"; }
 setting sidebar_key key; setting focus_key focus-key; setting sidebar_width width; setting sidebar_scope scope
 setting smooth_navigation smooth-navigation; setting last_window_key last-window-key
+setting last_session_key last-session-key
 setting sidebar_transition transition; setting notification_sources notifications
 setting notification_target notification-target; setting silence_seconds silence-seconds
 setting icon_theme icon-theme; setting appearance appearance; setting animate animate
@@ -58,6 +59,7 @@ setting directory_refresh directory-refresh
 : "${sidebar_key:=T}"
 : "${focus_key:=M-t}"
 : "${last_window_key:=Tab}"
+: "${last_session_key:=M-s}"
 : "${smooth_navigation:=on}"
 : "${notification_sources:=activity,bell}"
 : "${width_presets:=30,42,48}"
@@ -156,6 +158,16 @@ if [[ "$focus_key" != off && "$focus_key" != "$sidebar_key" ]]; then
     "$(plugin_command toggle '#{client_tty}' '#{pane_id}' "$sidebar_width" "$sidebar_scope" "$sidebar_key" "$last_window_key" "$sidebar_transition" focus)"
 fi
 
+# Leave an existing Alt-s binding alone unless the user explicitly chose it.
+if [[ "$last_session_key" != off && "$last_session_key" != "$sidebar_key" &&
+      "$last_session_key" != "$focus_key" && "$last_session_key" != "$last_window_key" ]]; then
+  existing=${CANOPY_KEYS["prefix"$'\037'"$last_session_key"]:-}
+  if [[ -z "$existing" || -n "${CANOPY_STATE[@tmux-canopy-last-session-key]:-}" || "$existing" == *'/scripts/navigate'* ]]; then
+    canopy_bind prefix "$last_session_key" run-shell \
+      "$(plugin_command navigate '#{client_tty}' last-session "$sidebar_width" "$sidebar_scope" "$sidebar_transition")"
+  fi
+fi
+
 # Native next-layout includes every pane, which would shuffle the dock too.
 canopy_bind prefix Space run-shell \
   "$(plugin_command content-layout '#{pane_id}' next '#{client_tty}')"
@@ -230,6 +242,17 @@ sidebar_pane_event="#{==:#{@tmux_canopy},1}"
 any_sidebar_event="#{S:#{W:#{P:#{?#{==:#{@tmux_canopy},1},1,}}}}"
 
 # --- Focus and window switching ---------------------------------------------
+# Keep one record per live (terminal, session) pair, newest first. Use the
+# hook's client, not client_tty: with linked sessions tmux may format the
+# latter against a different attached client. No shell runs to record a visit.
+history_option=@tmux_canopy_session_history
+history_id='#{s/[^0-9]//:hook_session}'
+canopy_queue set-hook -g 'client-session-changed[9000]' \
+  "set-option -gF $history_option '#{hook_client}=#{hook_session} #{s|#{hook_client}=.${history_id} ||:$history_option}'"
+canopy_queue set-hook -g 'client-detached[9000]' \
+  "set-option -gF $history_option '#{s|#{hook_client}=[^ ]+ ||:$history_option}'"
+canopy_queue set-hook -g 'session-closed[9000]' \
+  "set-option -gF $history_option '#{s|[^ ]+=.${history_id} ||:$history_option}'"
 # Both scripts have nothing to do without a sidebar (follow and refresh-sidebar
 # exit when no pane is one), so with none anywhere no shell starts for a switch.
 if [[ "$sidebar_scope" == 'global' ]]; then

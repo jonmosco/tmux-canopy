@@ -115,6 +115,7 @@ The default binding is `prefix + T`. With tmux’s default prefix, press `Ctrl-b
 | `q` / `Esc` | Close popup (in popup mode) |
 | `prefix + T` | Toggle the sidebar or popup open or closed |
 | `prefix + Alt-t` | Focus the sidebar or return to the previous content pane; open if closed |
+| `prefix + Alt-s` | Switch to this client's previous live session, even with the sidebar closed |
 
 Tree navigation starts in a normal mode so navigation and creation keys remain available. Press `/` before typing a fuzzy query; normal-mode letter bindings are temporarily disabled while filtering. Expanded state lasts for the lifetime of each sidebar process.
 
@@ -211,6 +212,21 @@ Press **Ctrl-g** from any sidebar view, including while filtering. Type to searc
 all sessions, windows, and content panes in the current tmux server. Each result
 includes its session/window context; pane results also match command, title, and
 full working directory. Linked windows have a result in each session.
+
+With an empty query, up to five other sessions you visited appear first: **Previous**
+followed by **Recent** in most-recent-first order. Each session appears once.
+Window and pane results keep their normal order, as does the sidebar tree.
+**Prefix + Alt-s** switches directly to **Previous**; repeat to switch back.
+If you already bound `M-s`, Canopy leaves it alone by default. Set
+`@tmux-canopy-last-session-key` to a different prefix key or `off` and reload
+the plugin to change or disable the shortcut.
+
+History is per attached terminal and includes native tmux session switches.
+Sessions are tracked by ID, so renames preserve history and reusing a name
+doesn't restore an old visit. Detaching clears that terminal's history.
+When you confirm deletion of your current session in Canopy, it first switches
+to the most recently visited surviving session, falling back to the first
+available content pane if there is no history. The final session is protected.
 
 **Enter** focuses the result; **Esc** or **Ctrl-q** cancels. This popup takes a fresh
 snapshot when opened and has a read-only preview. It preserves the sidebar's
@@ -339,6 +355,7 @@ set -g @tmux-canopy-scope 'global'
 set -g @tmux-canopy-transition 'slot'
 set -g @tmux-canopy-smooth-navigation 'on'
 set -g @tmux-canopy-last-window-key 'Tab'
+set -g @tmux-canopy-last-session-key 'M-s'
 set -g @tmux-canopy-notifications 'activity,bell'
 set -g @tmux-canopy-notification-target 'sidebar'
 set -g @tmux-canopy-silence-seconds '30'
@@ -798,11 +815,13 @@ For manual setup, merge [claude-hooks.example.json](claude-hooks.example.json) i
 
 After `canopy integration install agy`, restart `agy` inside tmux and check its `/hooks` view; the Agents view (`4`) then shows its reports.
 
-OpenCode uses a plugin rather than a shell hook. `canopy integration install opencode` writes `~/.config/opencode/plugins/canopy-agent-state.js`. The plugin is ESM, so `~/.config/opencode/package.json` must contain `"type": "module"`. Restart OpenCode inside tmux afterward. A report is kept only when the session's directory matches one OpenCode pane. OpenCode 2 can run plugins in a shared background service (`opencode serve --service`) that has no `TMUX_PANE`; the plugin still reports from there and Canopy finds the pane by the session and its directory. Restart that service after installing, since it loads plugins when it starts. Without `TMUX` the service reaches tmux's default server, so OpenCode panes on a server started with `-L` are not reported from it. Reinstall the plugin after upgrading from OpenCode 1: an older copy reports only from a pane.
+OpenCode uses a plugin rather than a shell hook. `canopy integration install opencode` writes `~/.config/opencode/plugins/canopy-agent-state.js` and sets `"type": "module"` in `~/.config/opencode/package.json`. If the installer flags an older copy as modified, review it and move it outside the plugins directory before installing. Check `/plugins` in OpenCode 2; use `/reload` if needed. The shared service can report without `TMUX_PANE`: Canopy matches the session directory to one live OpenCode pane and verifies the process identity on later events. Ambiguous matches are ignored. Without `TMUX` the service reaches only tmux's default server.
 
 Antigravity's documented hooks support Canopy's observational `PreInvocation`, `PostInvocation`, `PostToolUse`, and `Stop` reports. Invocation hooks keep a long-running turn's report fresh between tool calls. A fully idle stop appears as **turn ended**; a stop with background work still active remains **working**; a stop with an error appears as **interrupted**. Antigravity subagents spawned via `invoke_subagent` appear as child lines with their role and working status; subagent conversation IDs are resolved from session metadata. Terminating subagents via `manage_subagents` removes them immediately, and fully idle stops transition active subagents to completed before they are pruned on the next prompt. The hook contract has no dedicated permission-request event, so Canopy does not show verified Antigravity needs-input rows. Canopy never registers `PreToolUse` or sends an allow/deny tool decision. Reinstall an earlier Antigravity integration with `canopy integration install agy`, then restart `agy` and check `/hooks`.
 
-For Pi, copy [pi-canopy.extension.ts](pi-canopy.extension.ts) into `~/.pi/agent/extensions/`, set its reporter path, and reload Pi (`canopy integration install pi` writes that file). For Oh My Pi, put a separate copy in its extension directory and set `kind` to `omp`. The extension reports session start, agent start, tool execution (to keep a long turn fresh), extension UI prompts as **needs input**, an aborted or errored settle as **interrupted**, agent end / settled as **turn ended**, and shutdown. It never blocks a tool or answers a prompt. Built-in tool confirmations that do not emit `ui_prompt_start` stay unverified. For OpenCode, copy [opencode-canopy.plugin.js](opencode-canopy.plugin.js) into `~/.config/opencode/plugins/` (or `~/.config/opencode/plugin/` on older installs), set its reporter path, and restart OpenCode (`canopy integration install opencode` writes that file). The plugin exports an async plugin function (`export default plugin` and `export const CanopyPlugin = plugin`) that returns `{ event, 'chat.message', 'tool.execute.before', 'permission.ask' }` hooks. The adapter reports session creation, prompts, tool calls, busy/retry/idle status, permission and question requests, step failures, and session deletion. It never changes a permission decision, blocks a tool, or rewrites a prompt. Because a server plugin may observe multiple sessions, Canopy binds a session only when its project directory matches one live OpenCode pane; later events must match that pane's session and process identity. Permission and question replies clear only the matching request ID. Sessions that cannot be tied to one pane are ignored rather than attributed by guesswork. Reinstall an older OpenCode plugin with `canopy integration install opencode` so the current export and event handlers are present.
+For Pi, copy [pi-canopy.extension.ts](pi-canopy.extension.ts) into `~/.pi/agent/extensions/`, set its reporter path, and reload Pi (`canopy integration install pi` writes that file). For Oh My Pi, put a separate copy in its extension directory and set `kind` to `omp`. The extension reports session start, agent start, tool execution (to keep a long turn fresh), extension UI prompts as **needs input**, an aborted or errored settle as **interrupted**, agent end / settled as **turn ended**, and shutdown. It never blocks a tool or answers a prompt. Built-in tool confirmations that do not emit `ui_prompt_start` stay unverified.
+
+The [OpenCode adapter](opencode-canopy.plugin.js) uses `server()` hooks on OpenCode 1.18.29+ and a `setup()` event subscription on OpenCode 2. It reports session creation and deletion, execution progress and outcomes, tools, permissions, and questions (forms in OpenCode 2). Replies clear only the matching request ID. It never changes a permission decision, blocks a tool, or rewrites a prompt.
 
 GitHub Copilot CLI and Grok Build load every hook file in a directory, so `canopy integration install copilot` writes `~/.copilot/hooks/canopy.json` and `canopy integration install grok` writes `~/.grok/hooks/canopy.json` (or `$GROK_HOME/hooks/canopy.json`), next to any hook files of your own. Canopy owns those files outright: uninstalling deletes them, and a file you have edited is left alone and reported as modified. Restart the agent inside tmux afterward. Copilot reports session start, prompts, tool completion, `notification` events of type `permission_prompt` or `elicitation_dialog` as **needs input**, `agentStop` as **turn ended**, an unrecoverable `errorOccurred` as **interrupted**, and session end; its hook payload carries no event name, so each hook passes it as an argument. Grok reports the same states from its Claude-style events, plus `StopFailure` and `StopCancelled` as **interrupted**. Grok events from a subagent's own session (`subagentType`) are ignored, a report for an older turn (`promptId`) cannot overwrite the current one, and the observe-only `Stop` Grok sends while a session closes is not a turn end. Neither adapter shows subagent lines yet. Grok also runs the hooks in `~/.claude/settings.json` and `~/.cursor/hooks.json` by default; Canopy's Claude and Cursor reporters ignore those events in a Grok pane, because each report must come from its own agent's process.
 

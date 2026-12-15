@@ -43,14 +43,22 @@ canopy_flush() {
 # every server command alias at its own (9100-9199), read in one tmux call.
 # Run before queueing the hooks the current settings need, in the same batch.
 canopy_clear_owned_hooks() {
-  local name _rest
-  while read -r name _rest; do
+  local name rest visits=''
+  while read -r name rest; do
     if [[ "$name" =~ ^command-alias\[91[0-9][0-9]\]$ ]]; then
       canopy_queue set-option -suq "$name"
     elif [[ "$name" =~ ^[a-z-]+\[90[0-9][0-9]\]$ ]]; then
       canopy_queue set-hook -gu "$name"
+    elif [[ "$name" == visit ]]; then
+      visits+="$rest "
     fi
-  done < <(tmux show-hooks -g \; show-options -s command-alias 2>/dev/null)
+  done < <(tmux show-hooks -g \; show-options -s command-alias \; \
+    list-clients -F 'visit #{client_tty}=#{session_id} #{S:#{?#{==:#{session_name},#{client_last_session}},#{client_tty}=#{session_id},}}' 2>/dev/null)
+  # A first load may happen after attach. Seed current and native previous
+  # sessions in the same batch, never overwriting history on reload.
+  if [[ -n "$visits" ]]; then
+    canopy_queue set-option -gqo @tmux_canopy_session_history "$visits"
+  fi
 }
 
 canopy_load_keys() {

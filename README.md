@@ -2,13 +2,13 @@
 
 [![Release](https://img.shields.io/github/v/release/jonmosco/tmux-canopy?sort=semver)](https://github.com/jonmosco/tmux-canopy/releases/latest) [![Test](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml/badge.svg)](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml)
 
-**See your whole tmux workspace, find what needs you, and respond without losing your place.**
+**A native sidebar for your tmux workspace, with optional AI agent monitoring.**
 
-Canopy puts your sessions, windows, and panes in one persistent sidebar. Search, fold branches, and move between targets while keeping your selection and folded branches as the sidebar follows you across windows and sessions. It works with the tmux workspace you already have.
+Canopy puts every session, window, and pane of the tmux workspace you already have into one persistent, foldable sidebar (or an on-demand popup). Search with `/` or jump anywhere with `Ctrl-g`, preview panes live, split and move windows or panes across sessions, and manage pane-attributed processes (`2`) or paste buffers (`3`). As you switch windows and sessions, the docked sidebar follows you cleanly while preserving your selection, folded branches, and content-pane geometry.
 
-Turn on optional AI-agent monitoring to see which agents are working and which need your input. Press `n` to jump to the longest-waiting agent, inspect its request with `i`, or send a reply with `>` without leaving your current pane. Agent details depend on the integration; see the [support matrix](#ai-agent-monitoring).
+Canopy runs on tmux hooks with Bash, `awk`, and `fzf`, with no daemon or compiled binary. It watches the agents you start yourself and never launches or manages them.
 
-Canopy runs on tmux hooks with Bash, awk, and fzf, with no daemon or compiled binary. Optional agent lifecycle adapters use Python 3. It watches and navigates the agents you start yourself, and never launches or manages them.
+Press `A` to detect running coding agents. With optional lifecycle adapters installed through `canopy setup`, press `n` to jump to the longest-waiting agent, inspect its request with `i`, or send a reply with `>` without leaving your current pane.
 
 ## Preview
 
@@ -26,6 +26,13 @@ Canopy runs on tmux hooks with Bash, awk, and fzf, with no daemon or compiled bi
 [![Canopy walkthrough: browse and fold sessions, filter with search, preview panes, switch to Agents view, jump to a waiting agent, and open Canopy in popup mode](docs/assets/canopy-walkthrough.gif?v=11)](docs/assets/canopy-walkthrough.gif?v=11)
 </details>
 
+## Why Canopy?
+
+- **A real native tmux dock that follows you:** Stays docked on the left or right edge across window and session switches (`prefix + n`/`p`/`0`–`9`/`Tab`, or clicking and scrolling the status line) using geometry-stable slot transitions so your editor doesn't resize-jitter. Switch to `popup` or `auto` mode whenever screen space is tight.
+- **Full workspace control, not just a tree viewer:** Create context-relative splits (`s`/`v`), windows (`t`), and repo-named sessions (`S`) that inherit the selected pane's working directory. Rename (`r`), zoom (`z`), break panes (`b`), or move and link windows and panes across sessions with a two-stage mark-and-place (`m`). Cycle content-only layouts (`prefix + Space`) without shuffling the sidebar.
+- **Processes, buffers, and unread rollups:** Switch from the **Tree (`1`)** to pane-attributed **Processes (`2`)** or tmux **Buffers (`3`)** with live preview and clipboard yank. Native activity, bell, and silence notifications roll up onto folded windows and sessions and clear when you focus the window.
+- **Effortless AI agent awareness:** Off until you want it, and one keypress (`A`) to enable. Out-of-the-box process detection finds 11+ coding agents in your panes; optional observational hooks add verified `working` / `needs-input` badges, subagent trees, longest-waiting jump (`n`), inline replies (`>`), and desktop or tmux alerts.
+
 <a id="requirements-and-support"></a>
 <a id="install"></a>
 
@@ -33,24 +40,23 @@ Canopy runs on tmux hooks with Bash, awk, and fzf, with no daemon or compiled bi
 
 **Requirements:** Linux or macOS with **tmux** (tested with 3.7c and 3.8), **fzf** (tested with 0.74.4), **Bash 4.4+** (tested with 5.3.9), standard `awk` and `ps`, and `less` for the optional enlarged preview. Default Unicode icons need no Nerd Font. **Python 3** is required for the `canopy` CLI (including setup and diagnostics), lifecycle adapters, and optional working-state animation; the basic sidebar works without it.
 
-1. With [TPM](https://github.com/tmux-plugins/tpm), add this before its `run '~/.tmux/plugins/tpm/tpm'` line:
+1. With [TPM](https://github.com/tmux-plugins/tpm), add this to `~/.tmux.conf` before `run '~/.tmux/plugins/tpm/tpm'`:
 
    ```tmux
    set -g @plugin 'jonmosco/tmux-canopy'
-   set -g @tmux-canopy-agents 'on'   # optional: monitor AI coding agents
+   set -g @tmux-canopy-agents 'on'   # optional: enable AI agent awareness by default (or toggle anytime with A)
    ```
 
 2. Press **prefix + I** to install.
-3. Press **prefix + T** to open or close the sidebar (with the default prefix: **Ctrl-b**, then **Shift-t**). Press `?` inside it for context-sensitive actions and the full key reference.
+3. Press **prefix + T** to open or close the sidebar (with tmux's default prefix: **Ctrl-b**, then **Shift-t**). Press `?` inside it for context-sensitive actions and the full key reference.
 
 ### First steps
 
-- **Browse:** `j` / `k` (or arrow keys) moves the highlighted selection. The green marker shows the active tmux pane; it can be different from the selected row while you browse.
-- **Go to a pane:** select a pane and press `Enter`. Press `prefix + Alt-t` to return to Canopy; press it again to return to your previous content pane. If Canopy is closed, this shortcut opens it. `prefix + T` still opens or closes it.
-- **Find anything:** press `/` to filter the current view, or `Ctrl-g` to search all sessions, windows, and panes, including folded branches. Press `Esc` to leave a filter.
-- **Get help:** press `?` for keys and actions for the current view, or `g` for the symbol and color legend. Press `q` or `Esc` to close either overlay.
-
-For rich agent lifecycle state (working, needs-input, subagents), run `~/.tmux/plugins/tmux-canopy/canopy setup` and pick your agents (see [AI agent monitoring](#ai-agent-monitoring)). Run `~/.tmux/plugins/tmux-canopy/canopy doctor` to verify requirements and inspect active bindings, options, and hooks.
+- **Browse without losing your place:** `j` / `k` (or arrow keys / mouse click) moves the selection highlight. The green dot marks your active content pane, which stays independent while you browse and preview other panes.
+- **Focus a pane and bounce back:** Press `Enter` on any row to focus that target (or `Ctrl-l` / `Ctrl-h` to step out of the dock). Press `prefix + Alt-t` to return focus to Canopy, and press it again to return to your previous content pane (`prefix + T` opens or closes the sidebar).
+- **Find anything:** Press `/` to filter the current view, or `Ctrl-g` to search all sessions, windows, and panes, including folded branches. Press `Esc` to clear a filter.
+- **Turn on AI agent features:** Press `A` in the sidebar to toggle agent awareness on or off on the fly. For verified lifecycle state (`working`, `needs-input`, subagents, and pending requests), run `~/.tmux/plugins/tmux-canopy/canopy setup` once (see [AI agent monitoring](#ai-agent-monitoring)).
+- **Get help & diagnostics:** Press `?` for actions and keys for the current view, or `g` for the symbol and color legend. Run `~/.tmux/plugins/tmux-canopy/canopy doctor` (or press `a` → `Diagnostics` in the sidebar) to verify requirements, bindings, and hooks.
 
 <details>
 <summary><strong>Manual installation (without TPM)</strong></summary>
@@ -73,7 +79,7 @@ Load it into a running tmux server:
 tmux run-shell "$HOME/.tmux/plugins/tmux-canopy/tmux-canopy.tmux"
 ```
 
-Add `~/.tmux/plugins/tmux-canopy` to your `PATH` if you want the short `canopy` CLI command.
+Add `~/.tmux/plugins/tmux-canopy` to your `PATH` if you want the short `canopy` CLI command (`canopy setup`, `canopy doctor`).
 </details>
 
 <a id="features"></a>
@@ -91,35 +97,37 @@ Add `~/.tmux/plugins/tmux-canopy` to your `PATH` if you want the short `canopy` 
 | `Ctrl-h` / `Ctrl-l` | Focus the pane to the left / right from a dock (`Ctrl-h` stays Backspace while searching) |
 | `Ctrl-o` | Return selection highlight to your active pane (or its visible parent) |
 | `/`, then `Esc` | Filter rows by search query, then clear |
-| `Ctrl-g` | Global quick switcher across all sessions, windows, and panes (including folded branches) |
-| `1` / `2` / `3` / `4` | Switch view: Tree / Processes / Buffers / Agents |
+| `Ctrl-g` | Search all sessions, windows, and panes, including folded branches. Your last five sessions appear first. |
+| `prefix + Alt-s` | Return to this client's previous session, even with the sidebar closed. Press again to switch back. |
+| `1` / `2` / `3` / `4` | Switch view: Tree / Processes / Buffers / Agents (when agent mode is on) |
 | `F` / `Ctrl-f` | Open filters for the current Tree or Agents view |
-| Mouse | Click selects, double-click focuses, wheel scrolls (`set -g mouse on`) |
+| Mouse | Click selects, double-click focuses, wheel scrolls, border drag resizes (`set -g mouse on`) |
 
 ### Sessions, windows & panes
 
 | Key | Action |
 |---|---|
-| `a` | Open action menu for the selected object |
-| `s` / `v` | Split selected pane horizontally / vertically |
-| `t` | Create new window in the selected session |
+| `a` | Open native tmux action menu for the selected session, window, pane, process, or buffer |
+| `s` / `v` | Split selected pane horizontally / vertically (inherits selected pane's directory) |
+| `t` | Create new window in the selected session (inherits selected pane's directory) |
 | `S` / `N` | Create session named for the git repo (or `session-N`) / prompt for session name |
 | `r` | Rename selected session or window |
 | `z` | Toggle zoom (`[Z]`) on the selected pane or window |
 | `b` | Break selected pane into its own window |
-| `m` / `c` | Mark source for move or link / cancel move mode |
+| `m` / `c` | Mark source window or pane for two-stage move or link / cancel move mode |
 | `x`, then `x` | Confirm deletion of a pane, window, session, or paste buffer |
 | `u` / `U` | Clear unread notifications on selected target / all targets |
+| `prefix + Space` | Cycle content-pane layouts while leaving the docked sidebar untouched |
 
-### AI agents
+### AI agents (optional)
 
 | Key | Action |
 |---|---|
-| `A` | Toggle agent mode on or off for this client |
+| `A` | Toggle agent awareness on or off for this client |
 | `4` | Open the dedicated Agents view |
 | `n` | Jump to the longest-waiting agent needing input (or oldest unread completed agent) across all sessions |
 | `>` | Send a line of text to the selected pane without leaving your current pane |
-| `i` | Cycle the bottom drawer between **Terminal preview**, **Agent inspector**, and **Agent list** |
+| `i` | Cycle the docked bottom drawer between **Terminal preview**, **Agent inspector**, and **Agent list** |
 
 ### Sidebar & help
 
@@ -136,18 +144,40 @@ Add `~/.tmux/plugins/tmux-canopy` to your `PATH` if you want the short `canopy` 
 
 ## AI agent monitoring
 
-Turn agent monitoring on globally with `set -g @tmux-canopy-agents 'on'` in `.tmux.conf`, or toggle it per client with `A` in the sidebar.
+Agent awareness is built in and easy to turn on in two steps:
+
+### 1. Turn on agent mode (zero config)
+
+Press **`A`** inside the sidebar to toggle agent mode for your client, or enable it by default in `~/.tmux.conf`:
+
+```tmux
+set -g @tmux-canopy-agents 'on'
+```
+
+Out of the box, Canopy detects running agent processes across your panes and enables the dedicated **Agents view (`4`)**.
+
+### 2. Enable rich lifecycle state (one command)
+
+Process detection alone works immediately (showing `[process]` in the Agents view). For verified lifecycle state (`working`, `needs-input`, `turn-ended`), pending permission/question details, and subagent trees, run the interactive setup once (requires Python 3):
+
+```bash
+~/.tmux/plugins/tmux-canopy/canopy setup
+```
+
+Pick your installed agents (or type `detected` / `all`), then restart any running agents inside tmux so they load the new hooks (Codex also asks you to trust new hooks via `/hooks`). You can also manage adapters individually with `canopy integration install <agent>` (`claude`, `codex`, `opencode`, `gemini`, `cursor-agent`, `agy`, `pi`, `omp`, `copilot`, `grok`) and check live reporting with `canopy doctor`. Adapters are strictly observational and never auto-approve or block tools. See [Agent lifecycle adapters](docs/reference.md#agent-lifecycle-adapters).
+
+### What agent mode adds
 
 - **Status & subagents in the tree:** In the default quiet appearance, working agents show `▷` (a pulsing `●` when animation is enabled), waiting agents show `!` with the pending command or question on a dim line underneath, and folded windows/sessions roll counts up as `◆` and `▷`. Running subagents appear indented beneath their parent pane.
-- **Jump (`n`) and inline reply (`>`):** Press `n` to jump to the agent that has been waiting for you longest (or the oldest unread finished agent if none are waiting) across all sessions; repeated presses move to the next-longest. Press `>` to send a prompt or confirmation to the selected pane without switching focus; the preview refreshes immediately.
-- **Agent filters (`4`, then `F`):** Show all agents, those needing input, working agents, completed agents with unread notifications, or interrupted agents. Combine a status with a repository root filter. Filters stay separate from Tree filters; `n` still finds waiting agents across all sessions.
-- **Agent inspector & Agent list (`i`):** Press `i` to cycle the bottom drawer (default height **25%**, toggled with `p`) between **Terminal preview**, **Agent inspector** (a structured card for the selected pane showing state, verification trust, working directory, optional Git repo/branch with an on-demand `N changed (+A −D)` dirty summary, location, and active request/command), and **Agent list** (a compact list of every agent across all sessions showing its state glyph, `session:window.pane`, agent name, brief status/request, and a right-edge notification badge when there is unread activity). See [Preview and Agent inspector](docs/reference.md#preview) for details.
+- **Jump (`n`) and inline reply (`>`):** Press `n` to jump to the agent that has been waiting for you longest (or the oldest unread finished agent if none are waiting) across all sessions; repeated presses cycle to the next-longest. *(Verified reports expire after 15 minutes without an update so abandoned sessions do not stay in the queue.)* Press `>` to send a prompt or confirmation line to the selected pane without switching focus; the preview refreshes immediately.
+- **Agent filters (`4`, then `F`):** Filter by status (all, needing input, working, completed with unread notifications, or interrupted) and optionally by Git repository root. Filters stay separate from Tree filters, while `n` and `Ctrl-g` remain global.
+- **Agent inspector & Agent list (`i` in a docked sidebar):** Press `i` to cycle the docked bottom drawer (default height **25%**, toggled with `p`) between **Terminal preview**, **Agent inspector** (a structured card showing state, verification trust, working directory, optional Git repo/branch with an on-demand `N changed (+A −D)` dirty summary, location, and active request/command), and **Agent list** (a compact list of every agent across all sessions with state, `session:window.pane`, brief status/request, and unread badge). *(In `popup` mode, the drawer always shows the Terminal preview.)* See [Preview and Agent inspector](docs/reference.md#preview).
 
 | Agent | Found by process | Lifecycle adapter | Needs input | Subagents |
 |---|---|---|---|---|
 | Claude Code | ✅ | ✅ hooks | ✅ | ✅ |
 | Codex | ✅ | ✅ hooks | ✅ | ✅ |
-| OpenCode | ✅ | ✅ plugin | ✅ permissions and questions | ✅ |
+| OpenCode | ✅ | ✅ plugin (1.18.29+ and 2.x) | ✅ permissions and questions | ✅ |
 | Gemini CLI | ✅ | ✅ hooks | ✅ tool permissions | – |
 | Cursor Agent (`agent`) | ✅ | ✅ hooks, partial | – no permission event | ✅ |
 | Antigravity (`agy`) | ✅ | ✅ hooks | – no permission event | ✅ |
@@ -156,14 +186,6 @@ Turn agent monitoring on globally with `set -g @tmux-canopy-agents 'on'` in `.tm
 | Grok Build (`grok`) | ✅ | ✅ hooks | ✅ permission prompts | – |
 | Crush | ✅ | – not yet; Crush exposes only a pre-tool hook | – | – |
 | Hermes Agent (`hermes`) | ✅ | – not yet | – | – |
-
-**Process detection vs. lifecycle adapters:** Process detection works out of the box (showing `[process]` in the Agents view). Lifecycle adapters are optional, observational hooks/plugins (requiring Python 3) that report exact state (`working`, `needs-input`, `turn-ended`) without ever approving or blocking tools. Install them interactively with:
-
-```bash
-~/.tmux/plugins/tmux-canopy/canopy setup
-```
-
-Or manage individual agents with `canopy integration install <agent>` (`claude`, `codex`, `opencode`, `gemini`, `cursor-agent`, `agy`, `pi`, `omp`, `copilot`, `grok`) and `canopy integration status`. Restart running agents inside tmux after installing an adapter. See [Agent lifecycle adapters](docs/reference.md#agent-lifecycle-adapters).
 
 ## Configuration
 
@@ -231,9 +253,9 @@ Run the test suite: make test
 
 ## How it works & limitations
 
-- **No daemon.** Canopy is Bash, awk, and fzf driven by tmux hooks. Between events, only short-lived bounded helpers run.
-- **One snapshot per refresh.** A single tmux call collects every session, window, pane, and client; `awk` renders the tree and `fzf` reloads in place in tens of milliseconds.
-- **Event-driven & verified.** Hooks for ordinary panes are gated inside tmux with `if-shell -F` so they start no shell at all. Agent hook reports are verified against the live pane process ID and start time, so a restarted agent never inherits stale state.
+- **No daemon.** Canopy is Bash, `awk`, and `fzf` driven by tmux hooks. Between events, only short-lived bounded helpers run.
+- **One snapshot per refresh.** A single tmux call collects every session, window, pane, and client; `awk` renders the tree and `fzf` reloads in place without restarting the UI.
+- **Event-driven & verified.** Hooks for ordinary panes are gated inside tmux with `if-shell -F` so they start no shell at all when no sidebar is open. Agent hook reports are verified against the live pane process ID and start time, so a restarted agent never inherits stale state.
 - **Clean tmux integration.** Canopy wraps `prefix + n`, `p`, `0`–`9`, `Tab`, and `Space`, and clicking or scrolling the status line, for sidebar-aware navigation and layouts (disable with `@tmux-canopy-smooth-navigation 'off'`), and restores previous bindings and options when turned off.
 - **Limitations:**
   - Only one client can own a docked sidebar per tmux server; other clients can use `@tmux-canopy-mode 'popup'`.

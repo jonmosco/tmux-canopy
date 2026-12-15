@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import shutil
 import subprocess as sp
 import tempfile
 
@@ -108,6 +109,52 @@ with tempfile.TemporaryDirectory(prefix="canopy-setup-", ignore_cleanup_errors=T
     assert all(f"{kind:12} installed" in result.stdout for kind in
                ("codex", "claude", "gemini", "agy", "pi", "omp", "opencode", "cursor-agent"))
     plugin = Path(env["XDG_CONFIG_HOME"]) / "opencode/plugins/canopy-agent-state.js"
+    if shutil.which("node"):
+        # Exercise the installed module without sending fixture events to tmux.
+        run("node", "--input-type=module", "-e", """
+            import assert from 'node:assert/strict';
+            import { pathToFileURL } from 'node:url';
+            import childProcess from 'node:child_process';
+            import { EventEmitter } from 'node:events';
+            import { syncBuiltinESMExports } from 'node:module';
+            const reports = [];
+            childProcess.spawn = () => {
+                const child = new EventEmitter();
+                child.stdin = new EventEmitter();
+                child.stdin.end = body => {
+                    reports.push(JSON.parse(body));
+                    child.emit('close');
+                };
+                return child;
+            };
+            syncBuiltinESMExports();
+            const { default: plugin } = await import(pathToFileURL(process.argv[1]));
+            assert.equal(plugin.id, 'canopy-agent-state');
+            assert.equal(typeof (await plugin.server({})).event, 'function');
+            const location = { directory: '/repo' };
+            let signal, finish;
+            const done = new Promise(resolve => finish = resolve);
+            const stop = plugin.setup({ location, event: { async *subscribe(options) {
+                signal = options.signal;
+                for (const [type, extra] of [
+                    ['session.execution.started', {}],
+                    ['form.created', {form: {id: 'q', sessionID: 's', title: 'Which?'}}],
+                    ['form.replied', {id: 'q', answer: 'private'}],
+                    ['session.execution.succeeded', {}],
+                ]) {
+                    assert(options.types.includes(type));
+                    yield { type, location, data: {sessionID: 's', ...extra} };
+                }
+                finish();
+            }}});
+            await done;
+            stop();
+            assert(signal.aborted);
+            assert.deepEqual(reports.map(e => e.type), [
+                'session.next.prompted', 'question.asked', 'question.replied', 'session.idle']);
+            assert.equal(reports[1].properties.metadata.description, 'Which?');
+            assert.deepEqual(reports[2].properties, {sessionID: 's', requestID: 'q'});
+        """, str(plugin), env=env)
     plugin.write_text(plugin.read_text() + "\n// user change\n")
     result = run(cli, "integration", "uninstall", "opencode", env=env, ok=False)
     assert result.returncode != 0 and "review it manually" in result.stderr
