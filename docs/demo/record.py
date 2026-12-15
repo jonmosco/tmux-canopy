@@ -578,17 +578,12 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                 if 'Agent inspector' not in inspector_view or 'Use Redis or memory cache?' not in inspector_view or '(+' not in inspector_view:
                     raise RuntimeError(f'inspector label/question/diff did not appear:\n{inspector_view}')
 
-                if args.hero:
-                    control('detach-client', '-t', control_client)
-                    recorder.wait(timeout=20)
-                    if not args.smoke:
-                        render_hero(cast, gif, args, output / 'canopy-hero.png', (directory, real_home, str(ROOT)))
-                    return
-
                 caption(f'{key}>{plain}  reply inline without switching sessions')
-                keys('>', pause=.25)
-                typed('Use Redis for shared sessions', pause=.045)
-                time.sleep(.45)
+                if args.hero:
+                    time.sleep(1.2)
+                keys('>', pause=.5 if args.hero else .25)
+                typed('Use Redis for shared sessions', pause=.09 if args.hero else .045)
+                time.sleep(1 if args.hero else .45)
                 keys('Enter', pause=.2)
                 with open(web_tty, 'wb', buffering=0) as pane:
                     pane.write(b' \x1b[1m\xe2\x80\xba\x1b[0m Use Redis for shared sessions\r\n'
@@ -597,8 +592,20 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                                     'properties': {'sessionID': 'web', 'tool': 'edit'}})
                 tm('send-keys', '-t', sidebar, 'C-r')
                 time.sleep(2.1)
-                if tm('display-message', '-p', '-t', client, '#{session_name}:#{window_name}') != 'acme-api:editor':
-                    raise RuntimeError('inline reply unexpectedly switched away from acme-api:editor')
+                expected = 'acme-api:api' if args.hero else 'acme-api:editor'
+                if tm('display-message', '-p', '-t', client, '#{session_name}:#{window_name}') != expected:
+                    raise RuntimeError(f'inline reply unexpectedly switched away from {expected}')
+                if args.hero:
+                    result = tm('capture-pane', '-p', '-t', sidebar)
+                    if 'Working' not in result or 'Use Redis or memory cache?' in result:
+                        raise RuntimeError(f'agent did not resume after reply:\n{result}')
+                    caption(f'{key}✓{plain}  Reply sent · OpenCode is working')
+                    time.sleep(1)
+                    control('detach-client', '-t', control_client)
+                    recorder.wait(timeout=20)
+                    if not args.smoke:
+                        render_hero(cast, gif, args, output / 'canopy-hero.png', (directory, real_home, str(ROOT)))
+                    return
 
                 keys('p', pause=.25)
                 billing_tty = tm('display-message', '-p', '-t', billing, '#{pane_tty}')
@@ -830,17 +837,23 @@ def render_hero(cast, gif, args, output, forbidden):
     trimmed = '\n'.join(lines[:end]) + '\n'
     if any(path in trimmed for path in forbidden):
         raise RuntimeError('private path leaked into hero recording')
-    cast.write_text(trimmed)
+    # Replay setup as one screen update so the loop opens on the question.
+    events = [json.loads(line) for line in lines[1:end]]
+    start = next(i for i, event in enumerate(events) if 'without switching sessions' in event[2])
+    opening = ''.join(data for _, kind, data in events[:start] if kind == 'o')
+    events[start][0] = 2
+    events = [[0, 'o', opening], *events[start:]]
+    cast.write_text(lines[0] + '\n' + ''.join(json.dumps(event) + '\n' for event in events))
     sp.run(['agg', '--quiet', '--font-family', args.font_family, '--font-size', '32',
-            '--line-height', '1.12', '--theme', args.theme, '--fps-cap', '3',
+            '--line-height', '1.12', '--theme', args.theme, '--fps-cap', '12',
             str(cast), str(gif)], check=True)
     with Image.open(gif) as frames:
-        frames.seek(frames.n_frames - 1)
         terminal = frames.convert('RGB')
     w, h = terminal.size
     # Slightly soften the content pane so the dock is the focal point.
     split = round(w * 43 / 98)
-    terminal.paste(terminal.crop((split, 0, w, h-40)).filter(ImageFilter.GaussianBlur(1)), (split, 0))
+    status_top = h - 52  # Last row plus agg's bottom padding.
+    terminal.paste(terminal.crop((split, 0, w, status_top)).filter(ImageFilter.GaussianBlur(1)), (split, 0))
     frame = Image.new('RGB', (w+36, h+82), terminal.getpixel((0, 0)))
     frame.paste(terminal, (18, 70))
     draw = ImageDraw.Draw(frame)
@@ -855,6 +868,19 @@ def render_hero(cast, gif, args, output, forbidden):
     poster.paste('#16233e', (0, 0, *poster.size), shadow.filter(ImageFilter.GaussianBlur(32)))
     poster.paste(frame, (64, 60), mask)
     poster.save(output)
+    # Only the dock and status line change. Keep the rest pixel-identical
+    # and share a palette so the GIF stores small differences between frames.
+    palette = poster.quantize(256)
+    images, delays = [], []
+    with Image.open(gif) as frames:
+        for index in range(frames.n_frames):
+            frames.seek(index)
+            poster.paste(frames.crop((0, 0, split, h)), (82, 130))
+            poster.paste(frames.crop((split, status_top, w, h)), (82+split, 130+status_top))
+            images.append(poster.quantize(palette=palette, dither=Image.Dither.NONE))
+            delays.append(frames.info['duration'])
+    images[0].save(output.with_suffix('.gif'), save_all=True, append_images=images[1:],
+                   duration=delays, loop=0, optimize=False)
 
 
 if __name__ == '__main__':

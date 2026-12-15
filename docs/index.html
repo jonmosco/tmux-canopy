@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>tmux-canopy — A sidebar for your tmux workspace</title>
+<title>tmux-canopy - A sidebar for your tmux workspace</title>
 <meta name="description" content="Browse tmux sessions, preview panes and follow coding agents from a single docked sidebar.">
 <style>
   * { box-sizing:border-box }
@@ -46,7 +46,8 @@
     <img id="preview" src="assets/canopy-hero.png" alt="Canopy shows Claude Code subagents and an OpenCode question about caching beside the active login task.">
   </a>
   <div class="views" role="group" aria-label="Choose a demo">
-    <button aria-pressed="true" data-file="hero.png">Overview</button>
+    <button aria-pressed="true" data-file="hero.png">Still</button>
+    <button aria-pressed="false" data-file="hero.gif">Inline reply</button>
     <button aria-pressed="false" data-file="tour.gif">Workspace tour</button>
     <button aria-pressed="false" data-file="demo.gif">Agent workflow</button>
     <button aria-pressed="false" data-file="walkthrough.gif">Full walkthrough</button>
@@ -77,5 +78,6 @@
       document.querySelector('#full').href = preview.src
     }
   }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) buttons[1].click()
 </script>
 </html>

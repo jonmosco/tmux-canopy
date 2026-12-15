@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [Agent setup](#ai-agent-monitoring) · [Watch the demos](#preview) · [Reference](docs/reference.md)
 
-[![Canopy in tmux: Claude Code works on login rate limits while the sidebar shows its subagents, a Codex pane and an OpenCode question about caching.](docs/assets/canopy-hero.png)](docs/assets/canopy-hero.png)
+[![Canopy in tmux: reply to an OpenCode question about caching without leaving Claude Code. The inspector switches from Needs input to Working.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
 
 Open the dock with `prefix + T` and jump anywhere with `Ctrl-g`. Agent monitoring is optional: press `A` for process detection and run `canopy setup` for lifecycle reports. Canopy uses tmux hooks, Bash, `awk`, and `fzf`, with no daemon.
 

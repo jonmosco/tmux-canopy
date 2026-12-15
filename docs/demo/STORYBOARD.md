@@ -1,14 +1,15 @@
 # Canopy demo storyboard and review
 
-## README and landing page still
+## README and landing page loop
 
 `uv run --with pillow python docs/demo/record.py --hero` regenerates
-`docs/assets/canopy-hero.png` using the recording tools below. The active pane
+`docs/assets/canopy-hero.gif` and its still `canopy-hero.png` using the recording tools below. The active pane
 shows a fictional Claude Code transcript while the real dock inspects an
 OpenCode question in a different session. Check that the question appears
-both under the selected window and in the inspector. The recording and GIF
-are temporary; only the framed PNG is needed. Open `docs/index.html` directly
-to review the page and switch between the still and the three recordings.
+both under the selected window and in the inspector. The loop shows `>` opening
+the reply prompt, typing “Use Redis for shared sessions”, and OpenCode returning
+to Working. Open `docs/index.html` to review the loop or choose Still. The
+page defaults to Still when the browser requests reduced motion.
 
 The recorder is [`record.py`](record.py), not a mockup. It builds fictional projects and agent events on a private tmux server and records an attached client; it never records your real sessions. Keys are checked against `scripts/ui-options.sh` (`j/k`, `h/l`, `/`, `p`, `4`, `n`) and the plugin toggle (`prefix + T` in `tmux-canopy.tmux`). Keep the scenes tied to those bindings when they change.
 
