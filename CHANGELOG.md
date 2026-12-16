@@ -30,7 +30,7 @@
 - CI runs the release gate against both supported tmux releases instead of one. A single pinned version (3.7c) hid three tmux 3.8 breakages for months, so the Linux job is now a matrix over 3.7c and 3.8, each pinned by tarball checksum, with `fail-fast` off so a version-specific failure does not hide the other. A macOS job joins it for platform coverage that no Linux runner can give: BSD `ps` and `awk`, no `/proc`, and a real stock Bash 3.2 at `/bin/bash` for the refused-load check. Homebrew cannot pin versions the way the Linux job does, so the macOS job tracks whatever it installs and the matrix remains what guards specific tmux releases.
 - Expired needs-input reports retain their last request in dim, explicitly stale context in the tree and inspector. They remain excluded from actionable attention, filters, rollups, and `n` jumps; the inspector advises verifying in the live agent before acting.
 - Added a first-steps guide to the README, reference, and in-app help covering selection versus active pane, focus return, search, and help/legend shortcuts.
-- Updated documentation for current headers, immediate pane-focus repainting, quiet state marks and animation, Python requirements, Agent filter persistence, OpenCode subagents, and the implemented status of historical design specs.
+- Updated documentation for current headers, immediate pane-focus repainting, quiet state marks and animation, Python requirements, Agent filter persistence, and OpenCode subagents.
 
 - The README opening now emphasizes workspace navigation, finding agents that need attention, and replying without leaving the current pane.
 

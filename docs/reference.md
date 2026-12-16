@@ -1165,8 +1165,6 @@ Additional suites in `tests/run.sh` cover hook gating (`hook_gating`), the tmux 
 
 None of these suites alters the developer's active tmux server.
 
-<a id="prototype-limitations"></a>
-
 ## Limitations
 
 - tmux pane geometry is column-based rather than animated. Staged mode on the left eliminates intermediate application redraws, with the border jumping to its final position on release. Right-side mouse dragging uses native live resizing; the final width is saved on release.
