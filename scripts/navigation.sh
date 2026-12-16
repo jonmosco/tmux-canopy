@@ -117,10 +117,10 @@ sidebar_navigate() (
   local nav_key nav_guard nav_lock nav_locked=0 nav_notice_window=''
   local nav_target nav_session nav_window nav_current nav_current_session nav_current_window
   local nav_position nav_sidebar nav_slot nav_slot_width nav_first nav_active nav_last nav_guarded
-  local nav_requested nav_minimum nav_maximum nav_min_content nav_source_width nav_saved_layout
+  local nav_requested nav_minimum nav_maximum nav_min_content nav_source_width nav_saved_layout nav_moved_early
   local SIDEBAR_WIDTH_FORMAT SIDEBAR_WIDTH_FITS_FORMAT
   local -A nav_windows=() nav_sidebars=() nav_slots=() nav_widths=() nav_targets=() nav_actives=() nav_totals=() nav_lasts=() nav_heights=()
-  local -a commands=() placement=()
+  local -a commands=() placement=() select_cmd=()
   [[ -n "$nav_spec" ]] || exit 0
   canopy_client_key "$nav_client"
   nav_key=$CANOPY_KEY
@@ -200,21 +200,59 @@ sidebar_navigate() (
         # empty-slot flash.
         :
       else
-        # Automatic tmux sizing is deferred past the selection command queue.
-        # Let it settle before measuring/resizing the destination slot. On warm
-        # switches the existing slot preserves content geometry during this step.
-        # Native shrinking subtracts columns instead of retaining proportions and
-        # can crush an application pane to one column in a stale, large window.
-        nav_saved_layout="$(tmux display-message -p -t "$nav_target" '#{window_layout}' 2>/dev/null || true)"
-        if [[ "$nav_current_session" != "$nav_session" ]]; then
-          commands+=(switch-client -c "$nav_client" -t "$nav_session:$nav_window" ';')
-        else
-          commands+=(select-window -t "$nav_session:$nav_window" ';')
+        # First visit: tmux sizes the destination to the client only when it is
+        # selected, and native shrinking subtracts columns instead of retaining
+        # proportions, which can crush an application pane to one column in a
+        # stale, large window. Move the dock into the hidden destination in the
+        # same command queue as the selection, so the window never appears
+        # without its dock, and capture the moved layout before the selection
+        # for the proportional restore below.
+        nav_moved_early=0
+        if [[ "$nav_scope" == global && -n "$nav_sidebar" && "${nav_windows[$nav_sidebar]}" != "$nav_window" ]]; then
+          nav_width="$(clamp_sidebar_width_for_total "${nav_totals[$nav_target]}" "$nav_requested" "$nav_minimum" "$nav_maximum" "$nav_min_content")" || nav_width=''
+          if [[ -n "$nav_width" ]]; then
+            nav_source_width="$(clamp_sidebar_width_for_total "${nav_totals[$nav_sidebar]}" "$nav_requested" "$nav_minimum" "$nav_maximum" "$nav_min_content")" || nav_source_width=''
+            if [[ -n "$nav_source_width" && "${nav_widths[$nav_sidebar]}" != "$nav_source_width" ]]; then
+              commands+=(resize-pane -t "$nav_sidebar" -x "$nav_source_width" ';')
+            fi
+            if [[ "$nav_transition" == slot ]]; then
+              if [[ -z "$nav_slot" ]]; then
+                nav_slot="$(ensure_slot_for_window "$nav_window" "$nav_target" "$nav_width" '' "$nav_position")" || exit 1
+                [[ -n "$nav_slot" ]] || exit 1
+              elif [[ "$nav_slot_width" != "$nav_width" ]]; then
+                commands+=(resize-pane -t "$nav_slot" -x "$nav_width" ';')
+              fi
+              commands+=(swap-pane -d -s "$nav_sidebar" -t "$nav_slot" ';')
+            else
+              placement=(-b)
+              [[ "$nav_position" != right ]] || placement=()
+              commands+=(join-pane -d -h "${placement[@]}" -f -l "$nav_width" -s "$nav_sidebar" -t "$nav_target" ';')
+            fi
+            nav_moved_early=1
+          fi
         fi
-        tmux "${commands[@]}" || exit 0
-        commands=()
-        "$SCRIPT_DIR/restore-window-layout" "$nav_target" "$nav_saved_layout" "$nav_slot" \
-          "$nav_requested" "$nav_minimum" "$nav_maximum" "$nav_min_content"
+        if [[ "$nav_current_session" != "$nav_session" ]]; then
+          select_cmd=(switch-client -c "$nav_client" -t "$nav_session:$nav_window")
+        else
+          select_cmd=(select-window -t "$nav_session:$nav_window")
+        fi
+        if ((nav_moved_early)); then
+          # One queue: move, capture the moved layout, then select. The capture
+          # must precede the selection: tmux sizes the window to the client as
+          # it selects, subtractively, and the restore below needs the pre-size
+          # proportions. Swap and selection share the queue, so the client sees
+          # a single redraw with the dock already in place.
+          nav_saved_layout="$(tmux "${commands[@]}" display-message -p -t "$nav_target" '#{window_layout}' ';' "${select_cmd[@]}")" || exit 0
+          commands=()
+          "$SCRIPT_DIR/restore-window-layout" "$nav_target" "$nav_saved_layout" "$nav_sidebar" \
+            "$nav_requested" "$nav_minimum" "$nav_maximum" "$nav_min_content"
+        else
+          nav_saved_layout="$(tmux display-message -p -t "$nav_target" '#{window_layout}' 2>/dev/null || true)"
+          tmux "${commands[@]}" "${select_cmd[@]}" || exit 0
+          commands=()
+          "$SCRIPT_DIR/restore-window-layout" "$nav_target" "$nav_saved_layout" "$nav_slot" \
+            "$nav_requested" "$nav_minimum" "$nav_maximum" "$nav_min_content"
+        fi
         sidebar_navigation_snapshot || exit 0
       fi
     fi

@@ -233,6 +233,28 @@ def main():
             assert display(sidebar, '#{pane_left}') == '0'
             print('ok - navigation corrects a stale destination slot width before swapping')
 
+            # First visit to a never-selected window: the destination is sized
+            # to the client only on selection, so this takes the slow path. The
+            # dock must already be in the window when selection makes it visible.
+            fresh = tm('new-window', '-d', '-t', 'one:', '-n', 'fresh', '-P', '-F', '#{pane_id}', 'sleep 600')
+            fresh_window = display(fresh, '#{window_id}')
+            if display(fresh, '#{window_height}') == display(pane_b, '#{window_height}'):
+                tm('resize-window', '-t', fresh_window, '-y', str(int(display(fresh, '#{window_height}')) + 4))
+            selections = temp / 'selections'
+            selections.touch()
+            tm('set-hook', '-g', 'after-select-window[9500]',
+               "run-shell -b \"printf '%s\\n' '#{window_id}|#{P:#{?#{@tmux_canopy},1,}}' >> " +
+               shlex.quote(str(selections)) + '"')
+            run('navigate', client, 'next', '42', 'global', 'slot')
+            assert current()[1] == fresh_window, current()
+            entry = next(line for line in selections.read_text().splitlines()
+                         if line.startswith(fresh_window + '|'))
+            assert '1' in entry.split('|')[1], ('dock-less destination at selection', entry)
+            assert display(sidebar, '#{window_id}') == fresh_window
+            tm('set-hook', '-gu', 'after-select-window[9500]')
+            activate(pane_a)
+            print('ok - first-visit switch shows the destination with its dock already in place')
+
             # Normal native new-window still uses the fallback follow hook.
             pane_new = tm('new-window', '-t', 'one:', '-P', '-F', '#{pane_id}', 'sleep 600')
             assert display(sidebar, '#{window_id}') == display(pane_new, '#{window_id}')
