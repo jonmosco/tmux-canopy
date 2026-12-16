@@ -19,7 +19,7 @@ canopy_ps_status=0
 canopy_load_ps_snapshot() {
   ((canopy_ps_loaded)) && return "$canopy_ps_status"
   canopy_ps_loaded=1
-  local pid ppid w1 w2 w3 w4 w5 argv0 rest raw
+  local pid ppid w1 w2 w3 w4 w5 argv0 rest raw akind
   local -a rest_args
   # args= exposes argv0 for Node CLIs whose comm is a thread name (e.g. MainThread).
   raw="$(ps -eo pid=,ppid=,lstart=,args= 2>/dev/null)"
@@ -30,8 +30,21 @@ canopy_load_ps_snapshot() {
     CANOPY_LSTART[$pid]="$w1 $w2 $w3 $w4 $w5"
     argv0=${argv0##*/}
     CANOPY_COMM[$pid]=${argv0%.exe}
-    if canopy_agent_kind_from_name "${CANOPY_COMM[$pid]}" >/dev/null; then
-      CANOPY_AGENT_KIND[$pid]=$CANOPY_REPLY
+    # Inline canopy_agent_kind_from_name: a function call per process costs more
+    # than the classification itself across a full table. Keep the two in sync
+    # (tests/agent_detection.py checks them against each other on live processes).
+    akind=''
+    case "${CANOPY_COMM[$pid]}" in
+      codex) akind=codex ;;
+      claude|claude-code) akind=claude ;;
+      opencode|gemini|pi|omp|agy|crush|copilot|grok) akind=${CANOPY_COMM[$pid]} ;;
+      hermes|hermes-agent) akind=hermes ;;
+      antigravity) akind=agy ;;
+      agent|cursor-agent) akind=cursor-agent ;;
+      [0-9]*) canopy_is_claude_version "${CANOPY_COMM[$pid]}" && akind=claude ;;
+    esac
+    if [[ -n $akind ]]; then
+      CANOPY_AGENT_KIND[$pid]=$akind
       CANOPY_AGENT_PIDS+=("$pid")
     fi
     case "${CANOPY_COMM[$pid]}" in
@@ -48,6 +61,37 @@ canopy_load_ps_snapshot() {
     fi
   done <<< "$raw"
   return "$canopy_ps_status"
+}
+# Fetch and cache one process record with a targeted ps query (macOS). Mirrors
+# canopy_load_ps_snapshot's per-record resolution, reusing the same classifier
+# functions, so a targeted ancestry walk identifies processes identically to the
+# full table. Lets verification walk a few chains without enumerating every
+# process; a relabel that already loaded the snapshot is reused instead.
+canopy_ps_record() {
+  local pid=$1 line ppid w1 w2 w3 w4 w5 argv0 rest
+  local -a rest_args
+  [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
+  [[ -n "${CANOPY_PPID[$pid]:-}" ]] && return 0
+  line="$(ps -o ppid=,lstart=,args= -p "$pid" 2>/dev/null)" || return 1
+  [[ -n "$line" ]] || return 1
+  read -r ppid w1 w2 w3 w4 w5 argv0 rest <<< "$line"
+  CANOPY_PPID[$pid]=$ppid
+  CANOPY_LSTART[$pid]="$w1 $w2 $w3 $w4 $w5"
+  argv0=${argv0##*/}
+  CANOPY_COMM[$pid]=${argv0%.exe}
+  if canopy_agent_kind_from_name "${CANOPY_COMM[$pid]}" >/dev/null; then
+    CANOPY_AGENT_KIND[$pid]=$CANOPY_REPLY
+  fi
+  case "${CANOPY_COMM[$pid]}" in
+    node|nodejs|bun|pi|omp|hermes|hermes-agent|python|Python|python[0-9]|python[0-9].*)
+      read -ra rest_args <<< "$rest"
+      if canopy_hosted_agent "${CANOPY_COMM[$pid]}" "${rest_args[@]}" >/dev/null; then
+        CANOPY_KIND[$pid]=$CANOPY_REPLY
+        [[ -n "${CANOPY_AGENT_KIND[$pid]:-}" ]] || CANOPY_AGENT_KIND[$pid]=$CANOPY_REPLY
+      fi
+      ;;
+  esac
+  return 0
 }
 # Hermes runs as Python: its installer shim's -c launcher imports hermes_cli
 # (ps splits that source into words, so any word counts), and its TUI is
@@ -247,23 +291,26 @@ canopy_process_identity() {
     done
     return 1
   fi
-  # Non-Linux fallback: require the same PID, start time and pane ancestry,
-  # using a single cached process-table snapshot instead of a ps call per
-  # ancestor (see canopy_load_ps_snapshot above).
-  canopy_load_ps_snapshot
-  # A hosted agent's own name is its host's (node, python); its kind is not.
-  canopy_agent_name_matches "${CANOPY_KIND[$pid]:-${CANOPY_COMM[$pid]:-}}" "$kind" || return 1
-  # ps pads single-digit days ("Oct  1"); the snapshot keeps single spaces.
+  # Non-Linux fallback: require the same PID, start time and pane ancestry.
+  # Reuse the full snapshot if a relabel already loaded it (canopy_ps_record is
+  # then a cache hit); otherwise walk the chain with targeted ps queries rather
+  # than enumerating every process. A hosted agent's own name is its host's
+  # (node, python); its kind is not.
   local -a birth_fields
   read -ra birth_fields <<< "$birth"
+  canopy_ps_record "$pid" || return 1
+  canopy_agent_name_matches "${CANOPY_KIND[$pid]:-${CANOPY_COMM[$pid]:-}}" "$kind" || return 1
+  # ps pads single-digit days ("Oct  1"); the records keep single spaces.
   [[ "${CANOPY_LSTART[$pid]:-}" == "${birth_fields[*]}" ]] || return 1
   current=$pid
   while ((depth++ < 128)); do
     if [[ $current != "$pid" ]]; then
+      canopy_ps_record "$current" || return 1
       name=${CANOPY_KIND[$current]:-${CANOPY_COMM[$current]:-}}
       canopy_agent_carrier "$name" "$kind" || return 1
     fi
     [[ $current == "$root" ]] && return 0
+    canopy_ps_record "$current" || return 1
     current=${CANOPY_PPID[$current]:-}
     [[ $current =~ ^[1-9][0-9]*$ ]] || return 1
   done

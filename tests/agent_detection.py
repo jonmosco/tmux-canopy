@@ -256,6 +256,50 @@ printf '%s' "$out"
               "free-threaded python hosts Hermes like the shell carrier pattern")
 
 
+def test_inline_kind_parity():
+    # The load loop inlines canopy_agent_kind_from_name for speed; keep them
+    # identical across every live process.
+    script = ROOT / 'lib/agent-process.sh'
+    probe = subprocess.run(['bash', '-c', f'''
+set -u
+source {script}
+canopy_load_ps_snapshot || exit 0
+bad=0
+for pid in "${{!CANOPY_COMM[@]}}"; do
+  fn=''
+  canopy_agent_kind_from_name "${{CANOPY_COMM[$pid]}}" >/dev/null && fn=$CANOPY_REPLY
+  [[ "${{CANOPY_AGENT_KIND[$pid]:-}}" == "$fn" ]] || bad=1
+done
+printf '%s' "$bad"
+'''], capture_output=True, text=True, timeout=30)
+    check(probe.returncode == 0 and probe.stdout == '0', probe.stderr or probe.stdout)
+
+
+def test_targeted_identity_skips_full_table():
+    # Verification walks a few ancestry chains with targeted ps queries; it must
+    # not enumerate the whole process table when no relabel loaded it.
+    if Path('/proc/self').exists():
+        print('skip - targeted ps identity is the non-Linux path')
+        return
+    script = ROOT / 'lib/agent-process.sh'
+    probe = subprocess.run(['bash', '-c', f'''
+set -u
+source {script}
+ps() {{
+  local t
+  t=$(printf '%s\\n' '10 1 Mon Sep 28 18:47:49 2026 -zsh' '11 10 Mon Sep 28 18:54:08 2026 claude')
+  case "$*" in
+    *' -p '*) printf '%s\\n' "$t" | grep "^${{@: -1}} " | cut -d' ' -f2- ;;
+    *) printf '%s\\n' "$t" ;;
+  esac
+}}
+canopy_process_identity 10 11 'Mon Sep 28 18:54:08 2026' claude || exit 1
+printf 'loaded=%s records=%s' "$canopy_ps_loaded" "${{#CANOPY_PPID[@]}}"
+'''], capture_output=True, text=True, timeout=10)
+    check(probe.returncode == 0 and probe.stdout == 'loaded=0 records=2',
+          probe.stderr or probe.stdout)
+
+
 def test_live_cursor_agent_identity():
     """Reproduce the real failure: pane shows agent, but comm is MainThread."""
     panes = subprocess.run(
@@ -394,13 +438,20 @@ printf '%s' "$out"
         probe = subprocess.run(["bash", "-c", f"""
 set -u
 source {script}
-ps() {{ printf '%s\n' \
-  '10 1 Thu Oct  1 07:06:21 2026 -zsh' \
-  '11 10 Thu Oct  1 07:06:22 2026 claude' \
-  '12 11 Thu Oct  1 07:06:23 2026 bash -c codex' \
-  '13 12 Thu Oct  1 07:06:24 2026 codex' \
-  '20 1 Thu Oct  1 07:06:21 2026 nvim' \
-  '21 20 Thu Oct  1 07:06:22 2026 claude'; }}
+ps() {{
+  local t
+  t=$(printf '%s\n' \
+    '10 1 Thu Oct  1 07:06:21 2026 -zsh' \
+    '11 10 Thu Oct  1 07:06:22 2026 claude' \
+    '12 11 Thu Oct  1 07:06:23 2026 bash -c codex' \
+    '13 12 Thu Oct  1 07:06:24 2026 codex' \
+    '20 1 Thu Oct  1 07:06:21 2026 nvim' \
+    '21 20 Thu Oct  1 07:06:22 2026 claude')
+  case "$*" in
+    *' -p '*) printf '%s\n' "$t" | grep "^${{@: -1}} " | cut -d' ' -f2- ;;
+    *) printf '%s\n' "$t" ;;
+  esac
+}}
 canopy_process_identity 10 11 'Thu Oct  1 07:06:22 2026' claude && echo padded
 canopy_process_identity 10 11 'Thu Oct  1 07:06:23 2026' claude || echo different
 canopy_process_identity 10 13 'Thu Oct  1 07:06:24 2026' codex || echo cross-rejected
@@ -527,6 +578,10 @@ printf '%s' "$out"
     print("ok - tree-render canonical_agent matches the Python and shell kind maps")
     test_shell_hosted_names()
     print("ok - shell and Python kind maps agree on hosted agent names")
+    test_inline_kind_parity()
+    print("ok - inlined snapshot classification matches canopy_agent_kind_from_name")
+    test_targeted_identity_skips_full_table()
+    print("ok - targeted identity verifies without loading the full process table")
     test_live_cursor_agent_identity()
     print("ok - process_identity finds live cursor-agent panes")
     test_live_agent_process_scan()
