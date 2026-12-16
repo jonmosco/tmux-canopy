@@ -1,5 +1,7 @@
 # State is read once; the remaining input is a batched tmux metadata snapshot.
-BEGIN { FS="\037"; client=ENVIRON["TMUX_CANOPY_RENDER_CLIENT"]; home=ENVIRON["TMUX_CANOPY_RENDER_HOME"] }
+# gawk in a UTF-8 locale measures strings in characters; BSD awk and mawk
+# measure bytes. first_char() needs to know which to keep characters whole.
+BEGIN { FS="\037"; client=ENVIRON["TMUX_CANOPY_RENDER_CLIENT"]; home=ENVIRON["TMUX_CANOPY_RENDER_HOME"]; byte_awk=(length("一")>1) }
 FILENAME == ARGV[1] {
     split($0, state, "\t")
     if (state[1] == "MOVE" && move == "") move=state[2]
@@ -238,29 +240,46 @@ function lazy_prefix(stem, branch, pm, color, icon,    prefix) {
     if (icon != "" && icon != " ") prefix=prefix " " color icon reset
     return prefix
 }
-# Keep an ordinary collapsed count at the edge, leaving a spare cell for fzf's
-# gutter/scrollbar and wide terminal glyphs. Skip it if the name needs the room.
+# The first character of value, whole on every awk: match() sees a code point
+# on gawk and on BSD awk in a UTF-8 locale, but a single byte on mawk or in the
+# C locale. Extend a lone lead byte to its full sequence only when this awk
+# measures bytes, so a code-point match is never over-consumed. Callers advance
+# with substr(value,length(c)+1), which agrees with either unit.
+function first_char(value,    c,step) {
+    if (!match(value,/^./)) return ""
+    step=RLENGTH
+    if (byte_awk && step == 1) {
+        c=substr(value,1,1)
+        if (c >= "\360" && c < "\370") step=4
+        else if (c >= "\340" && c < "\360") step=3
+        else if (c >= "\300" && c < "\340") step=2
+    }
+    return substr(value,1,step)
+}
 # Terminal cells, not characters: CJK, Hangul, fullwidth forms, and emoji take
-# two. Each character is taken with match(), whose length is in bytes on macOS
-# awk and in characters on gawk, so substr() agrees with it on both. The ranges
-# compare as bytes because tree-source runs this with LC_COLLATE=C.
+# two. The ranges compare as bytes because tree-source runs this with
+# LC_COLLATE=C.
 function text_width(value,    c,cells,raw) {
     if (value !~ /[^ -~]/) return length(value)
     if (value in width_memo) return width_memo[value]
     raw=value
-    while (match(value, /^./)) {
-        c=substr(value, 1, RLENGTH); value=substr(value, RLENGTH+1)
+    while (value != "") {
+        c=first_char(value)
+        if (c == "") break
+        value=substr(value,length(c)+1)
         cells+=((c >= "\342\272\200" && c < "\355\236\260") || (c >= "\357\274\200" && c < "\357\275\241") ||
                 (c >= "\357\277\240" && c < "\357\277\247") || (c >= "\360\237\200\200" && c < "\360\237\274\200") ||
                 (c >= "\360\240\200\200" && c < "\361\200\200\200")) ? 2 : 1
     }
     return (width_memo[raw]=cells)
 }
+# Keep an ordinary collapsed count at the edge, leaving a spare cell for fzf's
+# gutter/scrollbar and wide terminal glyphs. Skip it if the name needs the room.
 function edge_count(value,count,budget, plain,padding) {
     if (count == "") return value
     plain=value
     gsub(/\033\[[0-9;]*m/,"",plain)
-    padding=budget-text_width(plain)-length(count)
+    padding=budget-text_width(plain)-text_width(count)
     if (padding<2) return value
     style=dim
     if (count == "working" || count == "▷" || count == "+") style=accent
@@ -302,21 +321,15 @@ function quiet_pane_edge(p,    label,glyph,style,notice_mark,signal) {
 # Keep right-edge attention visible even if a long command would otherwise
 # push it beyond fzf's viewport. Clip by terminal cells without splitting a
 # UTF-8 character or a source color sequence.
-function quiet_clip(value,budget,    result,c,cells,step) {
+function quiet_clip(value,budget,    result,c,cells) {
     while (value != "" && cells<budget) {
         if (match(value,/^\033\[[0-9;]*m/)) {
             result=result substr(value,1,RLENGTH); value=substr(value,RLENGTH+1)
             continue
         }
-        match(value,/^./); step=RLENGTH
-        # Some awk builds match a UTF-8 byte; others match a code point.
-        c=substr(value,1,step)
-        if (step == 1 && c >= "\360" && c < "\370") step=4
-        else if (step == 1 && c >= "\340" && c < "\360") step=3
-        else if (step == 1 && c >= "\300" && c < "\340") step=2
-        c=substr(value,1,step); value=substr(value,step+1)
-        if (cells+text_width(c)>budget) break
-        result=result c; cells+=text_width(c)
+        c=first_char(value)
+        if (c == "" || cells+text_width(c)>budget) break
+        result=result c; value=substr(value,length(c)+1); cells+=text_width(c)
     }
     return result reset
 }
@@ -1112,14 +1125,15 @@ function title_detail(p,    value,limit,label) {
     value=useful_title(p)
     if (density == "detailed") return " " pi[p] (value != "" ? " " value : "")
     if (value == "") return ""
-    limit=width-25-length(command[p])
+    limit=width-25-text_width(command[p])
     if (pane_zoomed[p]) limit-=4
     label=agent_label(p)
-    if (label!="" && label!="stale") limit-=length(agent_status_word(label,width<36))+3
+    if (label!="" && label!="stale") limit-=text_width(agent_status_word(label,width<36))+3
     if (density == "normal" && width<56 && width>=32)
-        limit-=length(pathlabel(p,pw[p],width-16))+3
+        limit-=text_width(pathlabel(p,pw[p],width-16))+3
     if (limit<8) return ""
-    if (length(value)>limit) value=substr(value,1,limit-1) "…"
+    # Clip by cells, never mid-character; task_caption() uses the same pattern.
+    if (text_width(value)>limit) value=quiet_clip(value,limit-1) "…"
     return " " value
 }
 function useful_title(p, value) {

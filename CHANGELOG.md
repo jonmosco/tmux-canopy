@@ -5,6 +5,8 @@
 ### Fixed
 
 - Record session visits on tmux 3.7c so previous-session navigation and recent sessions work for each attached client.
+- The information popup (`a`, then `i`) renders one field per line. `scripts/info` passed `\n` inside single-quoted tmux formats, which tmux does not expand, so the whole card appeared as one line with literal `\n` sequences. The formats now use `$'...'` quoting, and `tests/info.py` covers the session, window, and pane cards.
+- Wide characters are counted correctly on awks that match bytes. `text_width()` assumed `match(/^./)` returns a whole code point, but mawk (Debian/Ubuntu's default awk) and any awk in the C locale return a single byte, so CJK names and emoji counted as up to four cells each: right-edge badges were silently dropped and titles clipped early. A new `first_char()` assembles the full sequence from a lead byte when the awk measures bytes, and `quiet_clip()` shares it, which also fixes it over-consuming characters under gawk in a UTF-8 locale. Title details now clip by terminal cells instead of slicing bytes mid-character, and `tests/wide_text.py` checks widths and clipping across awk builds and locales.
 
 ### Added
 
