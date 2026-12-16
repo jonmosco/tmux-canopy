@@ -597,9 +597,7 @@ beside its name (`>` with ASCII icons), and right-aligns agent attention and
 unread notices as separate marks. A waiting subagent can raise its parent's
 mark; unverified process detection never claims a confirmed state. Git branches,
 when enabled, are part of the directory details above. `f` and
-`@tmux-canopy-footer` control footer visibility. The examples in
-[Quiet tree](design/sidebar-visual-examples.html) are illustrations, not pixel-exact
-screenshots.
+`@tmux-canopy-footer` control footer visibility.
 
 `ascii` is `quiet` without Unicode glyphs, the same as
 `@tmux-canopy-icon-theme 'ascii'`; use the icon theme with `folders` for the

@@ -65,7 +65,7 @@
 
 ### Changed
 
-- Updated `README.md`, `docs/reference.md`, `scripts/help`, `AGENTS.md`, `ROADMAP.md`, `docs/directory-refresh.md`, and `docs/macos-install-audit.md` to document all current modules, theme presets and color overrides, Agent list drawer mode, and keybindings.
+- Updated `README.md`, `docs/reference.md`, `scripts/help`, `AGENTS.md`, `ROADMAP.md`, and `docs/directory-refresh.md` to document all current modules, theme presets and color overrides, Agent list drawer mode, and keybindings.
 
 ### Fixed
 
