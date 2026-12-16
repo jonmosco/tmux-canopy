@@ -1,71 +1,43 @@
 # Configuration and command reference
 
-See the [README](../README.md) for installation, defaults, and supported platforms.
+Start with the [installation instructions](../README.md#quick-start) or [watch the demos](../README.md#preview).
 
-## Current features
+<a id="current-features"></a>
 
-- Sessions → windows → panes hierarchy
-- Real, fixed-width, full-height pane on the left (default) or right edge, or a floating popup (always, or automatically on narrow terminals)
-- One active pane marker and emphasized parent names, independent of the sidebar selection
-- Vim-style collapse and expand controls
-- Normal and fuzzy-filter modes
-- Session/window metadata and live pane previews
-- Context-aware creation of sessions, windows, and pane splits
-- Stateful two-stage movement with source and destination visible in one tree
-- Move windows across sessions; move panes left/right/above/below or into a new window
-- New objects inherit the selected pane's working directory
-- Switching without closing the sidebar
-- Configurable window-local or global-follow scope
-- In global mode, moves the same sidebar pane across windows and sessions
-- Dynamic open and close behavior from the same binding
-- Sidebar panes are excluded from the hierarchy and pane counts
-- Client ownership prevents one client's window changes from pulling another client's sidebar
-- Cached sidebar ownership avoids scanning every pane during normal navigation
-- Optional stable-slot transitions preserve content-pane dimensions across window switches
-- Atomic sidebar-aware next, previous, last, and numeric window selection reduces intermediate redraws
-- Per-client transition guards prevent fallback hooks from moving the sidebar back to a stale source window
-- Cross-session hooks resolve the owning client's live pane and reject stale sidebar/slot targets
-- Provider-neutral notification badges sourced only from live content panes
-- Native activity, bell, and optional silence providers
-- Optional desktop and tmux alerts for agents and for tmux's bell, silence, and activity alerts, skipped while the pane is in view
-- Event-driven, debounced refresh with session/window/pane aggregation
-- Read state clears when the affected window is focused, with selected/all manual clearing
-- Native session/window rename and confirmed pane/window/session deletion
-- Context-sensitive native action menus for sessions, windows, and panes
-- Window reorder, cross-session link/unlink, layouts, pane rotation, and guarded synchronized input
-- Pane zoom, swap, break-to-window, dead-pane respawn, and object information popups
-- Switchable Tree, pane-attributed Processes, and tmux Buffers views; optional detected Agents view
-- ANSI semantic colors, compact tree guides, width-aware paths, responsive current-view titles, and adaptive preview
-- Responsive fixed or percentage widths with minimum sidebar/content constraints
-- Live mouse resizing by default, with staged one-shot and preset modes and compact/default/wide width presets
-- Geometry-stable window switches with debounced, owner-only active-location refreshes
-- Zoom guards with optional unzoom-and-restore behavior
-- Hook-driven orphan cache, target, and stable-slot cleanup
-- No daemon, background API, database, required agent hooks, or compiled binary
+## Find a topic
+
+| I want to... | See |
+|---|---|
+| Navigate the sidebar | [Shortcuts](#first-steps), [mouse](#mouse), [views](#views), [preview](#preview) |
+| Find a pane or return to a session | [Quick switcher and history](#global-quick-switcher), [Tree filters](#tree-filters) |
+| Organize my workspace | [Action menus](#native-object-actions), [moving panes and windows](#moving-windows-and-panes), [layouts](#content-layouts) |
+| Change the dock or use a popup | [Configuration](#configuration), [display modes](#display-modes), [compact windows](#compact-single-pane-windows) |
+| Customize labels and colors | [Appearance](#appearance), [icons](#icons), [Git branches](#git-branch-context), [directory refresh](#directory-change-refresh) |
+| Monitor coding agents | [Setup](#agent-lifecycle-adapters), [status and requests](#reading-agent-status), [filters](#agent-filters), [task names](#agent-task-names) |
+| Get notified | [Sidebar badges](#notifications), [desktop and tmux alerts](#alerts) |
+| Troubleshoot | [Launch problems](#failure-diagnostics-and-launch-behavior), [missing reports](#missing-agent-reports), [limitations](#limitations) |
+| Contribute | [Architecture](#architecture), [refresh costs](#measured-refresh-costs), [development](#development) |
 
 ## Requirements
 
 - tmux with the required popup/menu, literal command prompts, full-height split, environment, `run-shell -C`, and numeric-format capabilities (tested with 3.7c and 3.8, both in CI; checked before opening)
-- Bash 4.4 or newer
+- Bash 4.4 or newer and `awk`
 - fzf with NUL/multiline input, stable IDs, whole-item highlighting and the required actions (tested with 0.74.4; the actual UI options are checked before opening)
 - A procps-compatible `ps` for the Processes view
 - `less` for the optional enlarged preview popup
+- Python 3 for the `canopy` CLI, lifecycle adapters, and optional working-state animation. The basic sidebar runs without it.
 
 ## Usage
 
-The default binding is `prefix + T`. With tmux’s default prefix, press `Ctrl-b`, then `Shift-t`.
+Press `prefix + T` (`Ctrl-b`, then `Shift-t` by default) from any pane to open or close Canopy.
+Use `prefix + Alt-t` to switch focus between the dock and your previous content pane.
+It opens Canopy if closed and dismisses an open popup.
 
-- When no sidebar exists, the binding opens it at the configured edge (left by default) and focuses it, regardless of which pane was active.
-- When the sidebar is open, the same binding closes it from any pane.
-- `Ctrl-q` also closes the sidebar from inside it.
-- After focusing a target with `Enter`, press `prefix + Alt-t` to return to the sidebar. Press it from the sidebar to return to the previous content pane. If Canopy is closed, it opens; in popup mode, it closes the popup. Configure the prefix key with `@tmux-canopy-focus-key` (default `M-t`, `off` disables it), then reload the plugin. If it equals the toggle key, the toggle binding takes precedence.
+To change the focus shortcut, set `@tmux-canopy-focus-key` (default `M-t`, or `off` to disable) and reload the plugin. If both shortcuts use the same key, the toggle takes precedence.
 
 ### First steps
 
-- **Browse:** `j` / `k` or the arrow keys move the highlighted selection. The green marker identifies the active content pane; it is independent of the row you are browsing.
-- **Go to a pane:** select it and press `Enter`. Press `prefix + Alt-t` to return to the sidebar, and again to return to your previous pane. `prefix + T` closes the sidebar; it does not return focus to it.
-- **Find something:** `/` filters the current view. `Ctrl-g` searches across all sessions, windows, and panes, including folded branches. Press `Esc` to leave search.
-- **Get help:** `?` opens key help for the current view; `g` opens the symbol and color legend. Press `q` or `Esc` to close either overlay.
+The highlight follows the row you're browsing. The green marker stays on your active pane until you focus another one. Use `/` to search visible rows, or `Ctrl-g` to include folded branches and other sessions.
 
 | Key | Action |
 |---|---|
@@ -81,7 +53,7 @@ The default binding is `prefix + T`. With tmux’s default prefix, press `Ctrl-b
 | `z` | Toggle zoom on the selected pane or window |
 | `b` | Break the selected pane into its own window |
 | `A` | Turn agent mode on or off for this client; Tree stays on `1` |
-| `n` | Jump to the longest-waiting agent needing input, across all sessions and windows |
+| `n` | Jump to the longest-waiting or interrupted agent, then fall back to unread completions |
 | `i` | Cycle the drawer between Terminal preview, Agent inspector, and Agent list; show it if hidden |
 | `f` | Show or hide the footer |
 | `p` | Toggle the preview drawer on/off without closing the sidebar |
@@ -123,7 +95,7 @@ When vim-tmux-navigator forwards Ctrl-h/j/k/l into fzf, Canopy handles these
 keys without changing the navigator's root bindings. Use Ctrl-l to leave a left
 dock, Ctrl-h to leave a right dock, and normal tmux navigation to return.
 
-Press `A` to turn agent mode on or off for this client. Tree stays on `1`. While the mode is on, `4` opens Agents view; the header names only the current view. `n` jumps to the longest-waiting pane reporting needs-input (or interrupted, falling back to the oldest unread settled agent), and `i` cycles the docked drawer through Terminal preview, Agent inspector, and Agent list. While it is off, those controls do nothing extra and the tree does not scan or label agents. The choice is remembered for this client. `@tmux-canopy-agents on` is only the default for a client that has not chosen yet.
+`A` enables agent detection for this client. For verified working and waiting states, [install an adapter](#agent-lifecycle-adapters).
 
 `H` collapses every branch, leaving only session rows; `L` opens every branch again. These commands affect the whole tree, including linked windows, and leave move/link/delete state intact. They do nothing in Processes or Buffers view. While searching, uppercase `H` and `L` are ordinary search text.
 
@@ -210,8 +182,9 @@ quick switcher ignore them. Filtering does not change the workspace tree's order
 
 Press **Ctrl-g** from any sidebar view, including while filtering. Type to search
 all sessions, windows, and content panes in the current tmux server. Each result
-includes its session/window context; pane results also match command, title, and
-full working directory. Linked windows have a result in each session.
+includes its session/window context. Pane results also match command, title,
+full working directory, and both [agent task names](#agent-task-names) (alias
+and reported title). Linked windows have a result in each session.
 
 With an empty query, up to five other sessions you visited appear first: **Previous**
 followed by **Recent** in most-recent-first order. Each session appears once.
@@ -330,19 +303,14 @@ The hook uses builtins only when `$PWD` is unchanged. A change schedules `script
 
 ## Configuration
 
-Set options before loading the plugin:
+Add only the settings you want to change before the TPM or Canopy `run-shell` line. Reload your configuration, then reopen Canopy to pick up new bindings.
 
 ```tmux
+# Dock and popup
 set -g @tmux-canopy-mode 'sidebar' # 'sidebar', 'popup', or 'auto'
-set -g @tmux-canopy-agents 'off' # 'on' enables AI agent monitoring by default
-set -g @tmux-canopy-git-context 'off' # 'branch' to show read-only Git context
-set -g @tmux-canopy-directory 'on' # 'off' hides quiet's directory details
-set -g @tmux-canopy-directory-refresh 'off' # 'on' + source scripts/directory-prompt.sh: refresh after cd
-set -g @tmux-canopy-labels 'tmux' # 'places' names quiet rows by where they are (preview)
 set -g @tmux-canopy-popup-threshold '100' # column width below which 'auto' uses popup
 set -g @tmux-canopy-popup-width '85%' # popup modal width (% or columns)
 set -g @tmux-canopy-popup-height '80%' # popup modal height (% or lines)
-set -g @tmux-canopy-key 'T'
 set -g @tmux-canopy-position 'left' # or 'right'
 set -g @tmux-canopy-width '42' # or '25%'
 set -g @tmux-canopy-min-width '24'
@@ -351,11 +319,18 @@ set -g @tmux-canopy-min-content-width '40'
 set -g @tmux-canopy-resize-mode 'live'
 set -g @tmux-canopy-width-presets '30,42,48'
 set -g @tmux-canopy-zoom-action 'refuse' # or 'unzoom'
+
+# Navigation and shortcuts
+set -g @tmux-canopy-key 'T'
+set -g @tmux-canopy-focus-key 'M-t'
 set -g @tmux-canopy-scope 'global'
 set -g @tmux-canopy-transition 'slot'
 set -g @tmux-canopy-smooth-navigation 'on'
 set -g @tmux-canopy-last-window-key 'Tab'
 set -g @tmux-canopy-last-session-key 'M-s'
+
+# Agents, notifications, and alerts
+set -g @tmux-canopy-agents 'off' # 'on' enables AI agent monitoring by default
 set -g @tmux-canopy-notifications 'activity,bell'
 set -g @tmux-canopy-notification-target 'sidebar'
 set -g @tmux-canopy-silence-seconds '30'
@@ -363,14 +338,23 @@ set -g @tmux-canopy-alerts 'off' # desktop, tmux, or both: tell you when an agen
 set -g @tmux-canopy-alert-events 'agents' # add bell, silence, or activity for tmux's own alerts
 set -g @tmux-canopy-alert-sound 'off' # default or a sound name for desktop alerts
 set -g @tmux-canopy-alert-detail 'brief' # full: include the agent's last reply
+
+# Appearance and labels
+set -g @tmux-canopy-git-context 'off' # 'branch' to show read-only Git context
+set -g @tmux-canopy-directory 'on' # 'off' hides quiet's directory details
+set -g @tmux-canopy-directory-refresh 'off' # 'on' + source scripts/directory-prompt.sh: refresh after cd
+set -g @tmux-canopy-labels 'tmux' # 'places' names quiet rows by where they are (preview)
 set -g @tmux-canopy-appearance 'quiet' # default; or 'folders', 'ascii' (classic still works)
 set -g @tmux-canopy-icon-theme 'unicode' # 'unicode' (or 'auto'), 'nerdfont', or 'ascii'
 set -g @tmux-canopy-animate 'on' # off: disable the moving WORKING highlight
 set -g @tmux-canopy-footer 'on' # off: open sidebars without the action footer; f toggles it
 set -g @tmux-canopy-theme 'ansi' # 'ansi', a preset ('catppuccin-mocha', 'nord', ...), 'fixed', or 'mono'
 set -g @tmux-canopy-density 'normal'
-set -g @tmux-canopy-compact-single-panes 'off' # 'off' splits single-pane windows in quiet; 'on' combines them in folders/classic
+# Single-pane windows are compact in quiet by default. Uncomment to override:
+# set -g @tmux-canopy-compact-single-panes 'off'
 set -g @tmux-canopy-selection-style 'subtle'
+
+# Preview and clipboard
 set -g @tmux-canopy-preview 'off'
 set -g @tmux-canopy-preview-height '25%'
 set -g @tmux-canopy-copy-command ''        # override the detected clipboard command
@@ -461,7 +445,7 @@ Keyboard navigation, tree activation, and fallback follow hooks share `scripts/n
 - Same-session window changes do not call `switch-client`.
 - Structural changes acquire the per-client transition lock, reread metadata under that lock, and batch layout/selection commands. Nested follow hooks return while the transition guard is set.
 - Window/session selection settles before a fresh destination snapshot and slot exchange. This matters with `aggressive-resize`: hidden windows may retain old terminal dimensions, and tmux's automatic sizing occurs after the selection command queue.
-- Destination slots are reused; width correction is queued with the swap. The preferred width-not a pane width accidentally crushed by automatic sizing-is authoritative. Slot initialization batches its option/title writes. Warm switches remain resize-free when the window dimensions and preferred width have not changed.
+- Canopy reuses destination slots and corrects their width during the swap. It keeps your preferred width even when tmux temporarily shrinks a pane. Switching back requires no resize if the window dimensions and preferred width are unchanged.
 
 These paths do not synchronously reload fzf; a pane change inside the published window repaints at once, and a separate debounced worker publishes window and session changes and any later settled change, without moving the sidebar cursor. Structural navigation suppresses intermediate notification-clear hooks and schedules at most one quiet clear for the final destination when it has unread state. Windows with no unread state do not start notification-clear processes.
 
@@ -768,25 +752,59 @@ The drawer keeps a consistent configured height (25% by default) while browsing.
 
 `Shift-p` opens an 85%-wide, 80%-high native tmux popup for the selected object. It uses `less -R -S` in secure mode: arrows scroll vertically/horizontally and `q` closes it. TUI snapshots include the whole current screen; shell snapshots include up to 300 recent physical rows. Popup sizing uses its own PTY dimensions, not the narrow drawer's inherited dimensions. Buffers and session/window/process metadata can also be inspected there.
 
-The **Agent inspector** is a read-only identity card for detected Codex, Claude Code, OpenCode, Gemini CLI, Antigravity (agy), Pi, Oh My Pi, Cursor Agent (`agent`), GitHub Copilot CLI, Grok Build, Crush, and Hermes Agent processes, and **Agent list** is an all-sessions overview in the same drawer. In a docked sidebar pane, press `i` to cycle the drawer through **Terminal preview**, **Agent inspector** (for the selected pane), and **Agent list** (a live counts header followed by detected agents sorted by attention priority - `needs-input`/`interrupted`, then `working`, then unread notification activity, then idle/detected - with each pane's state glyph, `session:window.pane`, agent name, brief status, question, or error reason, a right-edge unread notification badge, and an overflow count when truncated). The inspector follows the selected sidebar row (sticky browse: content-pane focus updates the green `●` without rewriting the card). Press `p` to hide or show the drawer. The chosen mode is stored on the docked sidebar pane (`@tmux_canopy_preview_mode`) and lasts until it closes; popup mode always displays the **Terminal preview** (on the right at 100 or more columns, or below on narrower displays). A single-content-pane window also resolves to its pane. `Shift-p` continues to open the enlarged terminal preview.
+#### Choosing a drawer mode
 
-The native sharp frame identifies the selected mode: **Terminal preview**, **Agent inspector**, or **Agent list**. In a docked sidebar, `i` selects the mode and opens a hidden drawer; `p` changes visibility without switching modes. All three modes use the same framed panel and fixed drawer geometry (default height 25%). Inspector mode stays structured even when a pane has no supported agent. Turning agent awareness off with `A` temporarily uses the terminal mode and label; turning it back on restores the chosen agent drawer mode. Close and reopen an existing sidebar once after upgrading; reloading tmux alone does not replace its running fzf options or bindings.
+With agent mode on, press `i` in the dock to open the drawer and cycle through three modes. Press `p` to hide or show it without changing modes.
 
-fzf draws the frame and handles terminal-cell clipping and ANSI styling. Preview overflow keeps its scrollbar but hides fzf's scroll-position counter (`noinfo`), so the counter cannot cover a right-aligned identity. This applies to both docked drawers and the side preview in a wide popup.
+| Mode | What it shows |
+|---|---|
+| Terminal preview | A snapshot of the selected pane or details about the selected object |
+| Agent inspector | The selected pane's status, task, and pending request. A single-pane window selects its pane. |
+| Agent list | Counts and agents across all sessions, ordered by waiting or interrupted, working, unread activity, then idle or detected |
 
-The inspector detects a supported agent in the pane or its process descendants. It is a fixed field card: state marker and state on the left (including the active or most recent tool name as `Working · <tool>` when working and width allows) with the dim agent name right-aligned when both fit; one dim trust line (`lifecycle hook · 12s`, OpenCode `plugin · 12s`, or process-only `snapshot only`); the home-shortened directory; optional git `reponame ⎇ branch` (plus ` · N changed (+A −D)` when dirty and width allows; ASCII: `[git:branch] | N changed (+A -D)`) when `@tmux-canopy-git-context` is `branch`; and place as `session:index window`, prefixed with a green `●` (`>` in ASCII) when that pane is this client’s active content target (`@tmux_canopy_target`). A fresh verified needs-input report adds a request and amber `│` command beneath the card only when present. There is no title dump, multi-part provenance, blank filler, Recent screen section, or agent TUI footer. Nested child agents spawned inside another agent or inside a foreground application such as `nvim` are ignored so they cannot overwrite the parent pane's identity or session.
+The agent list shows each pane's location (`session:window.pane`), agent name, status or question, and unread badge. An overflow count indicates more agents than fit.
 
-When width permits, the card has a one-column side inset. Short drawers keep state, then a present request/command, ahead of trust, directory, git, and place within `FZF_PREVIEW_LINES`. Lines are clipped, not wrapped. Raise `@tmux-canopy-preview-height` for a taller shared drawer. Monochrome mode omits color styling, and ASCII icons use ASCII bars and markers.
+The dock remembers the mode until it closes. Turning agent mode off temporarily switches to Terminal preview. Popup mode always uses Terminal preview, on the right at 100 columns or wider and below otherwise. `Shift-p` always opens the enlarged terminal preview.
 
-Trust stays explicit and short. A stale report uses state **Stale report** and keeps the trust age line. If it last reported a request, the inspector and tree retain that text only as **Last reported (stale; verify before acting)**; it is excluded from current needs-input filters, rollups, and `n` jumps. The inspector recommends checking the live agent before acting. It does not infer a new request from the screen. Reports require matching live pane and agent process identities before their requests are shown. A process-only agent remains **Detected** with `snapshot only` trust. Visible-screen agent hints remain labeled **Possible input requested (unverified)**. Report age is not time spent waiting, and a reported request may have been resolved elsewhere.
+#### Reading the inspector
 
-Without an integration, Canopy can still read the visible screen when checking a process-only supported agent for likely approval wording. Only an explicitly unverified possible-request hint may appear, never an arbitrary screen excerpt or a verified lifecycle state. Fresh verified and stale reports do not use this screen inference. A pane without a supported agent keeps a **No agent** / **Terminal** card with its current command, directory, and place, without request inference. Use `i` to select **Terminal preview** for the terminal snapshot.
+The inspector follows your highlighted row. Changing focus in a content pane updates the green `●` (`>` in ASCII) without changing which agent you're inspecting. Nested agents inside another agent or a foreground application such as `nvim` don't replace the parent pane's identity.
+
+- **Status and request:** The card shows the agent, state, and active or most recent tool when space permits. A pending question or command appears below. Short drawers prioritize status and requests. Increase `@tmux-canopy-preview-height` to see more.
+- **Source and age:** `lifecycle hook · 12s` or `plugin · 12s` tells you when the last report arrived, not how long the agent has waited. Check the live agent before acting on a [stale or unverified request](#missing-agent-reports).
+- **Location:** The card shows the directory and `session:index window`. Enable [Git context](#git-branch-context) for the branch and a change summary such as `2 changed (+15 −3)`.
+
+Without a report, a detected agent shows **Detected** and `snapshot only`. Only then can Canopy label a visible prompt **Possible input requested (unverified)**. Fresh and stale reports never use screen text to infer requests. Panes without a supported agent show **No agent** with the command, directory, and location.
 
 ### Agent lifecycle adapters
 
-Agent awareness is off by default. Press `A` in the sidebar to turn it on or off for this client without reloading tmux or reopening the sidebar. Turning it off returns to Tree if Agents was open, hides agent state and disables Agents view, and stops process scans for that client. `@tmux-canopy-agents on` starts new clients in agent mode until they press `A`. Existing agent integrations remain installed until removed with `canopy integration uninstall`; their reporters may still receive events, but Canopy does not display their state while awareness is off.
+**Detection** finds running agents. **Adapters** report what they're doing. See the [support table](../README.md#ai-agent-monitoring) for the events each agent provides.
 
-Adapters are optional and observational. The default quiet appearance uses compact state marks; the Agent inspector provides the state and trust details. In folders and classic appearances, agent rows distinguish `[process]` (executable detected) from a colored status word - `WORKING`, `NEEDS INPUT`, `READY`, `TURN ENDED`, `SESSION ENDED`, or `INTERRUPTED` - followed by a dim `·hook` origin marker for fresh lifecycle reports. Below 36 columns the word abbreviates to `wrk`, `req`, `rdy`, `end`, and `int`. OpenCode uses `·plugin?` because its server plugin may see sessions other than the one displayed in a pane. A pane with a live status also shows how long it's been since that report - `<1m`, `2m`, `1h4m`, and so on - right-aligned at the row's edge; this age is omitted when the report expires after 15 minutes, along with its status and `·hook` marker. The pane remains listed as a detected process. The Agent inspector labels an expired report **Stale report**, keeps its report age, and retains an old request/command only with an explicit stale warning and a reminder to verify in the live agent. In the tree, the last request is dimmed and labeled stale. Neither stale request is current actionable attention: it does not count in summaries, filters, or `n` jumps. The inspector labels visible-screen request hints **unverified**. A hook report is tied to the pane PID, live agent process PID and start time, and agent session. Approval means a request was reported, not that a human still needs to act. Turn ended does not establish task completion.
+1. Press `A` in Canopy, then `4` to see running agents. This choice applies to your tmux client. Set `@tmux-canopy-agents on` to start new clients in agent mode.
+2. From the repository root (`~/.tmux/plugins/tmux-canopy` with TPM), run `./canopy setup` with Python 3. Choose specific agents or enter `detected` for all detected integrations.
+3. Restart the affected agents inside tmux. In Codex, review and trust the hooks with `/hooks`. In OpenCode 2, check `/plugins`.
+4. Select an agent pane and press `i` to inspect its latest report.
+
+Pressing `A` again hides agent state, stops process scans for this client, and returns you to Tree if you were in Agents. Installed reporters still receive events. Use [integration commands](#managing-integrations) to remove them.
+
+#### Missing agent reports
+
+Run `./canopy doctor` to check tmux, test each reporter against a simulated tmux server, and see live agent processes and report ages.
+
+| Symptom | What to check |
+|---|---|
+| Agent appears as `[process]` only | Run `./canopy integration status` to check the executable, config path, and installation. Restart the agent after installing hooks and trigger a new turn. |
+| Agent runs in a sandbox or shared service | Check access to the tmux socket and environment. Canopy ignores ambiguous pane matches. See [hooks without a pane](#hooks-without-a-pane). |
+| Inspector says **Stale report** | Check the live pane before acting. After 15 minutes without an update, the old request no longer counts toward attention summaries, filters, or `n` jumps. |
+| Inspector says **unverified** | Canopy inferred a possible request from visible terminal text. Check the agent itself for confirmation. |
+
+#### Reading agent status
+
+The default `quiet` layout uses compact symbols. In `folders` and `classic`, a detected process shows `[process]` until a report arrives. Canopy checks the pane PID, agent PID and start time, and agent session before displaying a report.
+
+Fresh reports show `WORKING`, `NEEDS INPUT`, `READY`, `TURN ENDED`, `SESSION ENDED`, or `INTERRUPTED`. Below 36 columns the labels shorten to `wrk`, `req`, `rdy`, `end`, and `int`. The `·hook` marker identifies hook reports. OpenCode uses `·plugin?` because its server plugin may see other sessions.
+
+The row shows the report age until it expires. The inspector keeps the age and marks old requests as stale; the tree dims them. A reported approval request may already have been answered. A turn ending doesn't prove the task is complete.
 
 A collapsed window or session rolls up its descendants' hook-reported agent state into one badge, separate from unread terminal notifications, in priority order: an amber `◆` (`!` in ASCII) with a count means at least one descendant needs input (an approval or a question); a red `✕` (`x` in ASCII) means one was interrupted, and shows beside the `◆` when both are present; otherwise a cyan `▷` (`+` in ASCII) means descendants are working; otherwise a dim `✓` (`d` in ASCII) means descendants finished (ready, turn ended, or session ended). Reports the drawer calls unknown are not counted. This summary appears in both Tree and Agents views, disappears once every affected pane is expanded into view (each pane already carries its own state mark or status word there), and is unaffected by clearing unread notifications.
 
@@ -805,33 +823,61 @@ the footer remains an action rail until higher-priority context replaces it:
 `Esc clear  Enter focus` while searching. The normal view-specific actions
 return when that state clears.
 
-Press `n` from any view to jump straight to the pane that has waited longest with needs-input (approval requested or interrupted), across every session and window, ignoring active Tree and Agent filters - the same "search everything" scope `Ctrl-g` already uses. When no agent currently needs input, `n` falls back to settled agent panes carrying an unread notification, oldest first. Detection always runs at Agents-view strength, so an agent running under a wrapper shell is found even from the Tree view. Order is by how long each pane has been waiting (a subagent's request counts from when the subagent asked), longest first; panes that have waited equally long keep the tree's own session/window/pane order, and a linked window contributes one entry per session it's linked into. Repeated presses move down that order and wrap back to the longest wait after the last. Like the row state itself, a report older than 15 minutes is treated as stale, so a pane that has waited longer than that is no longer a target, and `n` does nothing when no agent needs attention.
+#### Jumping to a waiting agent
 
-From the repository root, run `./canopy setup` to choose optional integrations from detected CLIs; enter `detected` to install all found CLIs. `./canopy doctor` checks tmux and shows installed integration states. It also runs each reporter's real report path against a stubbed tmux, so a broken reporter fails loudly there instead of silently in a hook, and lists agent processes found in tmux panes with the age of their last report. An agent with no report usually predates its integration install and needs a restart; Codex also requires trusting new hooks via `/hooks`. `./canopy integration status` shows each executable, config path, and installation state. Explicit commands work without a prompt: `./canopy integration install codex claude`, `./canopy integration install cursor-agent`, `./canopy integration install gemini --dry-run`, and `./canopy integration uninstall codex`. Add the repository root to `PATH` to use `canopy` without `./`. `canopy --version` reports the newest released heading in `CHANGELOG.md`, suffixed `+unreleased` when this checkout carries entries above it, which is what to quote in a bug report; it prints `unknown` when the changelog is not beside the script. When `TMUX_CANOPY_INSTALL_ROOT` points to an absolute directory or symlink containing `scripts/agent-hook`, `canopy` writes that stable path into hook definitions instead of a dereferenced store path. Python 3 is required for the integration manager and reporters.
+Press `n` from any view to visit waiting or interrupted agents, longest wait first. This searches all sessions, including agents under wrapper shells, regardless of Tree or Agents filters. If none need input, `n` visits settled agents with unread notifications, oldest first. With no targets, it does nothing.
+
+Repeated presses cycle through the list. A subagent's wait starts when it asks. Ties follow tree order, and linked windows appear once per session. Stale reports drop out after 15 minutes.
+
+#### Managing integrations
+
+Run these examples from the repository root, or add it to `PATH` and omit `./`.
+
+| Command | Purpose |
+|---|---|
+| `./canopy integration status` | List executables, configuration paths, and installation states |
+| `./canopy integration install gemini --dry-run` | Preview changes |
+| `./canopy integration install codex claude` | Install specific integrations without prompts |
+| `./canopy integration uninstall codex` | Remove an integration |
+| `./canopy --version` | Get the version for a bug report |
+
+The version comes from the newest release in `CHANGELOG.md`, with `+unreleased` for newer entries or `unknown` if the file is missing. To keep hook paths stable across installs, set `TMUX_CANOPY_INSTALL_ROOT` to an absolute directory or symlink containing `scripts/agent-hook`.
 
 The installer merges its own command hooks into existing Codex, Claude, Gemini, and Cursor (`~/.cursor/hooks.json`) JSON, preserving unrelated settings and hooks. Antigravity uses a named Canopy entry in `~/.gemini/config/hooks.json`; installing or uninstalling it also removes Canopy's older entries from `~/.gemini/antigravity-cli/settings.json`. It installs dedicated Pi, Oh My Pi, and OpenCode extension/plugin files. Existing files with different content are left untouched. Repeating an install is safe; uninstall removes only Canopy's matching hook commands or unmodified dedicated files. Before changing an existing JSON file, Canopy writes a timestamped `.canopy-backup-*` copy and replaces the file atomically. JSON formatting may be normalized. Invalid JSON is left untouched; use the manual examples below in that case. Restart or reload the affected agent after installing or uninstalling its integration, and use Codex `/hooks` to review and trust its hook definition.
 
 For manual setup, merge [claude-hooks.example.json](claude-hooks.example.json) into your existing `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`). For Gemini CLI, merge [gemini-hooks.example.json](gemini-hooks.example.json) into `~/.gemini/settings.json`. For Cursor Agent, merge [cursor-agent-hooks.example.json](cursor-agent-hooks.example.json) into `~/.cursor/hooks.json` (flat list-of-`command` objects per event). Canopy does not register shell or tool permission hooks for Cursor; lifecycle reports omit verified **needs-input**. Cursor treats `subagentStart` as a permission hook, so Canopy's reporter answers fail-open `{"permission":"allow"}` for that event only so observation does not block Task subagents. Hook coverage in the `agent` CLI is still partial and version-dependent - panes may stay `[process]` until a supported event arrives. Restart `agent` inside tmux after install or uninstall because hooks load at process start. For Antigravity (`agy`), add the named entry in [agy-hooks.example.json](agy-hooks.example.json) to `~/.gemini/config/hooks.json`; remove any older Canopy `agy` commands from `~/.gemini/antigravity-cli/settings.json`. Replace the example absolute path in each file and keep other hook entries. These adapters require Python 3 and a supported agent running inside tmux. See the official [Claude Code hooks](https://code.claude.com/docs/en/hooks), [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/), and [Antigravity hooks](https://www.antigravity.google/docs/hooks/) contracts.
 
-After `canopy integration install agy`, restart `agy` inside tmux and check its `/hooks` view; the Agents view (`4`) then shows its reports.
+#### OpenCode
 
 OpenCode uses a plugin rather than a shell hook. `canopy integration install opencode` writes `~/.config/opencode/plugins/canopy-agent-state.js` and sets `"type": "module"` in `~/.config/opencode/package.json`. If the installer flags an older copy as modified, review it and move it outside the plugins directory before installing. Check `/plugins` in OpenCode 2; use `/reload` if needed. The shared service can report without `TMUX_PANE`: Canopy matches the session directory to one live OpenCode pane and verifies the process identity on later events. Ambiguous matches are ignored. Without `TMUX` the service reaches only tmux's default server.
+
+The [OpenCode adapter](opencode-canopy.plugin.js) uses `server()` hooks on OpenCode 1.18.29+ and a `setup()` event subscription on OpenCode 2. It reports session creation, renames and deletion, execution progress and outcomes, tools, permissions, and questions (forms in OpenCode 2). Replies clear only the matching request ID. It never changes a permission decision, blocks a tool, or rewrites a prompt.
+
+#### Antigravity, Pi, and Oh My Pi
 
 Antigravity's documented hooks support Canopy's observational `PreInvocation`, `PostInvocation`, `PostToolUse`, and `Stop` reports. Invocation hooks keep a long-running turn's report fresh between tool calls. A fully idle stop appears as **turn ended**; a stop with background work still active remains **working**; a stop with an error appears as **interrupted**. Antigravity subagents spawned via `invoke_subagent` appear as child lines with their role and working status; subagent conversation IDs are resolved from session metadata. Terminating subagents via `manage_subagents` removes them immediately, and fully idle stops transition active subagents to completed before they are pruned on the next prompt. The hook contract has no dedicated permission-request event, so Canopy does not show verified Antigravity needs-input rows. Canopy never registers `PreToolUse` or sends an allow/deny tool decision. Reinstall an earlier Antigravity integration with `canopy integration install agy`, then restart `agy` and check `/hooks`.
 
 For Pi, copy [pi-canopy.extension.ts](pi-canopy.extension.ts) into `~/.pi/agent/extensions/`, set its reporter path, and reload Pi (`canopy integration install pi` writes that file). For Oh My Pi, put a separate copy in its extension directory and set `kind` to `omp`. The extension reports session start, agent start, tool execution (to keep a long turn fresh), extension UI prompts as **needs input**, an aborted or errored settle as **interrupted**, agent end / settled as **turn ended**, and shutdown. It never blocks a tool or answers a prompt. Built-in tool confirmations that do not emit `ui_prompt_start` stay unverified.
 
-The [OpenCode adapter](opencode-canopy.plugin.js) uses `server()` hooks on OpenCode 1.18.29+ and a `setup()` event subscription on OpenCode 2. It reports session creation and deletion, execution progress and outcomes, tools, permissions, and questions (forms in OpenCode 2). Replies clear only the matching request ID. It never changes a permission decision, blocks a tool, or rewrites a prompt.
+#### GitHub Copilot CLI and Grok Build
 
 GitHub Copilot CLI and Grok Build load every hook file in a directory, so `canopy integration install copilot` writes `~/.copilot/hooks/canopy.json` and `canopy integration install grok` writes `~/.grok/hooks/canopy.json` (or `$GROK_HOME/hooks/canopy.json`), next to any hook files of your own. Canopy owns those files outright: uninstalling deletes them, and a file you have edited is left alone and reported as modified. Restart the agent inside tmux afterward. Copilot reports session start, prompts, tool completion, `notification` events of type `permission_prompt` or `elicitation_dialog` as **needs input**, `agentStop` as **turn ended**, an unrecoverable `errorOccurred` as **interrupted**, and session end; its hook payload carries no event name, so each hook passes it as an argument. Grok reports the same states from its Claude-style events, plus `StopFailure` and `StopCancelled` as **interrupted**. Grok events from a subagent's own session (`subagentType`) are ignored, a report for an older turn (`promptId`) cannot overwrite the current one, and the observe-only `Stop` Grok sends while a session closes is not a turn end. Neither adapter shows subagent lines yet. Grok also runs the hooks in `~/.claude/settings.json` and `~/.cursor/hooks.json` by default; Canopy's Claude and Cursor reporters ignore those events in a Grok pane, because each report must come from its own agent's process.
 
 Claude Code and Grok send `Stop` when a turn ends even if a `run_in_background` shell or a background subagent is still running. Canopy keeps such an agent **working** while the event lists any background task as running, and shows **turn ended** on the later `Stop` that has none. Older Claude Code versions without the field still show **turn ended** at the first `Stop`.
 
-An agent run inside a sandbox wrapper such as `bwrap`, `firejail`, `sandbox-exec`, `nono`, or `fence` is still found by its process, because the wrapper stays its parent. A sandbox that clears the environment or hides the tmux socket also stops lifecycle hooks from reaching tmux; the agent then shows as `[process]`.
+#### Process-only detection
+
+Canopy can detect an agent under a wrapper such as `bwrap`, `firejail`, `sandbox-exec`, `nono`, or `fence`. If the sandbox clears the environment or hides the tmux socket, lifecycle reports can't reach tmux and the agent stays at `[process]`.
 
 Crush (Charm's `crush`) is detected by its process only: it appears in the Agents view, the footer, and the drawer as `[process]`, without a verified state. Its released hook support covers only `PreToolUse`, which cannot report a finished turn or a request for input, so Canopy has no Crush adapter yet. Crush can ring the terminal bell when it needs permission or finishes (its `notifications` setting); with `bell` in `@tmux-canopy-notifications`, Canopy then marks that pane with its bell badge.
 
 Hermes Agent (NousResearch's `hermes`) is also detected by its process only, for now. Its installer puts a shell launcher named `hermes` on your `PATH` that runs Hermes' bundled Python (`python3 -I -c …`, importing `hermes_cli`), and its TUI runs as `python3 -m tui_gateway`, so no process is named `hermes`. Canopy recognizes a Python process as Hermes when its arguments import `hermes_cli`, run the `tui_gateway` module, or run a script named `hermes` or `hermes-agent`; any other Python process stays Python. The pane shows Hermes' `⚕` icon and appears in the Agents view, the footer, and the drawer as `[process]`.
+
+#### Hooks without a pane
+
+Hooks normally inherit `TMUX_PANE`. If it's missing, Canopy looks for a pane whose root process is an ancestor of the agent. Without `TMUX`, it queries the default tmux server.
+
+For a Claude Code background session outside tmux, Canopy looks for a client running `claude attach <id>` or `claude --resume <id>` in a pane. An attach ID can be a prefix. Exactly one pane must match: if two clients show the same session, neither receives the report. Canopy verifies the client process in the matching pane.
 
 ### Alerts
 
@@ -889,10 +935,6 @@ Clicking a `terminal-notifier` alert brings your terminal forward and moves tmux
 `@tmux-canopy-alert-sound` adds a sound to desktop alerts; it does not affect `tmux` messages. `off` (the default) is silent. `default` plays the usual notification sound: the system default with `terminal-notifier`, Glass with `osascript`, and the theme's `message-new-instant` with `notify-send`. Any other value is passed as a sound name: a macOS sound such as `Glass`, `Ping`, or `Submarine`, or a [freedesktop sound name](https://specifications.freedesktop.org/sound-naming-spec/latest/) on Linux, where support depends on the notification service. Values other than letters, digits, `.`, `_`, and `-` are ignored.
 
 Agent alerts need a lifecycle adapter, since a `[process]`-only agent reports no state; a bell alert can stand in for one that rings the bell. The reporter reads the setting in a tmux call it already makes, so reports that do not alert cost nothing extra; an alert starts one short-lived script that the agent's hook does not wait for. Run `canopy alerts test` (optionally with `desktop`, `tmux`, or `both`) to send a sample. It says which notifier delivered it and which refused, and exits non-zero when none did. macOS asks each notifier for permission once: if `terminal-notifier` is refused, allow it under System Settings → Notifications (open its app once with `open` if it is not listed). `osascript` exits successfully even when macOS hides its notification, so check that one on screen. `canopy doctor` shows the setting and the notifiers found, in the order they are tried.
-
-#### Hooks without a pane
-
-An agent's hooks normally inherit `TMUX_PANE` from the pane the agent runs in. When it is missing, Canopy finds the pane itself rather than dropping the report. If the agent runs inside a pane, the pane is the one whose root process is an ancestor of that agent. A Claude Code background session runs outside tmux altogether, viewed from a pane by a client such as `claude attach <id>` or the original `claude --resume <id>`; its pane is the one whose `claude` resumes or attaches to the same session (an attach id may be a prefix). Only a single matching pane counts, so two clients viewing one session report to neither. Without `TMUX` either, Canopy asks the default tmux server. The usual identity checks still apply, with the pane's client as the agent process.
 
 ### Agent task names
 
@@ -1125,7 +1167,9 @@ Additional suites in `tests/run.sh` cover hook gating (`hook_gating`), the tmux 
 
 None of these suites alters the developer's active tmux server.
 
-## Prototype limitations
+<a id="prototype-limitations"></a>
+
+## Limitations
 
 - tmux pane geometry is column-based rather than animated. Staged mode on the left eliminates intermediate application redraws, with the border jumping to its final position on release. Right-side mouse dragging uses native live resizing; the final width is saved on release.
 - `move` transition mode changes layouts on every switch. `slot` mode incurs one initial resize when a window first receives a placeholder and one final resize when placeholders are removed.
