@@ -1,4 +1,19 @@
 #!/usr/bin/env bash
+# Setting validators shared by plugin load and by consumers that re-read raw
+# user options at use time (scripts/toggle), so both apply the same rules.
+# Each names its default first, then what else it accepts; anything else, like
+# an unset setting, gets the default.
+choose() {
+  local name="$1" value="${!1}" allowed
+  shift
+  for allowed in "$@"; do [[ "$value" == "$allowed" ]] && return; done
+  printf -v "$name" '%s' "$1"
+}
+# A positive whole number.
+number() { [[ "${!1}" =~ ^[1-9][0-9]*$ ]] || printf -v "$1" '%s' "$2"; }
+# Columns or rows, or a percentage of them.
+size() { [[ "${!1}" =~ ^[1-9][0-9]*%?$ ]] || printf -v "$1" '%s' "$2"; }
+
 # Remember only state Canopy owns. Native tmux parses saved binding commands;
 # shell eval is never used. Later user changes take precedence during reload.
 #

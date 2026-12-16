@@ -68,17 +68,6 @@ setting directory_refresh directory-refresh
 
 # The others name their default first, then what else they accept. Anything
 # else, like an unset setting, gets the default.
-choose() {
-  local name="$1" value="${!1}" allowed
-  shift
-  for allowed in "$@"; do [[ "$value" == "$allowed" ]] && return; done
-  printf -v "$name" '%s' "$1"
-}
-# A positive whole number.
-number() { [[ "${!1}" =~ ^[1-9][0-9]*$ ]] || printf -v "$1" '%s' "$2"; }
-# Columns or rows, or a percentage of them.
-size() { [[ "${!1}" =~ ^[1-9][0-9]*%?$ ]] || printf -v "$1" '%s' "$2"; }
-
 declare sidebar_mode popup_threshold popup_width popup_height sidebar_width sidebar_scope \
   sidebar_transition silence_seconds notification_target resize_mode animate alerts alert_detail icon_theme \
   directory_refresh

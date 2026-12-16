@@ -4,6 +4,8 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/config-lib.sh"
 
 client="${1:-}"
 target_pane="${2:-}"
@@ -72,10 +74,13 @@ IFS='|' read -r minimum_width maximum_width minimum_content_width zoom_action ru
 : "${maximum_width:=0}"
 : "${minimum_content_width:=40}"
 : "${zoom_action:=refuse}"
-: "${mode:=sidebar}"
-: "${popup_threshold:=100}"
-: "${popup_width:=85%}"
-: "${popup_height:=80%}"
+# Validate the raw settings with the plugin-load rules: a bad value falls back
+# to its default instead of reaching display-popup, and changes stay effective
+# without a reload.
+choose mode sidebar popup auto
+number popup_threshold 100
+size popup_width 85%
+size popup_height 80%
 [[ "$position" == right ]] || position=left
 
 if [[ "$transition" == 'slot' && "$width" =~ ^[1-9][0-9]*$ && "$runtime_width" =~ ^[1-9][0-9]*$ ]]; then

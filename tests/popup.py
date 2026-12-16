@@ -190,6 +190,18 @@ def main():
             toggle()
             wait(lambda: len(tm('list-panes', '-t', 'test:0', '-F', '#{pane_id}').splitlines()) == 1, 'sidebar closed')
 
+            # 7. Invalid popup geometry falls back to the published defaults:
+            # toggle validates raw settings with the same rules as plugin load.
+            tm('set-option', '-g', '@tmux-canopy-mode', 'popup')
+            tm('set-option', '-g', '@tmux-canopy-popup-width', 'bogus')
+            tm('set-option', '-g', '@tmux-canopy-popup-height', 'bogus')
+            sp.run([str(ROOT / 'tmux-canopy.tmux')], env=script_env, check=True, timeout=15)
+            assert tm('show-option', '-gqv', '@tmux_canopy_popup_width') == '85%'
+            popup = open_popup('popup opened with normalized geometry')
+            os.write(master, b'q')
+            wait_closed(popup, 'normalized popup closed')
+            print('ok - invalid popup geometry falls back to the normalized defaults')
+
         finally:
             if master:
                 os.close(master)
