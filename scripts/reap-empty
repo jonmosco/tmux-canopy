@@ -30,7 +30,7 @@ locked=1
 
 IFS='|' read -r requested runtime minimum maximum min_content transition scope < <(
   tmux display-message -p '#{@tmux-canopy-width}|#{@tmux_canopy_runtime_width}|#{@tmux-canopy-min-width}|#{@tmux-canopy-max-width}|#{@tmux-canopy-min-content-width}|#{@tmux-canopy-transition}|#{@tmux-canopy-scope}' 2>/dev/null)
-: "${requested:=42}" "${minimum:=24}" "${maximum:=48}" "${min_content:=40}" "${transition:=move}" "${scope:=window}"
+: "${requested:=42}" "${minimum:=24}" "${maximum:=0}" "${min_content:=40}" "${transition:=move}" "${scope:=window}"
 if [[ "$requested" =~ ^[1-9][0-9]*$ && "$runtime" =~ ^([1-9][0-9]*|[1-9][0-9]?%)$ ]]; then requested="$runtime"; fi
 
 # Only snapshots of IDs/flags/geometry are needed. Never kill a whole window:

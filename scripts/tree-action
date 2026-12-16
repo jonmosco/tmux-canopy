@@ -757,7 +757,7 @@ unlink_window() {
   window_id="$(window_id_for_token "$token")"
   session_id="$(window_session_for_token "$token")"
   linked="$(tmux display-message -p -t "$window_id" '#{window_linked_sessions}' 2>/dev/null || true)"
-  if [[ ! "$linked" =~ ^[2-9][0-9]*$ && "$linked" != '2' ]]; then
+  if [[ ! "$linked" =~ ^([2-9]|[1-9][0-9]+)$ ]]; then
     sidebar_message 'tmux-canopy: window is not linked to another session'
     return 0
   fi
@@ -1026,6 +1026,14 @@ case "$action" in
     ;;
 
   toggle-status)
-    tmux set-option -g status 2>/dev/null || true
+    # status is a session option: scope the toggle to the row's session so a
+    # menu action never changes the status line of unrelated sessions.
+    case "$token" in
+      S:*) tmux set-option -t "${token#S:}" status 2>/dev/null || true ;;
+      W:*)
+        session_id="$(session_for_token "$token")"
+        [[ -z "$session_id" ]] || tmux set-option -t "$session_id" status 2>/dev/null || true ;;
+      *) tmux set-option -g status 2>/dev/null || true ;;
+    esac
     ;;
 esac

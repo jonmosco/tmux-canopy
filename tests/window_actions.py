@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Window/session actions: unlink link counts, per-session status toggles, and dock parking width."""
+import fcntl
+import os
+from pathlib import Path
+import pty
+import shutil
+import struct
+import subprocess as sp
+import tempfile
+import termios
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+socket = f'canopy-window-actions-{os.getpid()}'
+env = {k: v for k, v in os.environ.items() if k not in ('TMUX', 'TMUX_PANE')}
+env['TERM'] = 'xterm-256color'
+
+
+def tm(*args):
+    result = sp.run(['tmux', '-L', socket, *args], env=env, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, (args, result.stderr)
+    return result.stdout.strip()
+
+
+def wait(predicate, description):
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(.05)
+    raise AssertionError(description)
+
+
+def main():
+    executable = shutil.which('tmux')
+    with tempfile.TemporaryDirectory(prefix='canopy-window-actions-') as directory:
+        state = Path(directory) / 'state'
+        state.touch()
+        master = process = None
+        try:
+            tm('-f', '/dev/null', 'new-session', '-d', '-s', 'lnk', '-x', '120', '-y', '30', 'sleep 600')
+            window = tm('display-message', '-p', '-t', 'lnk:0', '#{window_id}')
+            origin = tm('display-message', '-p', '-t', 'lnk:0', '#{session_id}')
+            script_env = env | {'TMUX': tm('display-message', '-p', '-t', 'lnk:0', '#{socket_path},#{pid},0'),
+                                'TMUX_CANOPY_STATE': str(state)}
+
+            def action(*args):
+                result = sp.run([str(ROOT / 'scripts/tree-action'), *args], env=script_env,
+                                capture_output=True, text=True, timeout=15)
+                assert result.returncode == 0, (args, result.stderr)
+                return result.stdout
+
+            def links():
+                return tm('display-message', '-p', '-t', window, '#{window_linked_sessions}')
+
+            # A window linked into ten sessions is still linked; the old
+            # [2-9][0-9]* pattern rejected every count from 10 to 19.
+            for i in range(10):
+                tm('new-session', '-d', '-s', f'x{i}', 'sleep 600')
+                tm('link-window', '-s', window, '-t', f'x{i}:')
+            assert links() == '11'
+            action('unlink', f'W:{window}:{origin}')
+            assert links() == '10', links()
+            for i in range(9):
+                sid = tm('display-message', '-p', '-t', f'x{i}:', '#{session_id}')
+                action('unlink', f'W:{window}:{sid}')
+            assert links() == '1', links()
+            last = tm('display-message', '-p', '-t', 'x9:', '#{session_id}')
+            action('unlink', f'W:{window}:{last}')
+            assert links() == '1', 'the last occurrence must not be unlinked'
+            print('ok - unlink accepts ten linked sessions and refuses the last occurrence')
+
+            # toggle-status is session-scoped: a menu action on one session
+            # must not change the status line of any other.
+            tm('new-session', '-d', '-s', 'a', 'sleep 600')
+            tm('new-session', '-d', '-s', 'b', 'sleep 600')
+            tm('set-option', '-g', 'status', 'on')
+            sa = tm('display-message', '-p', '-t', 'a:', '#{session_id}')
+            sb = tm('display-message', '-p', '-t', 'b:', '#{session_id}')
+            action('toggle-status', f'S:{sa}')
+            assert tm('display-message', '-p', '-t', 'a:', '#{status}') == 'off'
+            assert tm('display-message', '-p', '-t', 'b:', '#{status}') == 'on'
+            assert tm('show-option', '-gqv', 'status') == 'on'
+            wb = tm('display-message', '-p', '-t', 'b:0', '#{window_id}')
+            action('toggle-status', f'W:{wb}:{sb}')
+            assert tm('display-message', '-p', '-t', 'b:', '#{status}') == 'off'
+            assert tm('display-message', '-p', '-t', 'a:', '#{status}') == 'off'
+            action('toggle-status', f'S:{sa}')
+            assert tm('display-message', '-p', '-t', 'a:', '#{status}') == 'on'
+            print('ok - toggle-status changes only the target session\'s status line')
+
+            # A dock parked by reap-empty keeps the requested width when no
+            # max-width is configured; the default cap is 0, not 48.
+            tm('new-session', '-d', '-s', 'park', '-x', '160', '-y', '44', 'sleep 600')
+            content = tm('display-message', '-p', '-t', 'park:0', '#{pane_id}')
+            dest = tm('new-window', '-d', '-t', 'park:', '-P', '-F', '#{pane_id}', 'sleep 600')
+            dest_window = tm('display-message', '-p', '-t', dest, '#{window_id}')
+            dock = tm('split-window', '-d', '-h', '-l', '60', '-t', content, '-P', '-F', '#{pane_id}', 'sleep 600')
+            tm('set-option', '-p', '-t', dock, '@tmux_canopy', '1')
+            tm('set-option', '-p', '-t', dock, '@tmux_canopy_position', 'left')
+            tm('set-option', '-g', '@tmux-canopy-width', '60')
+            master, slave = pty.openpty()
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 44, 160, 0, 0))
+            client = os.ttyname(slave)
+            process = sp.Popen([executable, '-L', socket, 'attach-session', '-t', 'park'],
+                               stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+            os.close(slave)
+
+            def drain():
+                try:
+                    while os.read(master, 65536):
+                        pass
+                except OSError:
+                    pass
+            threading.Thread(target=drain, daemon=True).start()
+            wait(lambda: client in tm('list-clients', '-F', '#{client_tty}'), 'park client attach')
+            tm('set-option', '-p', '-t', dock, '@tmux_canopy_client', client)
+            tm('kill-pane', '-t', content)
+            result = sp.run([str(ROOT / 'scripts/reap-empty')], env=script_env,
+                            capture_output=True, text=True, timeout=30)
+            assert result.returncode == 0, result.stderr
+            wait(lambda: tm('display-message', '-p', '-t', dock, '#{window_id}') == dest_window,
+                 'dock parked in the surviving window')
+            assert tm('display-message', '-p', '-t', dock, '#{pane_width}') == '60', \
+                tm('display-message', '-p', '-t', dock, '#{pane_width}')
+            print('ok - a parked dock keeps the requested width with no max-width cap')
+        finally:
+            if master:
+                os.close(master)
+            if process:
+                process.terminate()
+            sp.run(['tmux', '-L', socket, 'kill-server'], env=env, capture_output=True)
+
+
+if __name__ == '__main__':
+    main()
