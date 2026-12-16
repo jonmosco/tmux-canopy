@@ -17,7 +17,12 @@ sidebar_navigation_snapshot() {
     query=(display-message -p -t "$nav_spec" "T|#{session_id}|#{window_id}|#{pane_id}|#{$nav_guard}")
   fi
   if [[ "${1:-}" == locked ]]; then
-    prefix=(wait-for -L "$nav_lock" ';' set-option -gq "$nav_guard" 1 ';')
+    # Publish the transition globally so the client's focus hooks start no
+    # refresh shell until the settled refresh; the deadline heals a SIGKILL.
+    printf -v nav_now '%(%s)T' -1
+    prefix=(wait-for -L "$nav_lock" ';' set-option -gq "$nav_guard" 1 ';'
+      set-option -gq @tmux_canopy_transitioning_deadline "$((nav_now + 5))" ';'
+      set-option -gq @tmux_canopy_transitioning_client "$nav_client" ';')
   fi
   nav_target='' nav_session='' nav_current='' nav_current_session='' nav_current_window=''
   nav_position=left nav_sidebar='' nav_slot='' nav_slot_width='' nav_first='' nav_active='' nav_last='' nav_guarded=''
@@ -154,7 +159,9 @@ sidebar_navigate() (
   # shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap in this subshell.
   navigation_cleanup() {
     if ((nav_locked)); then
-      local -a finish=(set-option -gu "$nav_guard" ';')
+      local -a finish=(set-option -gu "$nav_guard" ';'
+        set-option -gu @tmux_canopy_transitioning_client ';'
+        set-option -gu @tmux_canopy_transitioning_deadline ';')
       if [[ -n "$nav_notice_window" ]]; then
         finish+=(set-option -wu -t "$nav_notice_window" @tmux_canopy_notice_suppress ';'
           if-shell -F 1 "$(notification_clear_command "$SCRIPT_DIR/notify" "$nav_client" "$nav_notice_window")" ';')

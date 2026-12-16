@@ -362,7 +362,10 @@ def main():
             for job in jobs:
                 _, err = job.communicate(timeout=10)
                 assert job.returncode == 0, err
-            time.sleep(.5)
+            # The coalesced worker debounces before delivering; under load that
+            # can outlast a fixed sleep, so wait for the delivery, then require
+            # that there was exactly one.
+            wait_for(lambda: deliveries.stat().st_size >= count + 1, 'one coalesced refresh delivery')
             assert deliveries.stat().st_size == count + 1, (count, deliveries.read_text())
             assert selection()[1] == pane_identity
             assert tm('show-option', '-gqv', '@tmux_canopy_notice_pending') == ''

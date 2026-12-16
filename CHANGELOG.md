@@ -14,6 +14,11 @@
 - Agent names and kinds agree across surfaces: desktop/tmux alerts include Crush and use the canonical labels (`cursor-agent`, `Hermes`); the tree renderer canonicalizes `hermes-agent`; the shell hosted-agent resolver recognizes npm-style `claude` and `agy` shims like the Python scanner; and free-threaded `python3.13t` counts as a Python carrier on both paths. The question-tool list is shared from `agent_reporting`, so Codex reports also classify `elicitation` as a question. `tests/agent_detection.py` checks the parity.
 - Codex `Stop`/`SubagentStop` hooks emit the required `{}` on every exit path, including a contended pane lock or a failed report, matching agent-hook's always-emit design, and the exception guard covers the same types. `tests/codex_daemon.py` holds the pane lock to prove it.
 
+### Changed
+
+- Window switches and resize drags start fewer processes. A structural navigation transition publishes a short-lived global flag, so the transitioning client's focus hooks are gated inside tmux and start no refresh shell; the transition's own settled refresh owns the update, and the flag expires five seconds after a SIGKILLed navigator. The live-resize and right-edge reload hooks now claim inside tmux's command queue, as notifications already did: one bounded worker per burst instead of one shell per column, and native drags are gated out of the sync hook entirely (mouse release commits those). On a 36-pane fixture a warm window switch dropped from 15 to 10 tmux calls and 31 to 24 process launches; a 10-column drag from 20 workers to 2-3.
+- Default app glyphs no longer collide with state marks: Node/npm use `⬡` (the needs-input badge keeps `◆`), Cursor Agent uses `⊳` (folded branches keep `▸`), and Grok uses `⋈` in both the Unicode and Nerd Font themes (interrupted and delete keep `✕`). Overrides via `@tmux-canopy-icon-<app>` are unchanged.
+
 ### Added
 
 - Name a verified agent task with `r` on a pane or `a`, then `T` on a pane or compact window. Names follow the agent session across turns and resumes on the same tmux server. `Ctrl-g` searches both manual aliases and reported session titles.

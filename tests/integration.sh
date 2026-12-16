@@ -147,8 +147,10 @@ slot_placeholder="$("${TMUX_TEST[@]}" list-panes -t test:slot-target -F $'#{pane
 printf 'ok - slot transitions preserve content geometry\n'
 
 "${TMUX_TEST[@]}" resize-pane -t "$sidebar" -x 47
-run_in_server "$sidebar" "'$PROJECT_DIR/scripts/sync-width' '$sidebar' 47"
-sleep 0.4
+# The hook claims inside tmux; replay the worker with a claim already made.
+"${TMUX_TEST[@]}" set-option -p -t "$sidebar" @tmux_canopy_sync_pending "$(date +%s)"
+run_in_server "$sidebar" "'$PROJECT_DIR/scripts/sync-width' '$sidebar'"
+sleep 0.6
 assert_eq '47' "$("${TMUX_TEST[@]}" display-message -p -t "$slot_placeholder" '#{pane_width}')" 'debounced resize synchronizes inactive slots'
 assert_eq '47' "$("${TMUX_TEST[@]}" show-option -gqv @tmux_canopy_runtime_width)" 'resized width becomes the configured runtime width'
 printf 'ok - synchronizes resized slot widths\n'

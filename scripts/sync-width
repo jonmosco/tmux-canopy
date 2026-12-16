@@ -1,56 +1,56 @@
 #!/usr/bin/env bash
+# One bounded worker per non-native resize burst. The hook claims inside tmux's
+# command queue and gates native drags out entirely (mouse-resize end commits
+# those), so intermediate columns start no shell. Each new width saves the
+# dragged preference and clamps inside tmux's queue; inactive slots sync once
+# the width settles.
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
 
-pane_id="${1:-}"
-width="${2:-}"
-[[ -n "$pane_id" && "$width" =~ ^[1-9][0-9]*$ ]] || exit 0
-
-# One tmux call for everything this worker needs before it resizes. Unset
-# global options print nothing, so each line is matched by its name.
-sidebar='' drag_native='' minimum='' maximum='' min_content='' current_width='' total=''
-while read -r name value; do
-  case "$name" in
-    @tmux-canopy-min-width) minimum=$value ;;
-    @tmux-canopy-max-width) maximum=$value ;;
-    @tmux-canopy-min-content-width) min_content=$value ;;
-    pane:*) IFS='|' read -r sidebar drag_native current_width total <<< "${name#pane:}" ;;
-  esac
-done < <(tmux show-options -gq @tmux-canopy-min-width \; show-options -gq @tmux-canopy-max-width \; \
-  show-options -gq @tmux-canopy-min-content-width \; \
-  display-message -p -t "$pane_id" 'pane:#{@tmux_canopy}|#{@tmux_canopy_drag_native}|#{pane_width}|#{window_width}' 2>/dev/null)
-[[ "$sidebar" == '1' ]] || exit 0
-
-# Native mouse callbacks keep moving after the initial resize command. Its
-# after-resize hook carries an intermediate width; the release handler owns
-# the final commit and must not race a worker restoring that earlier width.
-[[ "$drag_native" != 1 ]] || exit 0
-# A queued native hook may arrive after a newer resize. Never restore its old
-# geometry or save its obsolete preference.
-[[ "$current_width" == "$width" ]] || exit 0
-
-: "${min_content:=40}"
-: "${minimum:=24}"
-: "${maximum:=0}"
-requested="$width"
-width="$(clamp_sidebar_width_for_total "$total" "$requested" "$minimum" "$maximum" "$min_content")" || exit 0
-# Recheck in tmux's queue: focus/geometry may change after the snapshot.
-nonce="${EPOCHREALTIME:-$SECONDS}-$$-$RANDOM"
-condition="#{&&:#{==:#{@tmux_canopy},1},#{&&:#{!=:#{@tmux_canopy_drag_native},1},#{==:#{pane_width},$current_width}}}"
-body="set-option -gq @tmux_canopy_resize_nonce '$nonce' ; set-option -gq @tmux_canopy_runtime_width '$requested'"
-[[ "$current_width" == "$width" ]] || body+=" ; resize-pane -t $(tmux_quote "$pane_id") -x $width"
-body+=' ; display-message -p width-committed'
-committed=''
-IFS= read -r committed < <(tmux if-shell -F -t "$pane_id" "$condition" "$body" 2>/dev/null) || true
-[[ "$committed" == width-committed ]] || exit 0
-
-# Interactive dragging can emit many resize hooks. Only the most recent width
-# is propagated to inactive slot panes.
-sleep 0.2
-IFS='|' read -r latest drag_native < <(
-  tmux display-message -p -t "$pane_id" '#{@tmux_canopy_resize_nonce}|#{@tmux_canopy_drag_native}' 2>/dev/null
-) || exit 0
-[[ "${latest:-}" == "$nonce" && "${drag_native:-}" != 1 ]] || exit 0
-sync_sidebar_slots "$requested" "$minimum" "$maximum" "$min_content"
+pane="${1:-}"
+[[ "$pane" =~ ^%[0-9]+$ ]] || exit 0
+token="$(tmux show-option -pqv -t "$pane" @tmux_canopy_sync_pending 2>/dev/null)" || exit 0
+[[ "$token" =~ ^[0-9]+$ ]] || exit 0
+# shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap below.
+release() {
+  tmux if-shell -F -t "$pane" "#{==:#{@tmux_canopy_sync_pending},$token}" \
+    "set-option -pu -t $pane @tmux_canopy_sync_pending ; set-option -pu -t $pane @tmux_canopy_sync_deadline" 2>/dev/null || true
+}
+trap release EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+last=''
+nonce=''
+minimum='' maximum='' min_content=''
+for ((attempt = 0; attempt < 30; attempt++)); do
+  sleep 0.1
+  IFS='|' read -r width pending canopy drag_native total minimum maximum min_content < <(
+    tmux display-message -p -t "$pane" \
+      '#{pane_width}|#{@tmux_canopy_sync_pending}|#{@tmux_canopy}|#{@tmux_canopy_drag_native}|#{window_width}|#{@tmux-canopy-min-width}|#{@tmux-canopy-max-width}|#{@tmux-canopy-min-content-width}' 2>/dev/null) || exit 0
+  [[ "$pending" == "$token" && "$canopy" == 1 && "$drag_native" != 1 ]] || exit 0
+  : "${minimum:=24}" "${maximum:=0}" "${min_content:=40}"
+  if [[ "$width" != "$last" ]]; then
+    last="$width"
+    clamped="$(clamp_sidebar_width_for_total "$total" "$width" "$minimum" "$maximum" "$min_content")" || continue
+    nonce="sync-${token}-${attempt}"
+    # Recheck in tmux's queue: focus/geometry may change after the snapshot,
+    # and a native drag or a newer commit must win over this worker.
+    condition="#{&&:#{==:#{@tmux_canopy},1},#{&&:#{!=:#{@tmux_canopy_drag_native},1},#{==:#{pane_width},$width}}}"
+    body="set-option -gq @tmux_canopy_resize_nonce '$nonce' ; set-option -gq @tmux_canopy_runtime_width '$width'"
+    [[ "$width" == "$clamped" ]] || body+=" ; resize-pane -t $pane -x $clamped"
+    tmux if-shell -F -t "$pane" "$condition" "$body" 2>/dev/null || true
+    continue
+  fi
+  # Settled: only the most recent commit syncs the inactive slot panes. A
+  # manual resize (scripts/resize) carries its own nonce and already synced.
+  [[ -n "$nonce" ]] || exit 0
+  IFS='|' read -r latest drag_native < <(
+    tmux display-message -p -t "$pane" '#{@tmux_canopy_resize_nonce}|#{@tmux_canopy_drag_native}' 2>/dev/null) || exit 0
+  [[ "$latest" == "$nonce" && "$drag_native" != 1 ]] || exit 0
+  release
+  trap - EXIT
+  sync_sidebar_slots "$last" "$minimum" "$maximum" "$min_content"
+  exit 0
+done

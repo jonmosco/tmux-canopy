@@ -126,6 +126,48 @@ def main():
             assert tm('display-message', '-p', '-t', dock, '#{pane_width}') == '60', \
                 tm('display-message', '-p', '-t', dock, '#{pane_width}')
             print('ok - a parked dock keeps the requested width with no max-width cap')
+
+            # While a transition is published, the transitioning client's focus
+            # hooks start no refresh shell; the settled refresh owns the update.
+            sp.run([str(ROOT / 'tmux-canopy.tmux')], env=script_env, check=True, timeout=20)
+            extra = tm('split-window', '-d', '-t', dest, '-P', '-F', '#{pane_id}', 'sleep 600')
+            tm('select-pane', '-t', dest)
+            time.sleep(.3)
+            target0 = tm('display-message', '-p', '-t', dock, '#{@tmux_canopy_target}')
+            tm('set-option', '-g', '@tmux_canopy_transitioning_client', client)
+            tm('set-option', '-g', '@tmux_canopy_transitioning_deadline', str(int(time.time()) + 5))
+            tm('select-pane', '-t', extra)
+            time.sleep(.4)
+            assert tm('display-message', '-p', '-t', dock, '#{@tmux_canopy_target}') == target0, \
+                'a gated focus hook must not refresh during a transition'
+            tm('set-option', '-gu', '@tmux_canopy_transitioning_client')
+            tm('set-option', '-gu', '@tmux_canopy_transitioning_deadline')
+            tm('select-pane', '-t', dest)
+            time.sleep(.2)
+            tm('select-pane', '-t', extra)
+            wait(lambda: tm('display-message', '-p', '-t', dock, '#{@tmux_canopy_target}') == extra,
+                 'focus refresh resumes after the transition clears')
+            print('ok - focus hooks start no refresh shell during a published transition')
+
+            # A resize burst claims one worker inside tmux: intermediate columns
+            # start no shell, the preference settles on the final width, and the
+            # claims release afterwards.
+            tm('set-option', '-g', '@tmux-canopy-transition', 'slot')
+            tm('set-option', '-g', '@tmux-canopy-resize-mode', 'live')
+            sp.run([str(ROOT / 'tmux-canopy.tmux')], env=script_env, check=True, timeout=20)
+            wait(lambda: tm('show-option', '-pqv', '-t', dock, '@tmux_canopy_sync_pending') == '',
+                 'any earlier resize worker settled')
+            for w in (44, 46, 48, 50, 52):
+                tm('resize-pane', '-t', dock, '-x', str(w))
+                time.sleep(.03)
+            wait(lambda: tm('show-option', '-gqv', '@tmux_canopy_runtime_width') == '52',
+                 'burst settles on the final width')
+            wait(lambda: tm('show-option', '-pqv', '-t', dock, '@tmux_canopy_sync_pending') == '',
+                 'sync claim released')
+            wait(lambda: tm('show-option', '-pqv', '-t', dock, '@tmux_canopy_edge_pending') == '',
+                 'edge claim released')
+            assert tm('display-message', '-p', '-t', dock, '#{pane_width}') == '52'
+            print('ok - a resize burst runs one claim-gated worker and settles on the final width')
         finally:
             if master:
                 os.close(master)

@@ -255,19 +255,32 @@ if [[ "$sidebar_scope" == 'global' ]]; then
   done
 fi
 # Mouse and keyboard changes use the same debounced, state-preserving refresh.
+# A structural transition publishes its own settled refresh, so the transitioning
+# client's focus hooks start no shell until it clears the flag (or it expires).
+transition_free="#{?#{==:#{@tmux_canopy_transitioning_client},#{client_tty}},#{>=:#{T:#{l:%s}},#{@tmux_canopy_transitioning_deadline}},1}"
 for focus_hook in after-select-pane after-select-window after-new-window client-session-changed; do
-  canopy_hook "$focus_hook" 9004 "$any_sidebar_event" -b refresh-sidebar '#{pane_id}' '#{client_tty}' "$focus_hook" '#{mouse_pane}'
+  canopy_hook "$focus_hook" 9004 "#{&&:$any_sidebar_event,$transition_free}" -b refresh-sidebar '#{pane_id}' '#{client_tty}' "$focus_hook" '#{mouse_pane}'
 done
 
 # --- Resizing ---------------------------------------------------------------
 # Resize hooks fire for every pane on the server; only a sidebar pane's starts
-# a job.
+# a job. The claim is evaluated inside tmux's command queue, so intermediate
+# columns of a drag start no shell at all: one bounded worker per burst.
+resize_now='#{T:#{l:%s}}'
 if [[ "$sidebar_transition" == 'slot' && "$resize_mode" == 'live' ]]; then
-  canopy_hook after-resize-pane 9001 "$sidebar_pane_event" -b sync-width '#{pane_id}' '#{pane_width}'
+  # Native drags commit on release (mouse-resize end); gate them out here.
+  sync_free="#{||:#{!:#{@tmux_canopy_sync_pending}},#{<:#{@tmux_canopy_sync_deadline},$resize_now}}"
+  sync_gate="#{&&:#{&&:$sidebar_pane_event,#{!=:#{@tmux_canopy_drag_native},1}},$sync_free}"
+  sync_body="set-option -pqF @tmux_canopy_sync_pending $(tmux_quote "$resize_now") ; set-option -pqF @tmux_canopy_sync_deadline $(tmux_quote "#{e|+:$resize_now,2}") ; $(plugin_job -b sync-width '#{pane_id}')"
+  canopy_queue set-hook -g 'after-resize-pane[9001]' \
+    "if-shell -F $(tmux_quote "$sync_gate") $(tmux_quote "$sync_body")"
 fi
 # Right-edge marks are padded to the sidebar width at render time. One reload
 # after the width settles, not a tree rebuild on every column of a drag.
-canopy_hook after-resize-pane 9006 "$sidebar_pane_event" -b edge-refresh '#{pane_id}'
+edge_free="#{||:#{!:#{@tmux_canopy_edge_pending}},#{<:#{@tmux_canopy_edge_deadline},$resize_now}}"
+edge_body="set-option -pqF @tmux_canopy_edge_pending $(tmux_quote "$resize_now") ; set-option -pqF @tmux_canopy_edge_deadline $(tmux_quote "#{e|+:$resize_now,2}") ; $(plugin_job -b edge-refresh '#{pane_id}' '#{pane_width}')"
+canopy_queue set-hook -g 'after-resize-pane[9006]' \
+  "if-shell -F $(tmux_quote "#{&&:$sidebar_pane_event,$edge_free}") $(tmux_quote "$edge_body")"
 for hook in client-resized after-resize-window; do
   canopy_hook "$hook" 9003 '' -b responsive-width
 done

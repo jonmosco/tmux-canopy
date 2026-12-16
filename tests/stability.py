@@ -375,7 +375,10 @@ def resize(ui):
     ui.tm('resize-pane', '-t', ui.sidebar, '-x', '30')
     ui.tm('resize-pane', '-t', ui.sidebar, '-x', '42')
     ui.tm('set-option', '-g', '@tmux_canopy_runtime_width', '42')
-    ui.run(ROOT / 'scripts/sync-width', ui.sidebar, '30')
+    # The worker reads the live width under its claim; a stale event width can
+    # no longer reach it at all.
+    ui.tm('set-option', '-p', '-t', ui.sidebar, '@tmux_canopy_sync_pending', str(int(time.time())))
+    ui.run(ROOT / 'scripts/sync-width', ui.sidebar)
     assert ui.display(ui.sidebar, '#{pane_width}') == '42', 'a stale resize hook restored the old physical width'
     assert ui.display(ui.sidebar, '#{@tmux_canopy_runtime_width}') == '42', 'a stale resize hook replaced the saved width'
     # A detached new-window hook can follow the unchanged owner while the
@@ -387,7 +390,8 @@ def resize(ui):
     while time.monotonic() < deadline:
         assert ui.display(ui.sidebar, '#{pane_width}') == '42', 'ordinary layout notifications reverted the live resize'
         time.sleep(.02)
-    ui.run(ROOT / 'scripts/sync-width', ui.sidebar, '42')
+    ui.tm('set-option', '-p', '-t', ui.sidebar, '@tmux_canopy_sync_pending', str(int(time.time())))
+    ui.run(ROOT / 'scripts/sync-width', ui.sidebar)
     assert ui.display(ui.sidebar, '#{@tmux_canopy_runtime_width}') == '42', 'the current resize did not save its preference'
     print('ok - delayed native resize callbacks preserve the newer geometry and preference')
 

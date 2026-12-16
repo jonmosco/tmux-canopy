@@ -160,7 +160,8 @@ def main():
                 else:
                     # An old after-resize hook must not restore an intermediate
                     # width while tmux is still processing native mouse motion.
-                    run('sync-width', sidebar, str(previous))
+                    tm('set-option', '-p', '-t', sidebar, '@tmux_canopy_sync_pending', str(int(time.time())))
+                    run('sync-width', sidebar)
                     check_width(desired)
                     assert tm('show-option', '-gqv', '@tmux_canopy_runtime_width') == saved_width
                 os.write(master, f'\x1b[<0;{release};10m'.encode())

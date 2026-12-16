@@ -1,15 +1,37 @@
 #!/usr/bin/env bash
-# Reload a sidebar once after its width stops changing. A full tree rebuild on
-# every column makes dragging slow; right-edge marks only need the settled width.
+# One bounded worker per resize burst. The hook claims inside tmux's command
+# queue, so intermediate columns of a drag start no shell at all; this worker
+# reloads the tree once after the width stops changing.
 set -u
 pane="${1:-}"
-[[ "$pane" =~ ^%[0-9]+$ ]] || exit 0
-# $$ separates concurrent workers; date +%N is not portable (macOS prints N).
-nonce="${EPOCHREALTIME:-$SECONDS}-$$-$RANDOM"
-# Claim only a live sidebar; any other pane never receives a nonce, so the
-# comparison below exits without a reload.
-tmux if-shell -F -t "$pane" '#{==:#{@tmux_canopy},1}' \
-  "set-option -pq -t $pane @tmux_canopy_edge_nonce '$nonce'" 2>/dev/null || exit 0
-sleep 0.06
-[[ "$(tmux show-option -pqv -t "$pane" @tmux_canopy_edge_nonce 2>/dev/null || true)" == "$nonce" ]] || exit 0
-tmux send-keys -t "$pane" C-r 2>/dev/null || true
+last="${2:-}"
+[[ "$pane" =~ ^%[0-9]+$ && "$last" =~ ^[1-9][0-9]*$ ]] || exit 0
+token="$(tmux show-option -pqv -t "$pane" @tmux_canopy_edge_pending 2>/dev/null)" || exit 0
+[[ "$token" =~ ^[0-9]+$ ]] || exit 0
+# shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap below.
+release() {
+  tmux if-shell -F -t "$pane" "#{==:#{@tmux_canopy_edge_pending},$token}" \
+    "set-option -pu -t $pane @tmux_canopy_edge_pending ; set-option -pu -t $pane @tmux_canopy_edge_deadline" 2>/dev/null || true
+}
+trap release EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+# A full cycle of width changes is bounded; the claim deadline lets a newer
+# burst take over from a worker whose pane keeps moving.
+for ((attempt = 0; attempt < 50; attempt++)); do
+  sleep 0.06
+  IFS='|' read -r width pending canopy < <(
+    tmux display-message -p -t "$pane" \
+      '#{pane_width}|#{@tmux_canopy_edge_pending}|#{@tmux_canopy}' 2>/dev/null) || exit 0
+  [[ "$pending" == "$token" && "$canopy" == 1 ]] || exit 0
+  if [[ "$width" != "$last" ]]; then
+    last="$width"
+    continue
+  fi
+  # Release before the reload so a same-second successor's claim is never
+  # undone by this worker's exit trap.
+  release
+  trap - EXIT
+  tmux send-keys -t "$pane" C-r 2>/dev/null || true
+  exit 0
+done
