@@ -633,6 +633,7 @@ function canonical_agent(value) {
     if (value == "claude-code" || is_claude_version(value)) return "claude"
     if (value == "agent") return "cursor-agent"
     if (value == "antigravity") return "agy"
+    if (value == "hermes-agent") return "hermes"
     if (value == "codex" || value == "claude" || value == "opencode" || value == "gemini" || value == "pi" || value == "omp" || value == "agy" || value == "cursor-agent" || value == "crush" || value == "copilot" || value == "grok" || value == "hermes") return value
     return ""
 }

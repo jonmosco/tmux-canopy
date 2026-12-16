@@ -226,6 +226,36 @@ def test_nested_agent_isolation():
         core.PROC_ROOT, core._TABLE, core.subprocess.run = orig_proc, orig_table, orig_run
 
 
+def test_awk_canonical_agent():
+    probe = ('BEGIN { printf "%s|%s|%s|%s\\n", canonical_agent("hermes-agent"), '
+             'canonical_agent("claude-code"), canonical_agent("antigravity"), canonical_agent("2.1.201") }')
+    result = subprocess.run(['awk', '-f', str(ROOT / 'lib/tree-render.awk'), '-f', '/dev/stdin', '/dev/null'],
+                            input=probe, capture_output=True, text=True, timeout=15)
+    check(result.returncode == 0, result.stderr)
+    check(result.stdout.strip() == 'hermes|claude|agy|claude', result.stdout)
+
+
+def test_shell_hosted_names():
+    script = ROOT / 'lib/agent-process.sh'
+    probe = subprocess.run(['bash', '-c', f'''
+set -u
+source {script}
+out=''
+for args in "node /home/u/.npm/bin/claude" "node /x/agy" "node /x/claude-code" "node /x/antigravity" "bun /x/crush"; do
+  canopy_hosted_agent $args >/dev/null
+  out+="$CANOPY_REPLY "
+done
+printf '%s' "$out"
+'''], capture_output=True, text=True, timeout=10)
+    check(probe.returncode == 0 and probe.stdout == 'claude agy claude agy crush ',
+          probe.stderr or probe.stdout)
+    with tempfile.TemporaryDirectory(prefix="canopy-proc-") as directory:
+        proc = Path(directory)
+        fake_proc(proc, 60, comm="python3.13t", cmdline=b"python3.13t\0-m\0tui_gateway\0")
+        check(process_name(60, proc_root=str(proc)) == "hermes",
+              "free-threaded python hosts Hermes like the shell carrier pattern")
+
+
 def test_live_cursor_agent_identity():
     """Reproduce the real failure: pane shows agent, but comm is MainThread."""
     panes = subprocess.run(
@@ -493,6 +523,10 @@ printf '%s' "$out"
         check(ps_counter.read_text(encoding="utf-8") == "", "Linux /proc walk must not invoke ps")
     print("ok - Linux /proc children walk resolves pane agents without invoking ps")
 
+    test_awk_canonical_agent()
+    print("ok - tree-render canonical_agent matches the Python and shell kind maps")
+    test_shell_hosted_names()
+    print("ok - shell and Python kind maps agree on hosted agent names")
     test_live_cursor_agent_identity()
     print("ok - process_identity finds live cursor-agent panes")
     test_live_agent_process_scan()

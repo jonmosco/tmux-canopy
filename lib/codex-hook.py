@@ -288,8 +288,7 @@ def report(event):
                  if isinstance(questions, list) and questions and isinstance(questions[0], dict)
                  else inputs.get("question") if isinstance(inputs.get("question"), str) else "")
         values["tool"] = field(event.get("tool_name"), 80) or ("question" if asked else "")
-        is_question = values["tool"] in ("AskUserQuestion", "ask_user_question", "ask_question",
-                                         "ask_user", "request_user_input", "question")
+        is_question = values["tool"] in core.QUESTION_TOOLS
         values["summary"] = (field(inputs.get("description") or asked, 300) or
                              ("Question requested" if is_question else "Approval requested for " + values["tool"]))
         if agent:
@@ -318,21 +317,21 @@ def report(event):
 
 
 def main():
+    event = {}
     try:
         raw = sys.stdin.buffer.read(131073)
         if len(raw) > 131072:
             return
-        event = json.loads(raw)
-        if not isinstance(event, dict):
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
             return
+        event = parsed
         if from_app_server():
             core.PANE = app_server_pane(event) if os.environ.get("TMUX") else ""
         elif not re.fullmatch(r"%[0-9]+", core.PANE):
             # No pane in the environment: find it from the process tree.
             core.PANE = core.pane_from_ancestry("codex", core.field(event.get("session_id"), 128))
         if not re.fullmatch(r"%[0-9]+", core.PANE):
-            if event.get("hook_event_name") in ("Stop", "SubagentStop"):
-                print("{}")
             return
         lock_fd = core.pane_lock(core.PANE[1:])
         if not lock_fd:
@@ -341,12 +340,14 @@ def main():
             report(event)
         finally:
             core.pane_unlock(lock_fd)
-        if event.get("hook_event_name") in ("Stop", "SubagentStop"):
-            # Codex requires JSON from successful stop hooks.
-            print("{}")
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired):
         # Hooks are observational; a reporter failure must never block Codex.
-        return
+        pass
+    finally:
+        # Codex requires JSON from stop hooks on every exit path, including a
+        # failed lock or report, as agent-hook's single emit() guarantees.
+        if event.get("hook_event_name") in ("Stop", "SubagentStop"):
+            print("{}")
 
 
 if __name__ == "__main__":

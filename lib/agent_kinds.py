@@ -130,7 +130,16 @@ NAMES = {
 
 
 def is_python(name):
-    return name in ('python', 'Python') or (name.startswith('python') and name[6:].replace('.', '').isdigit())
+    if name in ('python', 'Python'):
+        return True
+    if not name.startswith('python'):
+        return False
+    suffix = name[6:]
+    # Free-threaded builds append a 't' (python3.13t), as the shell carrier
+    # pattern python[0-9]* also accepts.
+    if suffix.endswith('t'):
+        suffix = suffix[:-1]
+    return bool(suffix) and suffix.replace('.', '').isdigit()
 
 
 def hermes_args(args):

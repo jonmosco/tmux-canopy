@@ -284,10 +284,6 @@ def event_tool(kind, event, name='', is_contract=False):
     return core.field(event.get('tool_name') or event.get('toolName'), 80)
 
 
-QUESTION_TOOLS = frozenset(('AskUserQuestion', 'ask_user_question', 'ask_question',
-                            'ask_user', 'request_user_input', 'question', 'elicitation'))
-
-
 def extract_question(detail, event=None):
     questions = detail.get('questions') if isinstance(detail, dict) else None
     if not isinstance(questions, list) and isinstance(event, dict):
@@ -529,7 +525,7 @@ def report(kind, event, event_name=None):
                 tool = 'question'
             if not event.get('message') and not detail.get('description') and tool:
                 values['summary'] = core.field(
-                    'Question requested' if tool in QUESTION_TOOLS else f"{tool} permission requested", 300)
+                    'Question requested' if tool in core.QUESTION_TOOLS else f"{tool} permission requested", 300)
             patterns = props.get('resources') if isinstance(props.get('resources'), list) else props.get('patterns')
             if not detail.get('command') and isinstance(patterns, list):
                 detail = dict(detail, command=', '.join(core.field(item, 120) for item in patterns if isinstance(item, str)))
@@ -540,7 +536,7 @@ def report(kind, event, event_name=None):
             if not tool and (asked or event.get('notification_type') == 'elicitation_dialog'):
                 tool = 'question'
         values['tool'] = tool
-        is_question = tool in QUESTION_TOOLS
+        is_question = tool in core.QUESTION_TOOLS
         values['summary'] = (core.field(event.get('message'), 300) or
                              core.field(detail.get('description'), 300) or
                              (core.field(f"{tool} permission requested", 300) if kind == 'opencode' and tool and not is_question else

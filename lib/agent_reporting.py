@@ -17,6 +17,11 @@ FIELDS = ("source", "session", "turn", "pane_pid", "status", "tool",
           "summary", "command", "request", "updated", "process_pid",
           "process_birth", "request_agent", "subagents", "title")
 
+# Tool names that ask the user a question rather than approve an action.
+# Shared so every reporter classifies the same names the same way.
+QUESTION_TOOLS = frozenset(('AskUserQuestion', 'ask_user_question', 'ask_question',
+                            'ask_user', 'request_user_input', 'question', 'elicitation'))
+
 
 def tmux(*args):
     return subprocess.run(("tmux", *args), text=True, capture_output=True,

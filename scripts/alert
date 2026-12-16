@@ -127,10 +127,12 @@ if [[ "$kind" == tmux ]]; then
   case "$event" in bell|silence|activity) ;; *) exit 0 ;; esac
 else
   case "$kind" in
+    # Labels match the canonical maps (lib/agent_kinds.py NAMES,
+    # canopy_agent_label) so alerts and the sidebar name agents alike.
     claude) label='Claude Code' ;; codex) label=Codex ;; opencode) label=OpenCode ;;
-    gemini) label='Gemini CLI' ;; cursor-agent) label='Cursor Agent' ;; agy) label=Antigravity ;;
+    gemini) label='Gemini CLI' ;; cursor-agent) label=cursor-agent ;; agy) label=Antigravity ;;
     pi) label=Pi ;; omp) label='Oh My Pi' ;; copilot) label='Copilot CLI' ;; grok) label='Grok Build' ;;
-    hermes) label='Hermes Agent' ;;
+    hermes) label=Hermes ;; crush) label=Crush ;;
     *) exit 0 ;;
   esac
   case "$event" in

@@ -2,6 +2,7 @@
 """Codex 0.159+ runs hooks in a shared app-server daemon that keeps the
 TMUX_PANE of whichever pane started it. Reports must reach the pane that owns
 each session, and an ambiguous session must report nowhere."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -121,6 +122,20 @@ try:
             {'hook_event_name': 'SessionStart', 'session_id': 'plain-1', 'cwd': str(folders['shared'])}),
             env=daemon_env | {'TMUX_PANE': shared[0]}, capture_output=True, text=True, timeout=10)
         assert plain.returncode == 0 and state(shared[0]) == 'codex-hook|plain-1|ready', state(shared[0])
+
+        # A Stop hook that cannot take the pane lock still emits the JSON
+        # Codex requires; only the report itself is dropped.
+        lock_path = Path(os.environ.get('TMPDIR', '/tmp')) / f'tmux-canopy-agent-0-{web[1:]}.lock'
+        with open(lock_path, 'w') as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            event_file.write_text(json.dumps({'hook_event_name': 'Stop', 'session_id': 'web-2',
+                                              'cwd': str(folders['web']), 'turn_id': 't3',
+                                              'last_assistant_message': 'done'}))
+            blocked = sp.run([str(daemon), 'app-server', '--listen', 'unix://'], env=daemon_env,
+                             capture_output=True, text=True, timeout=15)
+        assert blocked.returncode == 0, blocked.stderr
+        assert blocked.stdout == '{}\n', blocked.stdout
+        assert state(web) == 'codex-hook|web-2|ready', 'the dropped report must not change state'
     print('ok - daemon-run Codex hooks reach the pane that owns each session, and never guess')
 finally:
     sp.run(['tmux', '-L', socket, 'kill-server'], env=env, capture_output=True, timeout=10)

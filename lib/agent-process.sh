@@ -107,11 +107,11 @@ canopy_hosted_agent() {
     base=${token##*/}
     base=${base%.exe}
     case "$base" in
-      pi|omp|codex|gemini|opencode|copilot|grok|cursor-agent|crush)
+      pi|omp|codex|gemini|opencode|copilot|grok|cursor-agent|crush|claude|agy)
         CANOPY_REPLY=$base ;;
-      claude|claude-code)
+      claude-code)
         CANOPY_REPLY=claude ;;
-      agy|antigravity)
+      antigravity)
         CANOPY_REPLY=agy ;;
       *)
         norm="/${token#/}"
