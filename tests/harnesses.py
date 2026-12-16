@@ -120,7 +120,7 @@ try:
         crush_text = re.sub(r'\x1b\[[0-9;]*m', '', crush_row)
         assert ' C Crush' in crush_text and '❖' not in crush_text, crush_text
         tm('set-option', '-gu', '@tmux-canopy-icon-crush')
-        for name, label, glyph in (('copilot', 'Copilot CLI', '⊚'), ('grok', 'Grok Build', '⨯')):
+        for name, label, glyph in (('copilot', 'Copilot CLI', '⊚'), ('grok', 'Grok Build', '⋈')):
             row = next(line for line in agent_view.splitlines() if line.startswith('P:' + panes[name] + '\t'))
             assert label in row and glyph in row, row
             assert label in run('agent-preview', pane, ['P:' + panes[name]])

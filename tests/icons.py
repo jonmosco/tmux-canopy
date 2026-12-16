@@ -19,10 +19,10 @@ CASES = [
     ('claude.exe', 93, ''), ('codex.exe', 96, ''), ('agy.exe', 96, '\U000f0018'),
 ]
 UNICODE_ICONS = {
-    'nvim': '✎', 'vim': '✎', 'node': '◆', 'npm': '◆',
+    'nvim': '✎', 'vim': '✎', 'node': '⬡', 'npm': '⬡',
     'python3': '◉', '/usr/bin/git': '◇', 'lazygit': '◇',
     'kubectl': '✣', 'k9s': '✣', 'oc': '✣', 'ssh': '⇄',
-    'pi': 'π', 'omp': 'π', 'claude': '✳', 'codex': '❋', 'opencode': '▦', 'agent': '▸',
+    'pi': 'π', 'omp': 'π', 'claude': '✳', 'codex': '❋', 'opencode': '▦', 'agent': '⊳',
     'btop': '▥', 'gemini': '✧', 'agy': '◎',
     'claude.exe': '✳', 'codex.exe': '❋', 'agy.exe': '◎',
 }

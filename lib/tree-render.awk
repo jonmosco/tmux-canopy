@@ -1212,7 +1212,7 @@ function appicon_lookup(value, n, parts,key,override) {
     if (icons == "ascii") return pane_icon
     if (icons == "unicode") {
         if (value ~ /^(nvim|vim|vi)$/) return "✎"
-        if (value ~ /^(node|npm|npx)$/) return "◆"
+        if (value ~ /^(node|npm|npx)$/) return "⬡"
         if (value ~ /^(python|python3)$/) return "◉"
         if (value ~ /^(git|lazygit|hunk)$/) return "◇"
         if (value == "ssh") return "⇄"
@@ -1222,12 +1222,12 @@ function appicon_lookup(value, n, parts,key,override) {
         if (value == "gemini") return "✧"
         if (value == "pi" || value == "omp") return "π"
         if (value == "opencode") return "▦"
-        if (value == "agent" || value == "cursor-agent") return "▸"
+        if (value == "agent" || value == "cursor-agent") return "⊳"
         if (value ~ /^(agy|antigravity)$/) return "◎"
         if (value == "crush") return "❖"
         if (value == "hermes") return "⚕"
         if (value == "copilot") return "⊚"
-        if (value == "grok") return "⨯"
+        if (value == "grok") return "⋈"
         if (value ~ /^(make|cmake|ninja)$/) return "✱"
         if (value ~ /^(top|htop|btop)$/) return "▥"
         return custom_p != "" ? pane_icon : " "
@@ -1251,7 +1251,7 @@ function appicon_lookup(value, n, parts,key,override) {
     # Nerd Fonts has no Hermes mark; the plain Unicode staff renders in any font.
     if (value == "hermes") return "⚕"
     if (value == "copilot") return ""
-    if (value == "grok") return "⨯"
+    if (value == "grok") return "⋈"
     if (value ~ /^(make|cmake|ninja)$/) return ""
     if (value ~ /^(top|htop|btop)$/) return "󰍛"
     return custom_p != "" ? pane_icon : " "
