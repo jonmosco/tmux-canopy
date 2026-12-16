@@ -94,16 +94,46 @@ field="[^${sep}]*${sep}"
 semver="([0-9]+\\.[0-9]+\\.[0-9]+|[0-9]+_[0-9]+_[0-9]+)([-+][0-9A-Za-z._-]+)?"
 host_cmd="(node|nodejs|bun|MainThread|python[0-9.]*|Python|${semver})"
 node_row="(^|"$'\n'")P${sep}${field}${field}${field}${host_cmd}${sep}"
+# Relabel cache: moving focus does not change processes, so a focus-triggered
+# render reuses the last full render's resolved agent kinds and skips the process
+# scan. Full renders always re-resolve and refresh the cache. The TTL bounds the
+# case where a hosted agent child changes without the pane's command changing;
+# agent-refresh (hook events, command monitor) is a full render and refreshes it.
+# A pure-reuse focus render keeps the original stamp so navigation cannot extend
+# the TTL indefinitely; a render that actually scans resets it.
+relabel_cache="${state_file}.relabel"
+declare -A relabel_cached=()
+relabel_fresh=0
+cache_stamp=''
+if [[ "${TMUX_CANOPY_FOCUS_RENDER:-0}" == 1 && -r "$relabel_cache" ]]; then
+  IFS= read -r cache_stamp < "$relabel_cache"
+  if [[ "$cache_stamp" =~ ^[0-9]+$ ]] && (( now - cache_stamp <= 5 )); then
+    relabel_fresh=1
+    cache_line=0
+    while IFS="$sep" read -r cpane cpid ccomm ckind; do
+      cache_line=$((cache_line + 1))
+      (( cache_line == 1 )) && continue
+      [[ -n "$cpane" ]] && relabel_cached["$cpane|$cpid|$ccomm"]=$ckind
+    done < "$relabel_cache"
+  fi
+fi
 if [[ "$snapshot" =~ $node_row ]]; then
   # shellcheck disable=SC1091
   source "$SCRIPT_DIR/../lib/agent-process.sh"
   relabeled=''
+  relabel_entries=''
   while IFS= read -r line || [[ -n $line ]]; do
     if [[ $line == P$sep* ]]; then
       IFS="$sep" read -ra fields <<< "$line"
       if [[ ${fields[4]:-} =~ ^${host_cmd}$ ]]; then
-        canopy_resolve_pane_agent "${fields[16]:-}" "${fields[4]:-}" >/dev/null
-        kind=$CANOPY_REPLY
+        cache_key="${fields[1]}|${fields[16]:-}|${fields[4]}"
+        if (( relabel_fresh )) && [[ -n "${relabel_cached[$cache_key]+set}" ]]; then
+          kind=${relabel_cached[$cache_key]}
+        else
+          canopy_resolve_pane_agent "${fields[16]:-}" "${fields[4]:-}" >/dev/null
+          kind=$CANOPY_REPLY
+        fi
+        relabel_entries+="${fields[1]}${sep}${fields[16]:-}${sep}${fields[4]}${sep}${kind}"$'\n'
         if [[ -n $kind ]]; then
           fields[4]=$kind
           line=${fields[0]}
@@ -114,6 +144,11 @@ if [[ "$snapshot" =~ $node_row ]]; then
     relabeled+="$line"$'\n'
   done <<< "$snapshot"
   snapshot=${relabeled%$'\n'}
+  if [[ -n "$relabel_entries" ]]; then
+    write_stamp=$now
+    (( relabel_fresh )) && write_stamp=$cache_stamp
+    printf '%s\n%s' "$write_stamp" "$relabel_entries" > "$relabel_cache" 2>/dev/null || true
+  fi
 fi
 if [[ "$agents_enabled" != on ]]; then
   [[ -z "$TMUX_CANOPY_NEEDS_INPUT" ]] || exit 0

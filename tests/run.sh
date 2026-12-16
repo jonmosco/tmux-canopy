@@ -23,7 +23,7 @@ else
   echo "skip - em dash check: not a git checkout"
 fi
 bash tests/integration.sh
-for suite in configuration hook_gating monitor_hook setup buffers navigation rendering stability git_context quiet quiet_layout labels details view_headers focus icons icon_alignment notifications attention jump_agent alerts subagents codex_subagents codex_daemon agent_no_pane agent_actions orphans agent_reporting agent_detection processes help preview info codex_panel claude_lifecycle harnesses layout layout_scaling multiline directories filters prompt_targets quick_switch widths launch lifecycle window_actions create_refresh directory_refresh session_names theme animate footer mouse status_mouse old_bash wide_text popup; do
+for suite in configuration hook_gating monitor_hook setup buffers navigation rendering stability git_context quiet quiet_layout labels details view_headers focus icons icon_alignment notifications attention jump_agent alerts subagents codex_subagents codex_daemon agent_no_pane agent_actions orphans agent_reporting agent_detection processes help preview info codex_panel claude_lifecycle harnesses layout layout_scaling multiline directories filters prompt_targets quick_switch widths launch lifecycle window_actions create_refresh directory_refresh session_names theme animate footer mouse status_mouse old_bash wide_text focus_render popup; do
   python3 "tests/$suite.py"
 done
 python3 tests/widths.py --right

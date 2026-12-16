@@ -55,7 +55,7 @@ while IFS= read -r -d '' record; do
     "W:$window:$session") window_position="$position" ;;
     "S:$session") session_position="$position" ;;
   esac
-done < <("$SCRIPT_DIR/sidebar-source" --stable --read0)
+done < <(TMUX_CANOPY_FOCUS_RENDER=1 "$SCRIPT_DIR/sidebar-source" --stable --read0)
 if [[ -n "$render_token" ]]; then
   current_token=''
   [[ -r "${TMUX_CANOPY_STATE}.render" ]] && IFS= read -r current_token < "${TMUX_CANOPY_STATE}.render"
