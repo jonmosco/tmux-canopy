@@ -283,8 +283,16 @@ def main():
                 env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL,
             )
             try:
-                time.sleep(0.35)
-                assert int(frame_file.read_text().strip()) >= 17
+                # The animator precomputes frames before its first tick; under
+                # load that can outlast a fixed pause, and a concurrent refresh
+                # can momentarily clear the frame file. Wait for a real frame.
+                deadline = time.monotonic() + 3
+                while True:
+                    text = frame_file.read_text().strip()
+                    if text.isdigit() and int(text) >= 17:
+                        break
+                    assert time.monotonic() < deadline, ('no animation frame', repr(text))
+                    time.sleep(0.05)
             finally:
                 tm('set-option', '-pu', '-t', pane, '@tmux_canopy_animate_token')
                 animator.wait(timeout=5)

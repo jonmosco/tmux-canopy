@@ -141,14 +141,18 @@ try:
 
         pane_list = tm('list-panes', '-a', '-F', '#{pane_id}').split()
         tree_order = ['P:' + p for p in pane_list if p in (first, wrapped, other)]
+        # One shared timestamp so the three ages are exactly equal even if the
+        # set-option calls straddle a second boundary.
+        equal_base = int(time.time())
         for pane in (first, wrapped, other):
-            wait_since(pane, 100)
+            tm('set-option', '-p', '-t', pane, '@tmux_canopy_agent_updated', str(equal_base - 100))
         assert ranked() == tree_order, (ranked(), tree_order)
         print('ok - panes that have waited equally long keep tree order')
 
         ages = {first: 60, other: 120, wrapped: 300}
+        age_base = int(time.time())
         for pane, seconds in ages.items():
-            wait_since(pane, seconds)
+            tm('set-option', '-p', '-t', pane, '@tmux_canopy_agent_updated', str(age_base - seconds))
         longest_first = ['P:' + p for p in sorted(ages, key=ages.get, reverse=True)]
         assert ranked() == longest_first, (ranked(), longest_first)
         assert longest_first != tree_order
