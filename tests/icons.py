@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
-    ('bash', 39, ' '), ('zsh', 39, ' '), ('unknown', 39, ' '),
+    ('bash', 39, '\ue795'), ('zsh', 39, '\ue795'), ('unknown', 39, ' '),
     ('nvim', 94, ''), ('vim', 94, ''),
     ('node', 93, ''), ('npm', 91, ''), ('python3', 93, ''),
     ('/usr/bin/git', 91, '󰊢'), ('lazygit', 91, '󰊢'),
@@ -17,13 +17,15 @@ CASES = [
     ('codex', 96, ''), ('opencode', 39, ''), ('agent', 39, ''), ('btop', 96, '󰍛'),
     ('gemini', 94, '󰫢'), ('agy', 96, '󰀘'),
     ('claude.exe', 93, ''), ('codex.exe', 96, ''), ('agy.exe', 96, '\U000f0018'),
+    ('make', 39, '\ue779'), ('hermes', 93, '☿'),
 ]
 UNICODE_ICONS = {
+    'bash': '❯', 'zsh': '❯',
     'nvim': '✎', 'vim': '✎', 'node': '⬡', 'npm': '⬡',
     'python3': '◉', '/usr/bin/git': '◇', 'lazygit': '◇',
-    'kubectl': '✣', 'k9s': '✣', 'oc': '✣', 'ssh': '⇄',
+    'kubectl': '⎈', 'k9s': '⎈', 'oc': '⎈', 'ssh': '⇄',
     'pi': 'π', 'omp': 'π', 'claude': '✳', 'codex': '❋', 'opencode': '▦', 'agent': '⊳',
-    'btop': '▥', 'gemini': '✧', 'agy': '◎',
+    'btop': '▥', 'gemini': '✧', 'agy': '◎', 'make': '⚙', 'hermes': '☿',
     'claude.exe': '✳', 'codex.exe': '❋', 'agy.exe': '◎',
 }
 
@@ -54,7 +56,7 @@ def main():
                 assert '─' not in rows['S:$0'][1], rows['S:$0']
                 agents = {
                     'pi', 'omp', 'claude', 'codex', 'opencode', 'agent', 'gemini', 'agy',
-                    'claude.exe', 'codex.exe', 'agy.exe',
+                    'claude.exe', 'codex.exe', 'agy.exe', 'hermes',
                 }
                 for index, (command, color, glyph) in enumerate(CASES):
                     row = rows[f'P:%{index}']

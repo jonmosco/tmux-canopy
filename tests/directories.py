@@ -52,7 +52,7 @@ def main():
                 assert sum(row[1].count('project') for row in rows) == (1 if width >= 32 else 0)
                 assert len(panes) == 3 and all('\n' not in row[1] for row in panes)
                 assert [row[2] for row in panes] == ['P:%0:$0', 'P:%1:$0', 'P:%2:$0']
-        for icons, opened, closed in (('unicode', '📂', '📁'), ('ascii', '/', '/'),
+        for icons, opened, closed in (('unicode', '▤', '▤'), ('ascii', '/', '/'),
                                       ('nerdfont', '󰝰', '󰉋')):
             rows = render(['/work/project'], icons=icons, appearance='places')
             folder = next(row[1] for row in rows if row[0].startswith('DIR:'))
@@ -76,7 +76,7 @@ def main():
                 assert len([row for row in folded if row[0].startswith('P:')]) == 2
                 window = next(row[1] for row in folded if row[0] == 'W:@0:$0')
                 assert '[2p]' in window and ('>' if icons == 'ascii' else '▶') in window, window
-                assert ('B' if icons == 'ascii' else '🔔' if icons == 'unicode' else '') in window
+                assert ('B' if icons == 'ascii' else '⍾' if icons == 'unicode' else '') in window
         for paths in (['/work/project'], ['/work/project', '/other/project'], ['', '/work/project'], ['', '']):
             rows = render(paths)
             assert all('\n' not in row[1] for row in rows if row[0].startswith('W:'))

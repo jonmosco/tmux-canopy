@@ -869,7 +869,7 @@ Canopy can detect an agent under a wrapper such as `bwrap`, `firejail`, `sandbox
 
 Crush (Charm's `crush`) is detected by its process only: it appears in the Agents view, the footer, and the drawer as `[process]`, without a verified state. Its released hook support covers only `PreToolUse`, which cannot report a finished turn or a request for input, so Canopy has no Crush adapter yet. Crush can ring the terminal bell when it needs permission or finishes (its `notifications` setting); with `bell` in `@tmux-canopy-notifications`, Canopy then marks that pane with its bell badge.
 
-Hermes Agent (NousResearch's `hermes`) is also detected by its process only, for now. Its installer puts a shell launcher named `hermes` on your `PATH` that runs Hermes' bundled Python (`python3 -I -c …`, importing `hermes_cli`), and its TUI runs as `python3 -m tui_gateway`, so no process is named `hermes`. Canopy recognizes a Python process as Hermes when its arguments import `hermes_cli`, run the `tui_gateway` module, or run a script named `hermes` or `hermes-agent`; any other Python process stays Python. The pane shows Hermes' `⚕` icon and appears in the Agents view, the footer, and the drawer as `[process]`.
+Hermes Agent (NousResearch's `hermes`) is also detected by its process only, for now. Its installer puts a shell launcher named `hermes` on your `PATH` that runs Hermes' bundled Python (`python3 -I -c …`, importing `hermes_cli`), and its TUI runs as `python3 -m tui_gateway`, so no process is named `hermes`. Canopy recognizes a Python process as Hermes when its arguments import `hermes_cli`, run the `tui_gateway` module, or run a script named `hermes` or `hermes-agent`; any other Python process stays Python. The pane shows Hermes' `☿` icon and appears in the Agents view, the footer, and the drawer as `[process]`.
 
 #### Hooks without a pane
 
@@ -991,7 +991,7 @@ This protection covers `prefix + Space` and the sidebar layout menu. Direct nati
 
 ### Icons
 
-Application icons keep a fixed column and stay dim by default so names and structure dominate. Full command-aware color is used for the active content pane and for detected agents: blue editors, Kubernetes tools, and Gemini, yellow Node/Python, Claude, Oh My Pi, and Hermes, red Git/npm/OpenShift, cyan SSH/Codex/Antigravity/system monitors, magenta Pi and Crush, and neutral OpenCode and Cursor Agent. Oh My Pi uses the same π mark as its [icon](https://github.com/can1357/oh-my-pi/blob/main/assets/icon.svg); the orange plug on that mark cannot be drawn in one terminal cell, so the row uses yellow instead of Pi's magenta. In Unicode and Nerd Font themes, shells and unknown commands show their names without a default icon; ASCII retains its plain pane marker. The green active-location dot remains separate from the accent bar on the selected row. Tree guides, paths, inactive tabs, and metadata are dimmed; yellow marks notifications and delete/dead-pane warnings. The gutter is blank, so that bar does not repeat down the list, and scrollbars use a thin, dim line. These styles apply to Nerd Font, Unicode, and ASCII glyph themes; `theme=mono` disables source styling and uses fzf’s monochrome interface.
+Application icons keep a fixed column and stay dim by default so names and structure dominate. Full command-aware color is used for the active content pane and for detected agents: blue editors, Kubernetes tools, and Gemini, yellow Node/Python, Claude, Oh My Pi, and Hermes, red Git/npm/OpenShift, cyan SSH/Codex/Antigravity/system monitors, magenta Pi and Crush, and neutral OpenCode and Cursor Agent. Oh My Pi uses the same π mark as its [icon](https://github.com/can1357/oh-my-pi/blob/main/assets/icon.svg); the orange plug on that mark cannot be drawn in one terminal cell, so the row uses yellow instead of Pi's magenta. In Unicode and Nerd Font themes, shells show a prompt glyph (`❯`, or a terminal icon with Nerd Fonts) and unknown commands show their names without a default icon; ASCII retains its plain pane marker. The green active-location dot remains separate from the accent bar on the selected row. Tree guides, paths, inactive tabs, and metadata are dimmed; yellow marks notifications and delete/dead-pane warnings. The gutter is blank, so that bar does not repeat down the list, and scrollbars use a thin, dim line. These styles apply to Nerd Font, Unicode, and ASCII glyph themes; `theme=mono` disables source styling and uses fzf’s monochrome interface.
 
 Icon themes:
 
@@ -1004,7 +1004,7 @@ Icon themes:
 
 Folder and application icons follow the selected appearance. Explicitly configured
 icons remain available in either mode.
-Recognized pane commands retain app glyphs, while shells and unknown commands leave that slot blank so names stay aligned. The Unicode theme uses compact symbols such as `✎` for editors, `◇` for Git, `✳` for Claude, and `❋` for Codex. The Nerd Font theme uses Codicons for Claude (`cod-claude`), Codex (`cod-openai`), Cursor (`cod-cursor`), and Gemini's four-point star; these need a current Nerd Font. OpenCode's logo is a pixel wordmark, so its row uses a code glyph instead. Antigravity keeps an orbit glyph. Pi and Oh My Pi use `π`. Set `@tmux-canopy-icon-session`, `@tmux-canopy-icon-window`, or `@tmux-canopy-icon-pane` to override the corresponding structural icon.
+Recognized pane commands retain app glyphs and shells show a prompt chevron (`❯`), while unknown commands leave that slot blank so names stay aligned. The Unicode theme uses compact symbols such as `✎` for editors, `◇` for Git, `✳` for Claude, and `❋` for Codex. The Nerd Font theme uses Codicons for Claude (`cod-claude`), Codex (`cod-openai`), Cursor (`cod-cursor`), and Gemini's four-point star; these need a current Nerd Font. OpenCode's logo is a pixel wordmark, so its row uses a code glyph instead. Antigravity keeps an orbit glyph. Pi and Oh My Pi use `π`. Set `@tmux-canopy-icon-session`, `@tmux-canopy-icon-window`, or `@tmux-canopy-icon-pane` to override the corresponding structural icon.
 
 Override a recognized app's icon with `@tmux-canopy-icon-<app>`; set it to `none` to leave its icon slot blank. These options work with every icon theme and take effect after `Ctrl-r` in the sidebar. For example:
 
@@ -1025,7 +1025,7 @@ set -g @tmux-canopy-icon-codex 'none'
 | `antigravity` | `agy`, `antigravity` |
 | `crush` | `crush` (Charm's Crush) |
 | `copilot`, `grok` | `copilot` (GitHub Copilot CLI); `grok` (Grok Build) |
-| `hermes` | Hermes Agent, including its Python launcher (`⚕` by default in every theme; Nerd Fonts has no Hermes glyph) |
+| `hermes` | Hermes Agent, including its Python launcher (`☿` by default in every theme; Nerd Fonts has no Hermes glyph) |
 | `make`, `top` | `make`, `cmake`, `ninja`; `top`, `htop`, `btop` |
 
 The existing `@tmux-canopy-icon-pane` controls the fallback for unrecognized commands. App override values are scrubbed of control bytes before rendering; keep them to one terminal glyph for alignment.

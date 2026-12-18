@@ -234,7 +234,7 @@ legend_records() {
   [[ "$agents_enabled" != on ]] || legend_item 'Task · agent' 'A manual alias or reported title for a verified agent session. Press r on its pane to edit the alias.'
   legend_item 'Previous / Recent' 'Ctrl-g lists up to five other sessions in visit order for this terminal, newest first.'
   legend_item '▼ / ▶' 'Open / folded branch, left of its name (▾ / ▸ in quiet and classic).'
-  legend_item '📂 api' 'Folder: panes grouped by working directory. h / l fold and unfold it.'
+  legend_item '▤ api' 'Folder: panes grouped by working directory. h / l fold and unfold it.'
   note 'Session and window names use the tree guides; they have no default icon.'
   legend_item '├─ ╰─ │' 'Tree guides show which pane belongs to which window and session.' dim
   legend_item '◈ work / ▣ 1:server' 'Session and numbered window. Directory groups keep related panes together; h / l also fold windows.'
@@ -246,7 +246,8 @@ legend_records() {
   legend_item '[1/2w]' 'With a filter, one of two windows matches in a session.' dim
 
   section 'Pane labels'
-  legend_item '❋ codex' 'Recognized apps have icons; shells and unknown commands show names only. Icons are dim unless the pane is active or an agent.' cyan
+  legend_item '❋ codex' 'Recognized apps have icons; unknown commands show names only. Icons are dim unless the pane is active or an agent.' cyan
+  legend_item '❯ zsh' 'Shells show a prompt chevron (a terminal icon with Nerd Fonts, > with ASCII).' dim
   note 'Set @tmux-canopy-icon-codex (or another app name) to replace its glyph; none hides it. Press Ctrl-r to refresh.'
   legend_item 'dim title' 'Pane title, shortened to fit the available width.' dim
   legend_item 'dim path' 'Working directory, inline or below the command depending on width. Adjacent panes sharing it can show it once.' dim

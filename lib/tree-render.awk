@@ -925,9 +925,9 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
             dir_key="DIR:" place_pane[id, 1]
             dir_open=!(dir_key in collapsed)
             if (icons == "nerdfont") folder=(dir_open ? "󰝰" : "󰉋")
-            else if (icons == "unicode") folder=(dir_open ? "📂" : "📁")
+            else if (icons == "unicode") folder="▤"
             else if (icons == "ascii") folder="/"
-            else folder=(dir_open ? "📂" : "📁")
+            else folder="▤"
             folder_line=dim dir_branch reset " " (dir_open ? fold_open : fold_closed) folder_color folder reset " " label
             row(dir_key, git_line(folder_line,place_pane[id,1],width-5), dir_key ":" s)
             if (!dir_open) continue
@@ -1211,12 +1211,13 @@ function appicon_lookup(value, n, parts,key,override) {
     if (override != "") return override == "none" ? " " : override
     if (icons == "ascii") return pane_icon
     if (icons == "unicode") {
+        if (value ~ /^(bash|zsh|fish|sh)$/) return "❯"
         if (value ~ /^(nvim|vim|vi)$/) return "✎"
         if (value ~ /^(node|npm|npx)$/) return "⬡"
         if (value ~ /^(python|python3)$/) return "◉"
         if (value ~ /^(git|lazygit|hunk)$/) return "◇"
         if (value == "ssh") return "⇄"
-        if (value ~ /^(kubectl|oc|k9s)$/) return "✣"
+        if (value ~ /^(kubectl|oc|k9s)$/) return "⎈"
         if (value ~ /^(claude|claude-code)$/) return "✳"
         if (value == "codex") return "❋"
         if (value == "gemini") return "✧"
@@ -1225,16 +1226,16 @@ function appicon_lookup(value, n, parts,key,override) {
         if (value == "agent" || value == "cursor-agent") return "⊳"
         if (value ~ /^(agy|antigravity)$/) return "◎"
         if (value == "crush") return "❖"
-        if (value == "hermes") return "⚕"
+        if (value == "hermes") return "☿"
         if (value == "copilot") return "⊚"
         if (value == "grok") return "⋈"
-        if (value ~ /^(make|cmake|ninja)$/) return "✱"
+        if (value ~ /^(make|cmake|ninja)$/) return "⚙"
         if (value ~ /^(top|htop|btop)$/) return "▥"
         return custom_p != "" ? pane_icon : " "
     }
     if (value == "nvim") return ""
     if (value ~ /^(vim|vi)$/) return ""
-    if (value ~ /^(bash|zsh|fish|sh)$/) return " "
+    if (value ~ /^(bash|zsh|fish|sh)$/) return ""
     if (value ~ /^(node|npm|npx)$/) return ""
     if (value ~ /^(python|python3)$/) return ""
     if (value ~ /^(git|lazygit|hunk)$/) return "󰊢"
@@ -1248,8 +1249,9 @@ function appicon_lookup(value, n, parts,key,override) {
     if (value == "agent" || value == "cursor-agent") return ""
     if (value ~ /^(agy|antigravity)$/) return "󰀘"
     if (value == "crush") return "❖"
-    # Nerd Fonts has no Hermes mark; the plain Unicode staff renders in any font.
-    if (value == "hermes") return "⚕"
+    # Nerd Fonts has no Hermes mark; the plain Unicode Mercury symbol renders in
+    # any font and avoids the emoji presentation of the staff.
+    if (value == "hermes") return "☿"
     if (value == "copilot") return ""
     if (value == "grok") return "⋈"
     if (value ~ /^(make|cmake|ninja)$/) return ""
@@ -1300,7 +1302,7 @@ END {
     window_icon=(icons == "nerdfont" ? "󰖯" : icons == "ascii" ? "W" : "▣")
     pane_icon=(icons == "nerdfont" ? "" : icons == "ascii" ? ">" : "▹")
     activity_badge=(icons == "ascii" ? "*" : "●")
-    bell_badge=(icons == "nerdfont" ? "" : icons == "ascii" ? "B" : "🔔")
+    bell_badge=(icons == "nerdfont" ? "" : icons == "ascii" ? "B" : "⍾")
     silence_badge=(icons == "ascii" ? "~" : "◷")
     agent_need_badge=(icons == "ascii" ? "!" : "◆")
     agent_work_badge=(icons == "ascii" ? "+" : "▷")

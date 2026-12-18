@@ -376,7 +376,7 @@ done
             assert '\x1b[38;2;166;227;161m' in out.stdout, out.stdout   # active
             assert '\x1b[38;2;243;139;168m✕' in out.stdout, out.stdout  # error rollup badge
             assert '\x1b[93m✳' in out.stdout, out.stdout                # dark-mode claude icon
-            assert '\x1b[38;5;74m📂' in out.stdout, out.stdout          # dark-mode folder icon
+            assert '\x1b[38;5;74m▤' in out.stdout, out.stdout          # dark-mode folder icon
 
             # Light polarity switches icons to dark-ink 256-color values
             records[0][3] = 'catppuccin-latte'
@@ -386,7 +386,7 @@ done
                                 str(ROOT / 'lib/tree-render.awk'), str(state), '-'],
                                input=snapshot, text=True, capture_output=True, env=light_env, check=True)
             assert '\x1b[38;5;130m✳' in out_light.stdout, out_light.stdout
-            assert '\x1b[38;5;25m📂' in out_light.stdout, out_light.stdout
+            assert '\x1b[38;5;25m▤' in out_light.stdout, out_light.stdout
             assert '\x1b[93m' not in out_light.stdout, out_light.stdout
 
             # fixed ignores env (including error, muted, and light polarity)

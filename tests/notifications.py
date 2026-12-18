@@ -40,7 +40,7 @@ def main():
             assert len({row[2] for row in rows}) == len(rows)
             return {row[2]: row[1] for row in rows}
 
-        for icons, activity, bell, silence in [('nerdfont', '●', '', '◷'), ('unicode', '●', '🔔', '◷'), ('ascii', '*', 'B', '~')]:
+        for icons, activity, bell, silence in [('nerdfont', '●', '', '◷'), ('unicode', '●', '⍾', '◷'), ('ascii', '*', 'B', '~')]:
             for theme in ('ansi', 'mono'):
                 badge = lambda glyph: '\x1b[1;33m'+glyph+'\x1b[0m' if theme == 'ansi' else glyph
                 for density in ('normal', 'compact', 'detailed'):
