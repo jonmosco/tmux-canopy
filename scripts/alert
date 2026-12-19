@@ -130,11 +130,12 @@ if [[ "$kind" == tmux ]]; then
 else
   # Labels match the shared app/agent registry (lib/apps.tsv) so alerts and
   # the sidebar name agents alike. Unknown kinds are ignored.
-  if [[ $kind =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_LABEL[$kind]:-} ]]; then
-    label=${CANOPY_APP_LABEL[$kind]}
-  else
-    exit 0
-  fi
+  label=''
+  case "$kind" in
+    ''|*[!A-Za-z0-9._-]*) ;;
+    *) label=${CANOPY_APP_LABEL[$kind]:-} ;;
+  esac
+  [[ -n $label ]] || exit 0
   case "$event" in
     needs-input) title="$label needs input" ;;
     done) title="$label finished" ;;

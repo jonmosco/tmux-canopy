@@ -36,9 +36,10 @@ canopy_load_ps_snapshot() {
     # the classification itself across a full table.
     comm=${CANOPY_COMM[$pid]}
     akind=''
-    if [[ $comm =~ ^[A-Za-z0-9._-]+$ ]]; then
-      akind=${CANOPY_APP_KIND[$comm]:-}
-    fi
+    case "$comm" in
+      ''|*[!A-Za-z0-9._-]*) ;;
+      *) akind=${CANOPY_APP_KIND[$comm]:-} ;;
+    esac
     if [[ -z $akind && $comm == [0-9]* ]] && canopy_is_claude_version "$comm"; then
       akind=claude
     fi
@@ -118,7 +119,7 @@ canopy_hermes_args() {
 # Node/Bun-hosted CLIs (Pi, Oh My Pi, Gemini CLI, npm Claude/Codex/Copilot,
 # etc.) identify from their first script operand; any other Node process stays node.
 canopy_hosted_agent() {
-  local host=${1:-} token base norm skip_next=0 i
+  local host=${1:-} token base base_kind norm skip_next=0 i
   CANOPY_REPLY=''
   shift || true
   host=${host##*/}
@@ -129,12 +130,10 @@ canopy_hosted_agent() {
       canopy_hermes_args "$@" || return 1
       CANOPY_REPLY=hermes; printf 'hermes'; return 0 ;;
     pi|omp|hermes|hermes-agent)
-      if [[ $host =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$host]:-} ]]; then
-        CANOPY_REPLY=${CANOPY_APP_KIND[$host]}
-        printf '%s' "$CANOPY_REPLY"
-        return 0
-      fi
-      return 1 ;;
+      CANOPY_REPLY=${CANOPY_APP_KIND[$host]:-}
+      [[ -n $CANOPY_REPLY ]] || return 1
+      printf '%s' "$CANOPY_REPLY"
+      return 0 ;;
     *) return 1 ;;
   esac
   while (($#)); do
@@ -154,8 +153,13 @@ canopy_hosted_agent() {
     esac
     base=${token##*/}
     base=${base%.exe}
-    if [[ $base =~ ^[A-Za-z0-9._-]+$ && ${CANOPY_APP_HOSTED[$base]:-} == 1 && -n ${CANOPY_APP_KIND[$base]:-} ]]; then
-      CANOPY_REPLY=${CANOPY_APP_KIND[$base]}
+    base_kind=''
+    case "$base" in
+      ''|*[!A-Za-z0-9._-]*) ;;
+      *) [[ ${CANOPY_APP_HOSTED[$base]:-} == 1 ]] && base_kind=${CANOPY_APP_KIND[$base]:-} ;;
+    esac
+    if [[ -n $base_kind ]]; then
+      CANOPY_REPLY=$base_kind
     else
       norm="/${token#/}"
       norm=${norm//\\//}
@@ -311,20 +315,28 @@ canopy_process_identity() {
   return 1
 }
 canopy_agent_name_matches() {
-  local target=${1%.exe} kind=${2:-}
-  [[ -n $kind && $target =~ ^[A-Za-z0-9._-]+$ ]] || return 1
+  local target=${1%.exe} kind=${2:-} found=''
+  [[ -n $kind ]] || return 1
+  case "$target" in
+    ''|*[!A-Za-z0-9._-]*) return 1 ;;
+    *) found=${CANOPY_APP_KIND[$target]:-} ;;
+  esac
   if [[ $kind == claude ]] && canopy_is_claude_version "$target"; then
     return 0
   fi
-  [[ ${CANOPY_APP_KIND[$target]:-} == "$kind" ]]
+  [[ $found == "$kind" ]]
 }
 # Map a process basename to Canopy's agent kind (CANOPY_REPLY).
 canopy_agent_kind_from_name() {
-  local name=${1##*/}
+  local name=${1##*/} kind=''
   name=${name%.exe}
   CANOPY_REPLY=''
-  if [[ $name =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$name]:-} ]]; then
-    CANOPY_REPLY=${CANOPY_APP_KIND[$name]}
+  case "$name" in
+    ''|*[!A-Za-z0-9._-]*) ;;
+    *) kind=${CANOPY_APP_KIND[$name]:-} ;;
+  esac
+  if [[ -n $kind ]]; then
+    CANOPY_REPLY=$kind
   elif canopy_is_claude_version "$name"; then
     CANOPY_REPLY=claude
   else
@@ -334,9 +346,13 @@ canopy_agent_kind_from_name() {
 }
 # Display label for a kind (CANOPY_REPLY).
 canopy_agent_label() {
-  local kind=${1:-}
-  if [[ $kind =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_LABEL[$kind]:-} ]]; then
-    CANOPY_REPLY=${CANOPY_APP_LABEL[$kind]}
+  local kind=${1:-} label=''
+  case "$kind" in
+    ''|*[!A-Za-z0-9._-]*) ;;
+    *) label=${CANOPY_APP_LABEL[$kind]:-} ;;
+  esac
+  if [[ -n $label ]]; then
+    CANOPY_REPLY=$label
   else
     CANOPY_REPLY=$kind
   fi
@@ -350,9 +366,10 @@ canopy_agent_carrier() {
   if [[ -n $kind ]]; then
     canopy_agent_name_matches "$name" "$kind" && return 0
   else
-    if [[ $name =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$name]:-} ]]; then
-      return 0
-    fi
+    case "$name" in
+      ''|*[!A-Za-z0-9._-]*) ;;
+      *) [[ -n ${CANOPY_APP_KIND[$name]:-} ]] && return 0 ;;
+    esac
     canopy_is_claude_version "$name" && return 0
   fi
   case "$name" in
