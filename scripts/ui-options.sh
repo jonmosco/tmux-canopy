@@ -2,6 +2,8 @@
 # Shared by the preflight parser and the real UI. Paths are expanded by a
 # known POSIX shell from environment data, never embedded in fzf bind syntax.
 # shellcheck disable=SC1091
+source "${BASH_SOURCE[0]%/*}/launch-lib.sh"
+# shellcheck disable=SC1091
 source "${BASH_SOURCE[0]%/*}/theme-lib.sh"
 # shellcheck disable=SC2016 # These variables expand in fzf's action shell.
 sidebar_ui_options() {
@@ -94,7 +96,7 @@ sidebar_ui_options() {
   fi
   prompt='search › '; marker='●'; scrollbar='│'
   local activate_suffix='' jump_agent_bind="n:execute-silent($jump_agent_cmd)"
-  local search_unbind='F,f,g,h,H,A,i,j,k,l,L,m,c,r,x,u,U,w,a,p,P,1,2,3,4,[,],s,v,t,S,N,n,z,b,>,?'
+  local search_unbind="$CANOPY_SEARCH_UNBIND"
   # The footer sidebar-source stored for this load, or a search hint while
   # searching, so a refresh during a search keeps the hint.
   local footer_read='[ -n "$TMUX_CANOPY_STATE" ] || exit 0; f=; if [ -e "$TMUX_CANOPY_STATE.search" ]; then f="Esc clear   Enter focus"; elif [ -r "$TMUX_CANOPY_STATE.footer" ]; then IFS= read -r f < "$TMUX_CANOPY_STATE.footer"; fi'

@@ -6,6 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/buffer-lib.sh"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/state-lib.sh"
 action="${1:-}"
 token="${2:-}"
 # A directory row is a fold of panes, not a new tmux object. Fold it in place;
@@ -52,18 +54,24 @@ target_pane() {
 }
 
 set_view() {
-  local view="$1" tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")"
-  awk -F '\t' '$1 != "VIEW"' "$state_file" > "$tmp" 2>/dev/null || true
-  printf 'VIEW\t%s\n' "$view" >> "$tmp"
-  mv "$tmp" "$state_file"
+  canopy_state_replace "$state_file" VIEW "$1"
+}
+
+# Process rows (X:pid:pane) and Agents rows (Q:pane) act on their owning pane
+# when they delegate to tree-action.
+delegate_tree() {
+  local delegate_action="$1" delegate_token="$2" rest
+  case "$delegate_token" in
+    X:*) rest="${delegate_token#X:}"; delegate_token="P:${rest#*:}" ;;
+    Q:*) delegate_token="P:${delegate_token#Q:}" ;;
+  esac
+  "$SCRIPT_DIR/tree-action" "$delegate_action" "$delegate_token"
 }
 
 menu_command() {
   local menu_action="$1" menu_token="$2"
   local command
-  command="$(tmux_shell env "TMUX_CANOPY_STATE=$state_file" "TMUX_CANOPY_CLIENT=${TMUX_CANOPY_CLIENT:-}" \
-    "TMUX_PANE=$sidebar" "$BASH" "$SCRIPT_DIR/sidebar-action" "$menu_action" "$menu_token")"
+  command="$(canopy_job_command sidebar-action "$menu_action" "$menu_token")"
   sidebar_menu_job "$command; $(tmux_shell tmux send-keys -t "$sidebar" C-r) 2>/dev/null || true"
 }
 
@@ -100,15 +108,23 @@ case "$action" in
   view-processes) set_view processes ;;
   view-buffers) set_view buffers ;;
   view-agents)
-    canopy_agents_enabled && set_view agents
+    if canopy_agents_enabled; then
+      set_view agents
+    else
+      client="$(canopy_agents_client)"
+      [[ -z "$client" ]] || tmux display-message -c "$client" -d 3000 \
+        'tmux-canopy: agent mode is off; press A to enable it' 2>/dev/null || true
+    fi
     ;;
   toggle-footer)
     # Per sidebar, in its private state; the renderer reads it on every refresh.
-    footer="$(awk -F '\t' '$1 == "FOOTER" { print $2; exit }' "$state_file" 2>/dev/null)"
-    tmp="$(mktemp "${state_file}.XXXXXX")"
-    awk -F '\t' '$1 != "FOOTER"' "$state_file" > "$tmp" 2>/dev/null || true
-    [[ "$footer" == off ]] && printf 'FOOTER\ton\n' >> "$tmp" || printf 'FOOTER\toff\n' >> "$tmp"
-    mv "$tmp" "$state_file"
+    footer=''
+    if canopy_state_get "$state_file" FOOTER; then footer=$CANOPY_STATE_REPLY; fi
+    if [[ "$footer" == off ]]; then
+      canopy_state_replace "$state_file" FOOTER on
+    else
+      canopy_state_replace "$state_file" FOOTER off
+    fi
     ;;
   toggle-agents)
     client="$(canopy_agents_client)"
@@ -116,7 +132,8 @@ case "$action" in
     option="$(canopy_agents_option "$client")"
     if canopy_agents_enabled "$client"; then
       tmux set-option -gq "$option" off
-      view="$(awk -F '\t' '$1 == "VIEW" { print $2; exit }' "$state_file" 2>/dev/null)"
+      view=''
+      if canopy_state_get "$state_file" VIEW; then view=$CANOPY_STATE_REPLY; fi
       [[ "$view" == agents ]] && set_view tree
     else
       tmux set-option -gq "$option" on
@@ -124,7 +141,7 @@ case "$action" in
     ;;
 
   esc-action)
-    search_keys='F,f,g,h,H,A,i,j,k,l,L,m,c,r,x,u,U,w,a,p,P,1,2,3,4,[,],s,v,t,S,N,n,z,b,>,?'
+    search_keys=$CANOPY_SEARCH_UNBIND
     if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
       search_keys+=',q'
       if [[ -z "$state_file" || ! -f "$state_file.search" ]]; then
@@ -160,13 +177,8 @@ case "$action" in
           tmux paste-buffer -b "$BUFFER_NAME" -t "$target" 2>/dev/null || true
         fi
         ;;
-      X:*)
-        rest="${token#X:}"; pane="${rest#*:}"
-        "$SCRIPT_DIR/tree-action" activate "P:$pane"
-        ;;
-      Q:*) "$SCRIPT_DIR/tree-action" activate "P:${token#Q:}" ;;
       V:*) ;;
-      *) "$SCRIPT_DIR/tree-action" activate "$token" ;;
+      *) delegate_tree activate "$token" ;;
     esac
     ;;
 
@@ -174,9 +186,8 @@ case "$action" in
     case "$token" in
       B:*|B2:*) buffer_menu "$token" ;;
       X:*) process_menu "$token" ;;
-      Q:*) "$SCRIPT_DIR/tree-action" actions "P:${token#Q:}" ;;
       V:*) ;;
-      *) "$SCRIPT_DIR/tree-action" actions "$token" ;;
+      *) delegate_tree actions "$token" ;;
     esac
     ;;
 
@@ -185,39 +196,22 @@ case "$action" in
       # Buffers arm first like every other deletion; a second x confirms.
       B:*|B2:*) buffer_decode_token "$token" || exit 0; "$SCRIPT_DIR/tree-action" delete "$token" ;;
       X:*) process_menu "$token" ;;
-      Q:*) "$SCRIPT_DIR/tree-action" delete "P:${token#Q:}" ;;
-      *) "$SCRIPT_DIR/tree-action" delete "$token" ;;
+      *) delegate_tree delete "$token" ;;
     esac
     ;;
 
   zoom)
-    case "$token" in
-      X:*)
-        rest="${token#X:}"; pane="${rest#*:}"
-        "$SCRIPT_DIR/tree-action" zoom "P:$pane"
-        ;;
-      Q:*) "$SCRIPT_DIR/tree-action" zoom "P:${token#Q:}" ;;
-      *) "$SCRIPT_DIR/tree-action" zoom "$token" ;;
-    esac
+    delegate_tree zoom "$token"
     ;;
 
   send)
     case "$token" in
-      X:*) rest="${token#X:}"; "$SCRIPT_DIR/tree-action" send "P:${rest#*:}" ;;
-      Q:*) "$SCRIPT_DIR/tree-action" send "P:${token#Q:}" ;;
-      P:*|W:*|S:*) "$SCRIPT_DIR/tree-action" send "$token" ;;
+      X:*|Q:*|P:*|W:*|S:*) delegate_tree send "$token" ;;
     esac
     ;;
 
   break-window)
-    case "$token" in
-      X:*)
-        rest="${token#X:}"; pane="${rest#*:}"
-        "$SCRIPT_DIR/tree-action" break-window "P:$pane"
-        ;;
-      Q:*) "$SCRIPT_DIR/tree-action" break-window "P:${token#Q:}" ;;
-      *) "$SCRIPT_DIR/tree-action" break-window "$token" ;;
-    esac
+    delegate_tree break-window "$token"
     ;;
 
   yank)

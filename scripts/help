@@ -293,7 +293,7 @@ legend_records() {
   legend_item '[Z]' 'Window is in zoom mode, or pane is zoomed to full size.' dim
   if [[ "$agents_enabled" == on ]]; then
     legend_item '[2 agents]' 'Two detected agent panes in this window, shown in Agents view.' dim
-    note 'Agent icons, unread badges, and [process] do not establish whether an agent is working or waiting. Press i for the agent drawer.'
+    note 'Agent icons, unread badges, and [process] do not establish whether an agent is working or waiting. Press i for the Agent inspector.'
   fi
 
   section 'Views and filters'

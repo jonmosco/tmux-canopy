@@ -85,8 +85,8 @@ def main():
 
         def footer(**options):
             return ANSI.sub('', render(**options).get('F:', ''))
-        assert footer(status='working') == '↵ focus  a actions  / search  ? help', footer(status='working')
-        assert footer(status='working', agents=False) == '↵ focus  a actions  / search  ? help'
+        assert footer(status='working') == '↵ focus  a actions  ^q close  ? help', footer(status='working')
+        assert footer(status='working', agents=False) == '↵ focus  a actions  ^q close  ? help'
         off = ANSI.sub('', render(agents=False)['H:tree']).rstrip()
         assert off.endswith('A enable agents') and 'agent mode off' not in off, off
         assert footer(second_agent=True) == '◆ 2 waiting  n next  > reply', footer(second_agent=True)
@@ -104,7 +104,7 @@ def main():
         assert footer(agent_view=True) == '◆ Claude Code waiting  n go  > reply', footer(agent_view=True)
         assert footer(agent_view=True, status='working', width=30) == 'F filters  ↵ focus', \
             footer(agent_view=True, status='working', width=30)
-        assert footer(appearance='places', status='working') == '↵ focus  a actions  / search  ? help'
+        assert footer(appearance='places', status='working') == '↵ focus  a actions  ^q close  ? help'
         assert footer(agent_view=True, status='working', state_text='FOOTER\toff\n') == ''
         print('ok - the quiet footer follows what is pending: a move, a delete, agents waiting, or the keys')
 

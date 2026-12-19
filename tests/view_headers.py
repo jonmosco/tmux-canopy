@@ -4,6 +4,7 @@ view-specific actions in the footer."""
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess as sp
 import tempfile
 import time
@@ -52,7 +53,7 @@ try:
         assert view('tree')[0] == 'Tree · All', view('tree')
         assert view('agents')[0].startswith('Agents · All'), view('agents')
         tm('set-option', '-g', '@tmux-canopy-agents', 'off')
-        assert view('tree') == ('Tree · All' + ' ' * 14 + 'A enable agents', '↵ focus  a actions  / search  ? help'), \
+        assert view('tree') == ('Tree · All' + ' ' * 14 + 'A enable agents', '↵ focus  a actions  ^q close  ? help'), \
             view('tree')
         tm('delete-buffer', '-b', 'two')
         assert view('buffers')[0].endswith('1 buffer'), view('buffers')
@@ -63,6 +64,25 @@ try:
         assert process_view[0].startswith('╭─ Proc') and 'Buff' not in process_view[0], process_view
         assert process_view[1] == '↵ focus  a actions', process_view
         assert view('buffers', 'FOOTER\toff\n')[1] == ''
-    print('ok - every view names itself and exposes responsive action footers')
+        print('ok - every view names itself and exposes responsive action footers')
+
+        # Pressing 4 while agent mode is off explains how to turn it on.
+        bin_dir = Path(directory) / 'fakebin'
+        bin_dir.mkdir()
+        log = Path(directory) / 'tmux.log'
+        fake = bin_dir / 'tmux'
+        fake.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> ' + shlex.quote(str(log)) + '\n'
+                        'if [ "$1" = display-message ] && [ "$2" = -p ]; then printf "off\\n"; fi\nexit 0\n')
+        fake.chmod(0o755)
+        state.write_text('VIEW\ttree\n')
+        result = sp.run([str(ROOT / 'scripts/sidebar-action'), 'view-agents'],
+                        env=env | {'PATH': str(bin_dir) + ':' + env['PATH'], 'TMUX_CANOPY_CLIENT': 'fake-client',
+                                   'TMUX_CANOPY_STATE': str(state), 'TMUX_PANE': sidebar},
+                        capture_output=True, text=True, timeout=10)
+        assert result.returncode == 0, result.stderr
+        calls = log.read_text().splitlines()
+        assert any('display-message -c fake-client' in call and 'agent mode is off' in call for call in calls), calls
+        assert 'VIEW\tagents' not in state.read_text()
+        print('ok - pressing 4 with agent mode off explains how to enable it')
 finally:
     sp.run(['tmux', '-L', socket, 'kill-server'], env=env, capture_output=True, timeout=10)

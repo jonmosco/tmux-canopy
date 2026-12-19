@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Source once: several libraries load this file, and running the setup twice
+# would reset CANOPY_KEY and its memo table.
+if [[ -n "${CANOPY_LAUNCH_LIB_LOADED:-}" ]]; then return 0; fi
+CANOPY_LAUNCH_LIB_LOADED=1
+CANOPY_LIB_DIR="${BASH_SOURCE[0]%/*}"
+
+# Keys unbound while search input is active so normal-mode actions cannot fire
+# as query text. Popup mode also unbinds q; callers add that separately.
+# shellcheck disable=SC2034 # Read by sidebar-action and ui-options.
+CANOPY_SEARCH_UNBIND='F,f,g,h,H,A,i,j,k,l,L,m,c,r,x,u,U,w,a,p,P,1,2,3,4,[,],s,v,t,S,N,n,z,b,>,?'
+
 # Quoting for two distinct interpreters: POSIX shell argv and tmux command text.
 shell_join() {
   local argument separator=''
@@ -114,6 +125,63 @@ sidebar_menu_job() {
   printf '%s' "${job//#/##}"
 }
 
+# Quoted shell text that runs a sibling script with the sidebar's environment.
+canopy_job_command() {
+  local script="$1"
+  shift
+  local -a args=(env "TMUX_CANOPY_STATE=${TMUX_CANOPY_STATE:-}" "TMUX_CANOPY_CLIENT=${TMUX_CANOPY_CLIENT:-}" "TMUX_PANE=${TMUX_PANE:-}")
+  local name
+  for name in TMUX_CANOPY_WIDTH TMUX_CANOPY_SCOPE TMUX_CANOPY_TRANSITION; do
+    [[ -z "${!name+x}" ]] || args+=("$name=${!name}")
+  done
+  tmux_shell "${args[@]}" "$BASH" "$CANOPY_LIB_DIR/$script" "$@"
+}
+
+canopy_refresh_pane() {
+  local pane="${1:-}"
+  [[ -n "$pane" ]] || return 0
+  tmux send-keys -t "$pane" C-r 2>/dev/null || true
+}
+
+# A native tmux command prompt for Canopy's own inputs. The response is saved
+# to a uniquely named option and read with show-option, so it never becomes tmux
+# command syntax. Use %1, not %%: tmux 3.8 made %% escape single quotes for use
+# inside '...', so unquoted it left a literal '\'' for every apostrophe typed.
+# tmux rewrites every argv string of the block, which is also why no pane id
+# (%0) may appear in it: the response would replace that too. Callers double #
+# in initial and label text. Returns 0 with CANOPY_REPLY set when accepted, or
+# 1 when cancelled. scope is "global" or "window" (with target as window id).
+canopy_prompt() {
+  local label="$1" initial="${2:-}" scope="${3:-global}" target="${4:-}" client="${5:-}"
+  local response_key="@tmux_canopy_prompt_${BASHPID}_${RANDOM}" command response
+  local -a cleanup_args=(-gu "$response_key") read_args=(-gv "$response_key")
+  local store="set-option -g $response_key %1"
+  CANOPY_REPLY=''
+  if [[ "$scope" == window ]]; then
+    [[ -n "$target" ]] || return 1
+    cleanup_args=(-w -u -t "$target" "$response_key")
+    read_args=(-w -v -t "$target" "$response_key")
+    store="set-option -w -t $(tmux_quote "$target") $response_key %1"
+  fi
+  # shellcheck disable=SC2064 # Capture the quoted cleanup key before it goes out of scope.
+  trap "$(tmux_shell tmux set-option "${cleanup_args[@]}") 2>/dev/null || true" EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  command="command-prompt -l"
+  [[ -z "$client" ]] || command+=" -t $(tmux_quote "$client")"
+  [[ -z "$initial" ]] || command+=" -I $(tmux_quote "$initial")"
+  command+=" -p $(tmux_quote "$label") { $store }"
+  tmux if-shell -F 1 "$command" || return 1
+  if response="$(tmux show-option "${read_args[@]}" 2>/dev/null)"; then
+    # shellcheck disable=SC2034 # Callers read CANOPY_REPLY after a 0 return.
+    CANOPY_REPLY=$response
+    tmux set-option "${cleanup_args[@]}" 2>/dev/null || true
+    return 0
+  fi
+  tmux set-option "${cleanup_args[@]}" 2>/dev/null || true
+  return 1
+}
+
 # Fixed, bounded operational messages only. Never retain stderr, environment,
 # source rows, previews, buffer samples, command output, or terminal contents.
 sidebar_display_menu() {
@@ -170,7 +238,7 @@ sidebar_preflight() {
       return 1
     fi
   done
-  for helper in buffer-lib.sh config-lib.sh directory-prompt.sh git-lib.sh lib.sh navigation.sh notification-lib.sh path-lib.sh theme-lib.sh launch-lib.sh ui-options.sh ../lib/tree-render.awk ../lib/animate.py ../lib/agent-process.sh ../lib/agent-process.py ../lib/content-layout.awk ../lib/scale-layout.awk; do
+  for helper in buffer-lib.sh config-lib.sh directory-prompt.sh git-lib.sh lib.sh navigation.sh notification-lib.sh path-lib.sh state-lib.sh theme-lib.sh launch-lib.sh ui-options.sh ../lib/tree-render.awk ../lib/animate.py ../lib/agent-process.sh ../lib/agent-process.py ../lib/content-layout.awk ../lib/scale-layout.awk; do
     if [[ ! -f "$SCRIPT_DIR/$helper" || ! -r "$SCRIPT_DIR/$helper" ]]; then
       sidebar_failure "$owner" install "Required library is missing or unreadable: $helper. Restore the plugin installation."
       return 1

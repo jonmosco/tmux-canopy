@@ -90,8 +90,8 @@ try:
             return {record.split('\t', 1)[0]: record.split('\t', 1)[1]
                     for record in result.stdout.split('\0') if '\t' in record}
 
-        assert plain(header_rows()['F:']) == '↵ focus  a actions  / search  ? help', header_rows()
-        assert plain(header_rows('--agents')['F:']) == 'F filters  ↵ focus  n waiting  > reply  i summary'
+        assert plain(header_rows()['F:']) == '↵ focus  a actions  ^q close  ? help  / search', header_rows()
+        assert plain(header_rows('--agents')['F:']) == 'F filters  ↵ focus  n waiting  > reply  i inspector'
         assert 'F:' not in rows(), 'only the sidebar render carries a footer'
         footer = Path(str(state) + '.footer')
 
@@ -103,10 +103,10 @@ try:
 
         listed = sidebar_source()
         assert '\0F:\t' not in '\0' + listed and 'H:\t' in listed, listed[:200]
-        assert plain(footer.read_text()) == '↵ focus  a actions  / search  ? help\n', footer.read_text()
+        assert plain(footer.read_text()) == '↵ focus  a actions  ^q close  ? help  / search\n', footer.read_text()
         tm('set-option', '-g', '@tmux-canopy-agents', 'off')
         sidebar_source()
-        assert plain(footer.read_text()) == '↵ focus  a actions  / search  ? help\n', footer.read_text()
+        assert plain(footer.read_text()) == '↵ focus  a actions  ^q close  ? help  / search\n', footer.read_text()
         tm('set-option', '-g', '@tmux-canopy-agents', 'on')
         print('ok - Tree and Agents publish their action footer outside the selectable rows')
 

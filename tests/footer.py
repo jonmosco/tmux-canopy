@@ -43,7 +43,7 @@ def main():
                 records = [r.split('\t') for r in result.stdout.split('\0') if r.startswith('F:\t')]
                 return re.sub(r'\x1b\[[0-9;]*m', '', records[0][1]) if records else None
 
-            expected = '↵ focus  a actions  / search  ? help'
+            expected = '↵ focus  a actions  ^q close  ? help  / search'
             assert footer(wide) == expected, footer(wide)
             print('ok - the Tree footer exposes the actions available in the view')
 
@@ -71,12 +71,12 @@ def main():
             print('ok - f hides and shows the footer for one sidebar')
 
             tm('set-option', '-g', '@tmux_canopy_icon_theme', 'ascii')
-            assert footer(wide) == 'Enter focus  a actions  / search  ? help', footer(wide)
+            assert footer(wide) == 'Enter focus  a actions  ^q close  ? help  / search', footer(wide)
             print('ok - the ASCII footer uses an ASCII Enter label')
 
             tm('set-option', '-g', '@tmux-canopy-agents', 'on')
-            assert footer(wide) == 'Enter focus  a actions  / search  ? help', footer(wide)
-            assert footer(wide, '--agents') == 'F filters  Enter focus  n waiting  > reply  i summary'
+            assert footer(wide) == 'Enter focus  a actions  ^q close  ? help  / search', footer(wide)
+            assert footer(wide, '--agents') == 'F filters  Enter focus  n waiting  > reply  i inspector'
             print('ok - Tree and Agents expose their own stable action rails')
         finally:
             sp.run(['tmux', '-L', socket, 'kill-server'], env=env, capture_output=True)

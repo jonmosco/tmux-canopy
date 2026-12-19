@@ -8,6 +8,8 @@ source "$SCRIPT_DIR/lib.sh"
 source "$SCRIPT_DIR/navigation.sh"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/buffer-lib.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/state-lib.sh"
 
 action="${1:-}"
 if [[ "$action" == diagnostics ]]; then
@@ -24,15 +26,11 @@ sidebar_transition="${TMUX_CANOPY_TRANSITION:-move}"
 [[ -n "$token" || "$action" == collapse-all || "$action" == expand-all || "$action" == toggle-status ]] || exit 0
 
 remove_state() {
-  local value="$1"
-  local tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")"
-  grep -Fvx -- "$value" "$state_file" > "$tmp" 2>/dev/null || true
-  mv "$tmp" "$state_file"
+  canopy_state_remove_line "$state_file" "$1"
 }
 
 add_state() {
-  grep -Fqx -- "$1" "$state_file" 2>/dev/null || printf '%s\n' "$1" >> "$state_file"
+  canopy_state_add_line "$state_file" "$1"
 }
 
 set_all_branches() {
@@ -64,53 +62,41 @@ set_all_branches() {
 }
 
 move_source() {
-  awk -F '\t' '$1 == "MOVE" { print $2; exit }' "$state_file" 2>/dev/null
+  if canopy_state_get "$state_file" MOVE; then printf '%s\n' "$CANOPY_STATE_REPLY"; fi
 }
 
 clear_move() {
-  local tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")"
-  awk -F '\t' '$1 != "MOVE"' "$state_file" > "$tmp" 2>/dev/null || true
-  mv "$tmp" "$state_file"
+  canopy_state_unset "$state_file" MOVE
 }
 
 set_move() {
-  clear_move
-  printf 'MOVE\t%s\n' "$1" >> "$state_file"
+  canopy_state_replace "$state_file" MOVE "$1"
 }
 
 link_source() {
-  awk -F '\t' '$1 == "LINK" { print $2; exit }' "$state_file" 2>/dev/null
+  if canopy_state_get "$state_file" LINK; then printf '%s\n' "$CANOPY_STATE_REPLY"; fi
 }
 
 clear_link() {
-  local tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")"
-  awk -F '\t' '$1 != "LINK"' "$state_file" > "$tmp" 2>/dev/null || true
-  mv "$tmp" "$state_file"
+  canopy_state_unset "$state_file" LINK
 }
 
 set_link() {
-  clear_link
-  printf 'LINK\t%s\n' "$1" >> "$state_file"
+  canopy_state_replace "$state_file" LINK "$1"
 }
 
 clear_delete() {
-  local tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")"
-  awk -F '\t' '$1 != "DELETE"' "$state_file" > "$tmp" 2>/dev/null || true
-  mv "$tmp" "$state_file"
+  canopy_state_unset "$state_file" DELETE
 }
 
 pending_delete() {
-  awk -F '\t' '$1 == "DELETE" { print $2 "\t" $3; exit }' "$state_file" 2>/dev/null
+  if canopy_state_get "$state_file" DELETE; then printf '%s\n' "$CANOPY_STATE_REPLY"; fi
 }
 
 set_delete() {
   local now
-  clear_delete
   printf -v now '%(%s)T' -1
-  printf 'DELETE\t%s\t%s\n' "$1" "$now" >> "$state_file"
+  canopy_state_replace "$state_file" DELETE "$1"$'\t'"$now"
 }
 
 sidebar_message() {
@@ -222,28 +208,15 @@ create_session() {
 }
 
 create_session_prompt() {
-  local token="$1" target_pane cwd prompt_target='' response response_key new_pane clean_name
+  local token="$1" target_pane cwd new_pane clean_name
   target_pane="$(pane_for_token "$token")"
   [[ -n "$target_pane" ]] || return 0
   cwd="$(tmux display-message -p -t "$target_pane" '#{pane_current_path}' 2>/dev/null || true)"
-
-  response_key="@tmux_canopy_new_session_${BASHPID}_${RANDOM}"
-  [[ -n "$client" ]] && prompt_target="-t $(tmux_quote "$client")"
-
-  # shellcheck disable=SC2064
-  trap "$(shell_join tmux set-option -gu "$response_key") 2>/dev/null || true" EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
-
-  tmux if-shell -F 1 \
-    "command-prompt -l $prompt_target -p $(tmux_quote "New session name:") { set-option -g $response_key %1 }"
-  if response="$(tmux show-option -gv "$response_key" 2>/dev/null)"; then
-    tmux set-option -gu "$response_key" 2>/dev/null || true
-    if [[ -n "$response" ]]; then
-      clean_name="${response//#/##}"
-      new_pane="$(tmux new-session -d -P -F '#{pane_id}' -s "$clean_name" -c "$cwd" 2>/dev/null || true)"
-      [[ -n "$new_pane" ]] && show_target "$new_pane"
-    fi
+  canopy_prompt 'New session name:' '' global '' "$client" || return 0
+  if [[ -n "$CANOPY_REPLY" ]]; then
+    clean_name="${CANOPY_REPLY//#/##}"
+    new_pane="$(tmux new-session -d -P -F '#{pane_id}' -s "$clean_name" -c "$cwd" 2>/dev/null || true)"
+    [[ -n "$new_pane" ]] && show_target "$new_pane"
   fi
 }
 
@@ -252,7 +225,7 @@ create_session_prompt() {
 # never parsed by tmux or a shell, followed by Enter.
 send_to_pane() {
   local token="$1" target='' panes pane active last dead sidebar slot name rank best=4 label='' target_dead=''
-  local prompt_target='' response response_key
+  local response
   case "$token" in
     P:*) target="${token#P:}" ;;
     W:*) target="$(window_id_for_token "$token")" ;;
@@ -275,25 +248,8 @@ send_to_pane() {
     if ((rank < best)); then best=$rank; target=$pane; label=$name; target_dead=$dead; fi
   done <<< "$panes"
   [[ -n "$target" && "$target_dead" != 1 ]] || return 0
-  response_key="@tmux_canopy_send_${BASHPID}_${RANDOM}"
-  [[ -n "$client" ]] && prompt_target="-t $(tmux_quote "$client")"
-  # shellcheck disable=SC2064
-  trap "$(shell_join tmux set-option -gu "$response_key") 2>/dev/null || true" EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
-  # -p is a format; the block is parsed before the response is substituted.
-  # The placeholder must be %1, not %%. A brace block is parsed into argv once,
-  # then tmux substitutes into each finished argv string without reparsing it
-  # (args_copy_copy_value), so the response stays data and never becomes command
-  # syntax. %1 is inserted verbatim on both 3.7c and 3.8; %% is only unescaped
-  # on 3.7c, because tmux 3.8 made it escape single quotes for use inside '...',
-  # which left a literal '\'' in place of every apostrophe typed here.
-  # The substitution rewrites *every* argv string, so a literal %1..%9 anywhere
-  # in the block (a pane id) would be overwritten by the response as well; keep
-  # pane targets out of these blocks.
-  tmux if-shell -F 1 \
-    "command-prompt -l $prompt_target -p $(tmux_quote "Send to ${label//#/##}:") { set-option -g $response_key %1 }"
-  response="$(tmux show-option -gv "$response_key" 2>/dev/null)" || return 0
+  canopy_prompt "Send to ${label//#/##}:" '' global '' "$client" || return 0
+  response=$CANOPY_REPLY
   [[ -n "$response" ]] || return 0
   # The pane may have exited while the prompt was open.
   [[ "$(tmux display-message -p -t "$target" '#{pane_dead}' 2>/dev/null)" == 0 ]] || return 0
@@ -336,9 +292,7 @@ move_window_to() {
   clear_move
   target_pane="$(first_content_pane "$source_window")"
   [[ -n "$target_pane" ]] && show_target "$target_pane"
-  if [[ -n "$sidebar_pane" ]]; then
-    tmux send-keys -t "$sidebar_pane" C-r 2>/dev/null || true
-  fi
+  canopy_refresh_pane "$sidebar_pane"
 }
 
 move_pane_to() {
@@ -406,7 +360,7 @@ apply_rename() {
 }
 
 name_agent_task() {
-  local pane root source owner process birth status key current prompt_target='' response_key response option
+  local pane root source owner process birth status key current response option
   local sep=$'\037'
   if ! canopy_agents_enabled "$client"; then
     sidebar_message 'tmux-canopy: enable agents with A to name a task'
@@ -424,16 +378,8 @@ name_agent_task() {
     sidebar_message 'tmux-canopy: task names need a live agent with a session report'
     return
   fi
-  [[ -z "$client" ]] || prompt_target="-t $(tmux_quote "$client")"
-  response_key="@tmux_canopy_name_${BASHPID}_${RANDOM}"
-  # As in the send prompt, keep pane IDs out of the substitution block.
-  # shellcheck disable=SC2064
-  trap "$(shell_join tmux set-option -gu "$response_key") 2>/dev/null || true" EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
-  tmux if-shell -F 1 \
-    "command-prompt -l $prompt_target -I $(tmux_quote "${current//#/##}") -p 'Task name (empty clears):' { set-option -g $response_key %1 }"
-  response="$(tmux show-option -gv "$response_key" 2>/dev/null)" || return 0
+  canopy_prompt 'Task name (empty clears):' "${current//#/##}" global '' "$client" || return 0
+  response=$CANOPY_REPLY
   response=${response//[[:cntrl:]]/ }
   response=${response:0:80}
   option="@tmux_canopy_task_$key"
@@ -449,9 +395,7 @@ name_agent_task() {
 }
 
 rename_token() {
-  local target="$1" current object_id command label prompt_target='' scope='' response
-  local response_key="@tmux_canopy_rename_${BASHPID}_${RANDOM}" scope_args=()
-  [[ -n "$client" ]] && prompt_target="-t $(tmux_quote "$client")"
+  local target="$1" current object_id command label scope='global' scope_target='' response
   case "$target" in
     S:*)
       object_id="${target#S:}"; command=rename-session; label='Rename session:'
@@ -459,29 +403,17 @@ rename_token() {
       ;;
     W:*)
       object_id="$(window_id_for_token "$target")"; command=rename-window; label='Rename window:'
-      scope='-w'; scope_args=(-w)
+      scope=window; scope_target="$object_id"
       current="$(tmux display-message -p -t "$object_id" '#{window_name}' 2>/dev/null || true)"
       ;;
     P:*) name_agent_task "$target"; return ;;
     *) sidebar_message 'tmux-canopy: select a session or window to rename'; return ;;
   esac
-  # Parse a native block BEFORE substituting the response. Save its argv data
-  # without -F, then read it after the prompt returns. rename-* itself expands
-  # formats, so escape # before applying even an already safely parsed name.
-  # -l preserves commas; -I performs one format expansion of its initial value.
-  # %1, not %%: see the send prompt above. The -t target is safe to name here
-  # because only sessions ($0) and windows (@0) reach this point; a pane id
-  # (%0) would be rewritten by the response along with the placeholder.
-  # shellcheck disable=SC2064 # Capture safely quoted locals before this function returns.
-  trap "$(shell_join tmux set-option "${scope_args[@]}" -u -t "$object_id" "$response_key") 2>/dev/null || true" EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
-  current="${current//#/##}"
-  tmux if-shell -F 1 \
-    "command-prompt -l $prompt_target -I $(tmux_quote "$current") -p $(tmux_quote "$label") { set-option $scope -t $(tmux_quote "$object_id") $response_key %1 }"
-  if response="$(tmux show-option "${scope_args[@]}" -v -t "$object_id" "$response_key" 2>/dev/null)"; then
-    tmux "$command" -t "$object_id" -- "${response//#/##}"
-  fi
+  # rename-* itself expands formats, so escape # before applying even an
+  # already safely parsed name. -I performs one format expansion of its value.
+  canopy_prompt "$label" "${current//#/##}" "$scope" "$scope_target" "$client" || return 0
+  response=$CANOPY_REPLY
+  tmux "$command" -t "$object_id" -- "${response//#/##}"
 }
 
 fallback_pane() {
@@ -581,10 +513,7 @@ request_delete() {
 }
 
 action_shell() {
-  tmux_shell env "TMUX_CANOPY_STATE=$state_file" "TMUX_CANOPY_CLIENT=$client" \
-    "TMUX_CANOPY_WIDTH=$sidebar_width" "TMUX_CANOPY_SCOPE=$sidebar_scope" \
-    "TMUX_CANOPY_TRANSITION=$sidebar_transition" "TMUX_PANE=$sidebar_pane" \
-    "$BASH" "$SCRIPT_DIR/tree-action" "$@"
+  canopy_job_command tree-action "$@"
 }
 
 action_menu_command() {
@@ -747,9 +676,7 @@ link_window_to() {
   destination_index="$(next_window_index "$destination_session")"
   tmux link-window -d -s "$source_window" -t "${destination_session}:${destination_index}" 2>/dev/null || return 0
   clear_link
-  if [[ -n "$sidebar_pane" ]]; then
-    tmux send-keys -t "$sidebar_pane" C-r 2>/dev/null || true
-  fi
+  canopy_refresh_pane "$sidebar_pane"
 }
 
 unlink_window() {
@@ -792,7 +719,7 @@ focus_token() {
   if [[ "${2:-}" == filtered && ( "$token" == S:* || "$token" == W:* ) ]]; then
     # Resolve a matching descendant before normal parent-row navigation. Folds
     # do not remove candidates; a notification cleared since rendering can.
-    if grep -Fqx $'VIEW\tagents' "$state_file"; then
+    if canopy_state_get "$state_file" VIEW && [[ "$CANOPY_STATE_REPLY" == agents ]]; then
       resolved="$("$SCRIPT_DIR/tree-source" --agents --focus-target "$token")" || return 0
     else
       resolved="$("$SCRIPT_DIR/tree-source" --focus-target "$token")" || return 0
@@ -880,7 +807,7 @@ case "$action" in
 
   complete-move)
     move_pane_to "$token" "${3:-}" "${4:-}"
-    [[ -n "$sidebar_pane" ]] && tmux send-keys -t "$sidebar_pane" C-r
+    canopy_refresh_pane "$sidebar_pane"
     ;;
 
   split-horizontal)

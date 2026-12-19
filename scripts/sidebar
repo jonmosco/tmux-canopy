@@ -43,7 +43,9 @@ cleanup() {
   if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
     clear_popup_active "$owner"
     if [[ -n "$POPUP_CACHE" && -f "$STATE_FILE" ]]; then
-      grep -E '^(VIEW|FOLD|FOOTER|FILTER)' "$STATE_FILE" > "$POPUP_CACHE" 2>/dev/null || true
+      # Keep the view, footer, filters, and folds (S:, W:, DIR: tokens).
+      ( umask 077; grep -E '^(VIEW|FOOTER|FILTER|S:|W:|DIR:)' "$STATE_FILE" > "$POPUP_CACHE" ) 2>/dev/null || true
+      chmod 600 "$POPUP_CACHE" 2>/dev/null || true
     fi
   fi
   rm -f -- "${STATE_FILE}"*

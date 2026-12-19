@@ -82,6 +82,7 @@ def main():
             wait(lambda: client in tm('list-clients', '-F', '#{client_tty}'), 'attached client')
             script_env['TMUX_CANOPY_CLIENT'] = client
             tm('set-environment', '-g', 'PATH', script_env['PATH'])
+            tm('set-environment', '-g', 'TMPDIR', str(temp))
 
             sp.run([str(ROOT / 'tmux-canopy.tmux')], env=script_env, check=True, timeout=15)
 
@@ -138,7 +139,25 @@ def main():
             wait_closed(popup, 'popup closed via q')
             print('ok - pressing q inside popup exits and closes the popup')
 
-            # 4. Switching to another window and reopening popup highlights the new window and pane
+            # 4. Collapsed branches survive reopening the popup.
+            popup = open_popup('popup opened for fold cache')
+            time.sleep(.2)
+            os.write(master, b'h')
+            time.sleep(.3)
+            os.write(master, b'q')
+            wait_closed(popup, 'popup closed after folding')
+
+            def cached_fold():
+                caches = list(temp.glob('tmux-canopy-popup-*'))
+                return bool(caches and any(line.startswith(('S:', 'W:', 'DIR:'))
+                                           for line in caches[0].read_text().splitlines()))
+
+            wait(cached_fold, 'popup fold cache')
+            cache = next(temp.glob('tmux-canopy-popup-*'))
+            assert cache.stat().st_mode & 0o777 == 0o600, oct(cache.stat().st_mode)
+            print('ok - popup state cache preserves folds with private permissions')
+
+            # 5. Switching to another window and reopening popup highlights the new window and pane
             session_id = tm('display-message', '-t', 'test:', '-p', '#{session_id}')
             tm('select-window', '-t', 'test:second')
             wait(lambda: tm('display-message', '-c', client, '-p', '#{window_name}') == 'second', 'client switched to second window')
@@ -152,7 +171,7 @@ def main():
             assert tm('display-message', '-c', client, '-p', '#{window_name}') == 'second'
             print('ok - active window and pane are highlighted upon reopening popup')
 
-            # 5. Switching to another pane in the same window and reopening popup highlights the new pane
+            # 6. Switching to another pane in the same window and reopening popup highlights the new pane
             third_pane = tm('split-window', '-d', '-t', 'test:second', '-P', '-F', '#{pane_id}', 'sleep 600')
             tm('select-pane', '-t', third_pane)
             wait(lambda: tm('display-message', '-c', client, '-p', '#{pane_id}') == third_pane, 'client switched to split pane')
@@ -162,7 +181,7 @@ def main():
             wait_closed(popup, 'popup closed via q')
             print('ok - active split pane is highlighted upon reopening popup')
 
-            # 6. Adaptive auto mode threshold
+            # 7. Adaptive auto mode threshold
             tm('select-window', '-t', 'test:0')
             tm('set-option', '-g', '@tmux-canopy-mode', 'auto')
             tm('set-option', '-g', '@tmux-canopy-popup-threshold', '100')
@@ -190,7 +209,7 @@ def main():
             toggle()
             wait(lambda: len(tm('list-panes', '-t', 'test:0', '-F', '#{pane_id}').splitlines()) == 1, 'sidebar closed')
 
-            # 7. Invalid popup geometry falls back to the published defaults:
+            # 8. Invalid popup geometry falls back to the published defaults:
             # toggle validates raw settings with the same rules as plugin load.
             tm('set-option', '-g', '@tmux-canopy-mode', 'popup')
             tm('set-option', '-g', '@tmux-canopy-popup-width', 'bogus')

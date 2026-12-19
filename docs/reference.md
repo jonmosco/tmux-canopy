@@ -42,7 +42,7 @@ The highlight follows the row you're browsing. The green marker stays on your ac
 | Key | Action |
 |---|---|
 | `1` / `2` / `3` | Switch to Tree, Processes, or Buffers view |
-| `4` | Agents view: only panes with an agent (agent mode on) |
+| `4` | Agents view: only panes with an agent (agent mode on; with it off, a message points to `A`) |
 | `j` / `k` or arrows | Move selection |
 | `h` / Left | Collapse the selected node or pane's window |
 | `l` / Right | Expand the selected session or window |
@@ -89,7 +89,7 @@ The highlight follows the row you're browsing. The green marker stays on your ac
 | `prefix + Alt-t` | Focus the sidebar or return to the previous content pane; open if closed |
 | `prefix + Alt-s` | Switch to this client's previous live session, even with the sidebar closed |
 
-Tree navigation starts in a normal mode so navigation and creation keys remain available. Press `/` before typing a fuzzy query; normal-mode letter bindings are temporarily disabled while filtering. Expanded state lasts for the lifetime of each sidebar process.
+Tree navigation starts in a normal mode so navigation and creation keys remain available. Press `/` before typing a fuzzy query; normal-mode letter bindings are temporarily disabled while filtering. Expanded state lasts for the lifetime of each sidebar process; in popup mode, the view, footer setting, Tree and Agent filters, and folds are cached per client and restored when you reopen the popup.
 
 When vim-tmux-navigator forwards Ctrl-h/j/k/l into fzf, Canopy handles these
 keys without changing the navigator's root bindings. Use Ctrl-l to leave a left
@@ -237,10 +237,10 @@ The same long-running fzf process switches among three built-in sources, plus Ag
 4. **Agents (opt-in)** - only sessions, windows, and panes containing a live Codex, Claude Code, OpenCode, Gemini CLI, Antigravity (agy), Pi, Oh My Pi, Cursor Agent (`agent` → `cursor-agent`), GitHub Copilot CLI (`copilot`), Grok Build (`grok`), Crush, or Hermes Agent process. The header summarizes unique agent panes by reported state: `◆` needs input, `✕` interrupted, `▷` working, `✓` ready/ended, and `○` detected without a verified current state (including stale reports). An active subagent can raise its parent's priority but is not counted as another pane. Linked window occurrences are counted once. When space is tight, the header shows the leading state and total (such as `◆2/5`). ASCII uses `!`, `x`, `+`, `d`, and `o` instead. Parent rows count detected agent panes. Tree folds and native object actions still work, and `i` opens the selected pane's Agent inspector. Tree filters do not narrow this view; **F / Ctrl-f** opens its own status and repository filters (see [Agent filters](#agent-filters)), and `/` searches the visible agents. A process being present does not establish whether an agent is working or needs input. An agent counts for a pane only when it runs directly in that pane or under shells, runtimes, and sandbox wrappers (`bash`, `zsh`, `env`, `node`, `python`, `npx`, `uv`, `bwrap`, `firejail`, `sandbox-exec`, `nono`, `fence`, and similar); one started by another foreground program, such as an editor plugin inside Neovim, belongs to that program, so the pane is not an agent pane. Ctrl-r refreshes the process inventory.
 
 The footer is a responsive action rail for the open view. Tree starts with
-`↵ focus  a actions  / search  ? help`; Agents with
-`F filters  ↵ focus  n waiting  > reply  i summary`; Processes with
-`↵ focus  a actions  p preview  / search  ? help`; and Buffers with
-`↵ paste  a actions  x delete  / search  ? help`. Lower-priority actions disappear
+`↵ focus  a actions  ^q close  ? help  / search`; Agents with
+`F filters  ↵ focus  n waiting  > reply  i inspector`; Processes with
+`↵ focus  a actions  p preview  / search  ? help  ^q close`; and Buffers with
+`↵ paste  a actions  x delete  / search  ? help  ^q close`. Lower-priority actions disappear
 from the right as the sidebar narrows. ASCII mode spells `Enter` instead of
 using `↵`. A waiting or interrupted agent or pending move, link, or delete temporarily
 replaces the normal rail with the action needed to continue or cancel. Search
@@ -405,7 +405,7 @@ dies; the pane publishes its ownership even if the opener dies after splitting.
 
 In popup mode:
 - The popup is ephemeral: it exits when closed without leaving any background daemon or process running.
-- State is preserved: active view (Tree, Processes, Buffers, Agents), footer visibility, Tree filters (All/Session/Unread, window-name, and pane-title rules), and Agent filters (status and repository root) are cached per client across popup invocations.
+- State is preserved: active view (Tree, Processes, Buffers, Agents), footer visibility, Tree filters (All/Session/Unread, window-name, and pane-title rules), Agent filters (status and repository root), and collapsed branches are cached per client across popup invocations.
 - Closing: press `q` or `Esc` (when not actively editing search input), re-press the toggle key (`prefix + T`), or press `Enter` to focus the selected session, window, or pane.
 - Responsive preview: on terminals with 100 or more columns, the preview drawer appears on the right (`right,45%`); on narrower displays, it sits below the list.
 - Sizing is configured with `@tmux-canopy-popup-width` (default `85%`) and `@tmux-canopy-popup-height` (default `80%`). Both percentages and column/row counts are supported.
@@ -1072,7 +1072,8 @@ When smooth navigation is enabled, the plugin wraps `prefix + n`, `prefix + p`, 
 | `scripts/jump-agent` | Jump to the longest-waiting or oldest unread completed agent across all sessions (`n`) |
 | `scripts/view-header` | Render the current-view title and row count for Processes and Buffers, quiet's contextual footer, and operation mode state |
 | `scripts/sidebar-source` | Publish complete in-memory view snapshots or a recoverable error row |
-| `scripts/launch-lib.sh` | Shell/tmux quoting, preflight checks, and bounded owner-targeted failures |
+| `scripts/state-lib.sh` | Atomic reads and writes for the sidebar's private state file |
+| `scripts/launch-lib.sh` | Shell/tmux quoting, native prompts, detached action jobs, preflight checks, and bounded owner-targeted failures |
 | `scripts/ui-options.sh` | Shared preflight and runtime fzf options/bindings |
 | `scripts/doctor` | CLI and contextual-popup diagnostics |
 | `scripts/sidebar-action` | Dispatch view-specific focus, buffer, process, and action-menu operations |

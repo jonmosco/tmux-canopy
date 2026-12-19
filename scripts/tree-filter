@@ -3,6 +3,8 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/state-lib.sh"
 state_file="${TMUX_CANOPY_STATE:?}"
 sidebar="${TMUX_PANE:-}"
 client="${TMUX_CANOPY_CLIENT:-}"
@@ -15,71 +17,42 @@ done < "$state_file"
 [[ "$view" == agents ]] || view=tree
 
 set_field() {
-  local field="$1" value="$2" tmp
+  local field="$1" value="$2"
   value="${value//[[:cntrl:]]/ }"
-  tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
-  if awk -F '\t' -v key="$field" '$1 != key && $1 != "VIEW"' "$state_file" > "$tmp" &&
-     printf '%s\t%s\nVIEW\t%s\n' "$field" "$value" "$view" >> "$tmp"; then
-    mv -- "$tmp" "$state_file"
-  else
-    rm -f -- "$tmp"
-    return 1
-  fi
+  canopy_state_replace "$state_file" "$field" "$value"
 }
 
 reset_fields() {
-  local tmp
-  tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
-  if awk -F '\t' '$1 !~ /^FILTER(_WINDOW|_TITLE)?$/ && $1 != "VIEW"' "$state_file" > "$tmp"; then
-    if [[ "$action" == clear ]]; then
-      printf 'FILTER\tall\nFILTER_WINDOW\t\nFILTER_TITLE\t\n' >> "$tmp"
-    fi
-    printf 'VIEW\ttree\n' >> "$tmp"
-    mv -- "$tmp" "$state_file"
-  else
-    rm -f -- "$tmp"
-    return 1
+  canopy_state_unset "$state_file" FILTER || return 1
+  canopy_state_unset "$state_file" FILTER_WINDOW || return 1
+  canopy_state_unset "$state_file" FILTER_TITLE || return 1
+  if [[ "$action" == clear ]]; then
+    canopy_state_replace "$state_file" FILTER all || return 1
+    canopy_state_replace "$state_file" FILTER_WINDOW '' || return 1
+    canopy_state_replace "$state_file" FILTER_TITLE '' || return 1
   fi
+  canopy_state_replace "$state_file" VIEW tree
 }
 
 field_value() {
-  local field="$1" option="$2" kind value rest
-  while IFS=$'\t' read -r kind value rest; do
-    if [[ "$kind" == "$field" ]]; then printf '%s' "$value"; return; fi
-  done < "$state_file"
+  local field="$1" option="$2"
+  if canopy_state_get "$state_file" "$field"; then printf '%s' "$CANOPY_STATE_REPLY"; return; fi
   [[ -n "$option" ]] || return 0
   tmux show-option -gqv "$option" 2>/dev/null || true
 }
 
 prompt_field() {
-  local field="$1" option="$2" label="$3" value response
-  local response_key="@tmux_canopy_filter_${BASHPID}_${RANDOM}"
+  local field="$1" option="$2" label="$3" value
   [[ -n "$client" && "$sidebar" =~ ^%[0-9]+$ ]] || return 0
   value="$(field_value "$field" "$option")"
   value="${value//[[:cntrl:]]/ }"; value="${value//#/##}"
-  # Capture literal prompt text in a temporary global option, then read argv
-  # data. The key already carries this shell's pid, so it needs no pane scope,
-  # and a global option keeps the sidebar's pane id out of the block below.
-  # shellcheck disable=SC2064 # Capture the already-quoted key on setup.
-  trap "$(tmux_shell tmux set-option -gu "$response_key") 2>/dev/null || true" EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
-  # %1, not bare %%: tmux 3.8 made %% escape single quotes for use inside '...',
-  # so unquoted it left a literal '\'' for every apostrophe typed. tmux rewrites
-  # every argv string of the block, which is also why no pane id (%0) may appear
-  # in it: the response would replace that too. See tree-action's send prompt.
-  tmux if-shell -F 1 \
-    "command-prompt -l -t $(tmux_quote "$client") -I $(tmux_quote "$value") -p $(tmux_quote "$label") { set-option -g $response_key %1 }" || return 0
-  if response="$(tmux show-option -gv "$response_key" 2>/dev/null)"; then
-    set_field "$field" "$response"
+  if canopy_prompt "$label" "$value" global '' "$client"; then
+    set_field "$field" "$CANOPY_REPLY"
   fi
 }
 
 menu_command() {
-  local command
-  command="$(tmux_shell env "TMUX_CANOPY_STATE=$state_file" "TMUX_CANOPY_CLIENT=$client" \
-    "TMUX_PANE=$sidebar" "$BASH" "$SCRIPT_DIR/tree-filter" "$1")"
-  sidebar_menu_job "$command"
+  sidebar_menu_job "$(canopy_job_command tree-filter "$1")"
 }
 
 if [[ "$view" == agents ]]; then
@@ -115,7 +88,7 @@ if [[ "$view" == agents ]]; then
       ;;
     *) exit 1 ;;
   esac
-  [[ -z "$sidebar" ]] || tmux send-keys -t "$sidebar" C-r 2>/dev/null || true
+  canopy_refresh_pane "$sidebar"
   exit 0
 fi
 
@@ -150,4 +123,4 @@ case "$action" in
   clear|defaults) reset_fields || exit 1 ;;
   *) exit 1 ;;
 esac
-if [[ -n "$sidebar" ]]; then tmux send-keys -t "$sidebar" C-r 2>/dev/null || true; fi
+canopy_refresh_pane "$sidebar"

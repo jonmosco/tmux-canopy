@@ -65,10 +65,10 @@ enter_key='↵'
 [[ "$icons" != ascii ]] || enter_key=Enter
 if [[ "$view" == processes ]]; then
   title=Processes short=Proc noun=process plural=processes
-  footer=("$enter_key" 'focus' 'a' 'actions' 'p' 'preview' '/' 'search' '?' 'help')
+  footer=("$enter_key" 'focus' 'a' 'actions' 'p' 'preview' '/' 'search' '?' 'help' '^q' 'close')
 else
   title=Buffers short=Buff noun=buffer plural=buffers
-  footer=("$enter_key" 'paste' 'a' 'actions' 'x' 'delete' '/' 'search' '?' 'help')
+  footer=("$enter_key" 'paste' 'a' 'actions' 'x' 'delete' '/' 'search' '?' 'help' '^q' 'close')
 fi
 summary=''
 if [[ "$count" =~ ^[0-9]+$ ]]; then

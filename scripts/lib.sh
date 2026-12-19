@@ -343,7 +343,7 @@ refresh_sidebars() {
     if [[ -n "$client" ]] && sidebar_transition_active "$client"; then
       continue
     fi
-    tmux send-keys -t "$pane" C-r 2>/dev/null || true
+    canopy_refresh_pane "$pane"
   done < <(tmux list-panes -a -f '#{==:#{@tmux_canopy},1}' \
     -F $'#{pane_id}\t#{@tmux_canopy_client}' 2>/dev/null)
 }

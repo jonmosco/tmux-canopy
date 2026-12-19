@@ -211,10 +211,10 @@ function resolve_focus(token, kind,s,w,p,parts) {
     if (p != "") printf "P:%s\t%s\n",p,s
     else printf "W:%s:%s\t\n",w,s
 }
-function row(token, value, identity) {
+function row(token, value, identity, active_row) {
     if (token != "H:" && token != "F:") {
         row_count++
-        if (identity == ("P:" current_p ":" current_s) || (token ~ /^W:/ && w == current_w && s == current_s && p == current_p)) {
+        if (identity == ("P:" current_p ":" current_s) || active_row) {
             focus_target = row_count
         } else if (!focus_target && (identity == ("W:" current_w ":" current_s))) {
             focus_window_target = row_count
@@ -541,9 +541,9 @@ function action_footer(    n,i,part,status,short,text,plain,budget,enter_key,gap
         status=error agent_err_badge " " quiet_err " interrupted" reset
         n=split("n|next|>|reply", part, "|")
     } else if (agent_view) {
-        n=split("F|filters|" enter_key "|focus|n|waiting|>|reply|i|summary", part, "|")
+        n=split("F|filters|" enter_key "|focus|n|waiting|>|reply|i|inspector", part, "|")
     } else {
-        n=split(enter_key "|focus|a|actions|/|search|?|help", part, "|")
+        n=split(enter_key "|focus|a|actions|^q|close|?|help|/|search", part, "|")
     }
     budget=width-4
     gap="  "
@@ -967,7 +967,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                         quiet_edge(prefix line cmd_disp, path[p] != quiet_place[s] ? p : "", quiet_pane_edge(p), width-3), width-3)
                 }
                 continuation=prefix; gsub(/\033\[[0-9;]*m/,"",continuation)
-                row(wt, line subagent_lines(p, sprintf("%*s", text_width(continuation), "")), wt)
+                row(wt, line subagent_lines(p, sprintf("%*s", text_width(continuation), "")), wt, p == current_p && s == current_s)
                 continue
             }
             if (place_labels()) name_disp=label_window(w, s, win_names[windex], !wauto[w] || tmux_names)
@@ -1335,7 +1335,7 @@ END {
         fold_open=accent fold_open reset; fold_closed=accent fold_closed reset
     }
     show_session_glyph=(appearance == "lazygit" || appearance == "places" || appearance == "quiet" || custom_s != "")
-    show_window_glyph=(appearance == "lazygit" ? custom_w != "" : custom_w != "")
+    show_window_glyph=(custom_w != "")
     filter_session=current_s
     if (sidebar[current_p] == 1) {
         last=last_content[pw[current_p]]
@@ -1582,7 +1582,7 @@ END {
                 w_name=(unnamed_w[key] ? dim wn[key] reset : wn[key])
                 cmd_disp=(unnamed_cmd[p] ? dim command[p] reset : command[p])
                 if (task[p] != "") cmd_disp=task_caption(p,command[p])
-                row(wt,edge_colored(git_line(dim branch reset " " (wm != " " ? mark(wm) " " : "") window_glyph window_style (appearance == "pills" || appearance == "lazygit" ? w_name : wi[key] ":" w_name) reset "  " icon_style(command[p], p, s) appicon(command[p]) reset " " cmd_disp agent_badge(p) status_mark(compact_duration) dim meta compact_path reset,p,width-7),pane_edge(unread_glyph(pa[p]||vwa[w], pb[p]||vwb[w], pz[p]||vwz[w]), p == current_p && s == current_s),width-3),wt)
+                row(wt,edge_colored(git_line(dim branch reset " " (wm != " " ? mark(wm) " " : "") window_glyph window_style (appearance == "pills" || appearance == "lazygit" ? w_name : wi[key] ":" w_name) reset "  " icon_style(command[p], p, s) appicon(command[p]) reset " " cmd_disp agent_badge(p) status_mark(compact_duration) dim meta compact_path reset,p,width-7),pane_edge(unread_glyph(pa[p]||vwa[w], pb[p]||vwb[w], pz[p]||vwz[w]), p == current_p && s == current_s),width-3),wt,p == current_p && s == current_s)
                 continue
             }
             grouped=(nul && density == "normal" && width>=56 && shown_p[w]>1 &&
