@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from agent_kinds import is_carrier, is_headless_args, name_from_args, process_args, process_name
+from agent_kinds import AGENT_NAMES, is_carrier, is_headless_args, name_from_args, process_args, process_name
 
 SEP = "\x1f"
 PANE = os.environ.get("TMUX_PANE", "")
@@ -166,14 +166,6 @@ def linux_stat(pid, proc_root=None):
         return int(fields[1]), fields[19]
     except (OSError, IndexError, ValueError):
         return None
-
-
-# Executable names (as name_from_args reports them) for each reporting kind.
-AGENT_NAMES = {"codex": {"codex"}, "claude": {"claude", "claude-code"},
-               "opencode": {"opencode"}, "gemini": {"gemini"}, "pi": {"pi"},
-               "omp": {"omp"}, "agy": {"agy", "antigravity"},
-               "cursor-agent": {"agent", "cursor-agent"}, "copilot": {"copilot"}, "grok": {"grok"},
-               "hermes": {"hermes"}}
 
 
 def process_identity(root, kind="codex", caller_pid=None):

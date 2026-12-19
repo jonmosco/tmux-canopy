@@ -1,7 +1,41 @@
 # State is read once; the remaining input is a batched tmux metadata snapshot.
 # gawk in a UTF-8 locale measures strings in characters; BSD awk and mawk
 # measure bytes. first_char() needs to know which to keep characters whole.
-BEGIN { FS="\037"; client=ENVIRON["TMUX_CANOPY_RENDER_CLIENT"]; home=ENVIRON["TMUX_CANOPY_RENDER_HOME"]; byte_awk=(length("一")>1) }
+BEGIN { FS="\037"; client=ENVIRON["TMUX_CANOPY_RENDER_CLIENT"]; home=ENVIRON["TMUX_CANOPY_RENDER_HOME"]; byte_awk=(length("一")>1); load_apps() }
+function load_apps(    file,line,n,parts,name,key,label,kind,unicode,nerd,color,hosted,packages,items,i) {
+    file=apps_file
+    if (file == "") file=ENVIRON["TMUX_CANOPY_APPS_FILE"]
+    if (file == "") file="lib/apps.tsv"
+    while ((getline line < file) > 0) {
+        if (line == "" || line ~ /^#/) continue
+        n=split(line,parts,"\t")
+        name=parts[1]; key=parts[2]; label=parts[3]; kind=parts[4]
+        unicode=parts[5]; nerd=parts[6]; color=parts[7]; hosted=parts[8]; packages=parts[9]
+        if (name == "") continue
+        if (kind == "-") kind=""
+        if (packages == "-") packages=""
+        app_alias_key[name]=key
+        app_alias_color[name]=color
+        if (kind != "") app_alias_kind[name]=kind
+        if (key != "" && !(key in seen_app_key)) {
+            seen_app_key[key]=1
+            app_keys[++n_app_keys]=key
+            app_unicode[key]=unicode
+            app_nerd[key]=nerd
+        }
+        if (kind != "" && label != "") app_label[kind]=label
+        if (hosted == "1" && kind != "") hosted_kind[name]=kind
+        if (packages != "") {
+            n=split(packages,items," ")
+            for (i=1;i<=n;i++) {
+                if (items[i] == "") continue
+                app_packages[++n_app_packages]=items[i]
+                app_package_kinds[n_app_packages]=kind
+            }
+        }
+    }
+    close(file)
+}
 FILENAME == ARGV[1] {
     split($0, state, "\t")
     if (state[1] == "MOVE" && move == "") move=state[2]
@@ -20,8 +54,7 @@ $1 == "D" {
     icons=($2 == "" ? "unicode" : $2); notices=($3 == "" ? "none" : $3)
     theme=($4 == "" ? "ansi" : $4); density=($5 == "" ? "normal" : $5)
     custom_s=$6; custom_w=$7; custom_p=$8
-    nicons=split("nvim vim shell node python git ssh kubectl claude codex gemini pi omp opencode agent antigravity make top crush copilot grok hermes",icon_keys," ")
-    for (i=1;i<=nicons;i++) icon_override[icon_keys[i]]=$(17+i)
+    for (i=1;i<=n_app_keys;i++) icon_override[app_keys[i]]=$(17+i)
     appearance=($40 == "lazygit" || $40 == "pills" || $40 == "places" || $40 == "quiet" ? $40 : "classic")
     # Standalone/legacy snapshots still end with agents at field 41.
     agents_enabled=($42 == "on" || (NF == 41 && $41 == "on"))
@@ -66,10 +99,8 @@ agent_view && $0 ~ /^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]+/ {
     pid=process_field[1]; parent[pid]=process_field[2]
     name=process_field[3]; sub(/^.*\//,"",name); sub(/\.exe$/,"",name)
     process_name[pid]=name
-    if (name=="codex" || name=="opencode" || name=="gemini" || name=="pi" || name=="omp" || name=="agy" || name=="crush" || name=="copilot" || name=="grok" || name=="hermes") agent_process[pid]=name
-    else if (name=="antigravity") agent_process[pid]="agy"
-    else if (name=="claude" || name=="claude-code" || is_claude_version(name)) agent_process[pid]="claude"
-    else if (name=="agent" || name=="cursor-agent") agent_process[pid]="cursor-agent"
+    if (is_claude_version(name)) agent_process[pid]="claude"
+    else if (name in app_alias_kind) agent_process[pid]=app_alias_kind[name]
     next
 }
 # Shells, launchers, runtimes, and sandbox wrappers an agent may run under and
@@ -627,29 +658,15 @@ function agent_label(p, age,status,kind) {
 function is_claude_version(value) {
     return value ~ /^([0-9]+\.[0-9]+\.[0-9]+|[0-9]+_[0-9]+_[0-9]+)([-+][0-9A-Za-z._-]+)?$/
 }
-function canonical_agent(value) {
-    sub(/^.*\//,"",value)
-    sub(/\.exe$/,"",value)
-    if (value == "claude-code" || is_claude_version(value)) return "claude"
-    if (value == "agent") return "cursor-agent"
-    if (value == "antigravity") return "agy"
-    if (value == "hermes-agent") return "hermes"
-    if (value == "codex" || value == "claude" || value == "opencode" || value == "gemini" || value == "pi" || value == "omp" || value == "agy" || value == "cursor-agent" || value == "crush" || value == "copilot" || value == "grok" || value == "hermes") return value
+function canonical_agent(value,    n,parts,base) {
+    n=split(value,parts,"/"); base=parts[n]
+    sub(/\.exe$/,"",base)
+    if (is_claude_version(base)) return "claude"
+    if (base in app_alias_kind) return app_alias_kind[base]
     return ""
 }
 function agent_name(kind) {
-    if (kind == "codex") return "Codex"
-    if (kind == "claude") return "Claude Code"
-    if (kind == "opencode") return "OpenCode"
-    if (kind == "gemini") return "Gemini CLI"
-    if (kind == "pi") return "Pi"
-    if (kind == "omp") return "Oh My Pi"
-    if (kind == "agy") return "Antigravity"
-    if (kind == "cursor-agent") return "cursor-agent"
-    if (kind == "crush") return "Crush"
-    if (kind == "hermes") return "Hermes"
-    if (kind == "copilot") return "Copilot CLI"
-    if (kind == "grok") return "Grok Build"
+    if (kind in app_label) return app_label[kind]
     return kind
 }
 # The displayed status word, shared with title_detail()'s width budgeting so
@@ -1158,104 +1175,37 @@ function appcolor(value) {
     if (!(value in appcolor_memo)) appcolor_memo[value]=appcolor_lookup(value)
     return appcolor_memo[value]
 }
-function appcolor_lookup(value, n, parts) {
+function appcolor_lookup(value, n, parts, base, color) {
     if (theme == "mono") return ""
-    n=split(value,parts,"/"); value=parts[n]
-    sub(/\.exe$/,"",value)
-    if (value ~ /^(nvim|vim|vi)$/) return icon_blue
-    if (value ~ /^(node|python|python3)$/) return icon_yellow
-    if (value ~ /^(npm|npx|git|lazygit|oc|hunk)$/) return icon_red
-    if (value ~ /^(kubectl|k9s)$/) return icon_blue
-    if (value ~ /^(ssh|codex|top|htop|btop|agy)$/) return icon_cyan
-    if (value == "pi" || value == "crush") return icon_purple
-    if (value == "omp" || value == "hermes") return icon_yellow
-    if (value == "opencode" || value == "agent" || value == "cursor-agent" || value == "copilot" || value == "grok") return icon_neutral
-    if (value ~ /^(claude|claude-code)$/) return icon_yellow
-    if (value == "gemini") return icon_blue
+    n=split(value,parts,"/"); base=parts[n]
+    sub(/\.exe$/,"",base)
+    color=app_alias_color[base]
+    if (color == "blue") return icon_blue
+    if (color == "yellow") return icon_yellow
+    if (color == "red") return icon_red
+    if (color == "cyan") return icon_cyan
+    if (color == "purple") return icon_purple
     return icon_neutral
 }
-function app_key(value) {
-    if (value == "nvim") return "nvim"
-    if (value ~ /^(vim|vi)$/) return "vim"
-    if (value ~ /^(bash|zsh|fish|sh)$/) return "shell"
-    if (value ~ /^(node|npm|npx)$/) return "node"
-    if (value ~ /^(python|python3)$/) return "python"
-    if (value ~ /^(git|lazygit|hunk)$/) return "git"
-    if (value == "ssh") return "ssh"
-    if (value ~ /^(kubectl|oc|k9s)$/) return "kubectl"
-    if (value ~ /^(claude|claude-code)$/) return "claude"
-    if (value == "codex") return "codex"
-    if (value == "gemini") return "gemini"
-    if (value == "pi") return "pi"
-    if (value == "omp") return "omp"
-    if (value == "opencode") return "opencode"
-    if (value == "agent" || value == "cursor-agent") return "agent"
-    if (value ~ /^(agy|antigravity)$/) return "antigravity"
-    if (value ~ /^(make|cmake|ninja)$/) return "make"
-    if (value ~ /^(top|htop|btop)$/) return "top"
-    if (value == "crush") return "crush"
-    if (value == "hermes") return "hermes"
-    if (value == "copilot") return "copilot"
-    if (value == "grok") return "grok"
+function app_key(value, n, parts, base) {
+    n=split(value,parts,"/"); base=parts[n]
+    sub(/\.exe$/,"",base)
+    if (base in app_alias_key) return app_alias_key[base]
     return ""
 }
 function appicon(value) {
     if (!(value in appicon_memo)) appicon_memo[value]=appicon_lookup(value)
     return appicon_memo[value]
 }
-function appicon_lookup(value, n, parts,key,override) {
+function appicon_lookup(value, n, parts, key, override, glyph) {
     n=split(value,parts,"/"); value=parts[n]
     sub(/\.exe$/,"",value)
     key=app_key(value)
     override=(key == "" ? "" : icon_override[key])
     if (override != "") return override == "none" ? " " : override
     if (icons == "ascii") return pane_icon
-    if (icons == "unicode") {
-        if (value ~ /^(bash|zsh|fish|sh)$/) return "❯"
-        if (value ~ /^(nvim|vim|vi)$/) return "✎"
-        if (value ~ /^(node|npm|npx)$/) return "⬡"
-        if (value ~ /^(python|python3)$/) return "◉"
-        if (value ~ /^(git|lazygit|hunk)$/) return "◇"
-        if (value == "ssh") return "⇄"
-        if (value ~ /^(kubectl|oc|k9s)$/) return "⎈"
-        if (value ~ /^(claude|claude-code)$/) return "✳"
-        if (value == "codex") return "❋"
-        if (value == "gemini") return "✧"
-        if (value == "pi" || value == "omp") return "π"
-        if (value == "opencode") return "▦"
-        if (value == "agent" || value == "cursor-agent") return "⊳"
-        if (value ~ /^(agy|antigravity)$/) return "◎"
-        if (value == "crush") return "❖"
-        if (value == "hermes") return "☿"
-        if (value == "copilot") return "⊚"
-        if (value == "grok") return "⋈"
-        if (value ~ /^(make|cmake|ninja)$/) return "⚙"
-        if (value ~ /^(top|htop|btop)$/) return "▥"
-        return custom_p != "" ? pane_icon : " "
-    }
-    if (value == "nvim") return ""
-    if (value ~ /^(vim|vi)$/) return ""
-    if (value ~ /^(bash|zsh|fish|sh)$/) return ""
-    if (value ~ /^(node|npm|npx)$/) return ""
-    if (value ~ /^(python|python3)$/) return ""
-    if (value ~ /^(git|lazygit|hunk)$/) return "󰊢"
-    if (value == "ssh") return "󰢹"
-    if (value ~ /^(kubectl|oc|k9s)$/) return "󱃾"
-    if (value ~ /^(claude|claude-code)$/) return ""
-    if (value == "codex") return ""
-    if (value == "gemini") return "󰫢"
-    if (value == "pi" || value == "omp") return "π"
-    if (value == "opencode") return ""
-    if (value == "agent" || value == "cursor-agent") return ""
-    if (value ~ /^(agy|antigravity)$/) return "󰀘"
-    if (value == "crush") return "❖"
-    # Nerd Fonts has no Hermes mark; the plain Unicode Mercury symbol renders in
-    # any font and avoids the emoji presentation of the staff.
-    if (value == "hermes") return "☿"
-    if (value == "copilot") return ""
-    if (value == "grok") return "⋈"
-    if (value ~ /^(make|cmake|ninja)$/) return ""
-    if (value ~ /^(top|htop|btop)$/) return "󰍛"
+    glyph=(icons == "unicode" ? app_unicode[key] : app_nerd[key])
+    if (glyph != "") return glyph
     return custom_p != "" ? pane_icon : " "
 }
 END {

@@ -12,7 +12,29 @@ panes="$(tmux list-panes -a -F $'#{session_name}\037#{window_index}\037#{window_
 # Both providers must succeed before publishing rows. Index the process list
 # once, then visit only each pane's descendants; unrelated processes are never
 # reparsed per pane. Indexed child lists also avoid growing one large string.
-awk -v heading="$heading" -v process_color="$process_color" -v dim="$dim" -v reset="$reset" '
+awk -v heading="$heading" -v process_color="$process_color" -v dim="$dim" -v reset="$reset" \
+  -v apps_file="${BASH_SOURCE[0]%/*}/../lib/apps.tsv" '
+  function load_apps(    file,line,n,parts,name,kind,hosted,packages,items,i) {
+    file=apps_file
+    while ((getline line < file) > 0) {
+      if (line == "" || line ~ /^#/) continue
+      n=split(line,parts,"\t")
+      name=parts[1]; kind=parts[4]; hosted=parts[8]; packages=parts[9]
+      if (name == "") continue
+      if (kind == "-") kind=""
+      if (hosted == "1" && kind != "") hosted_kind[name]=kind
+      if (packages != "-" && kind != "") {
+        n=split(packages,items," ")
+        for (i=1;i<=n;i++) if (items[i] != "") {
+          n_packages++
+          package_pattern[n_packages]=items[i]
+          package_kind[n_packages]=kind
+        }
+      }
+    }
+    close(file)
+  }
+  BEGIN { load_apps() }
   FILENAME == ARGV[1] {
     if (NF < 6 || $1 !~ /^[1-9][0-9]*$/ || $2 !~ /^[0-9]+$/) next
     pid=$1; ppid[pid]=$2
@@ -54,18 +76,14 @@ awk -v heading="$heading" -v process_color="$process_color" -v dim="$dim" -v res
   function is_claude_version(value) {
     return value ~ /^([0-9]+\.[0-9]+\.[0-9]+|[0-9]+_[0-9]+_[0-9]+)([-+][0-9A-Za-z._-]+)?$/
   }
-  function hosted_name(comm, argline,    n,i,token,base,norm,skip_next) {
+  function hosted_name(comm, argline,    n,i,j,token,base,norm,skip_next) {
     if (is_claude_version(comm)) return "claude"
     n=split(argline,token,/[[:space:]]+/)
     if (n < 1) return ""
     base=token[1]; sub(/^.*\//,"",base); sub(/\.exe$/,"",base)
     if (is_claude_version(base)) return "claude"
-    if ((comm == "MainThread" || comm ~ /^(node|nodejs|bun)$/) &&
-        base ~ /^(claude|claude-code|codex|gemini|opencode|pi|omp|agent|cursor-agent|agy|antigravity|crush|copilot|grok)$/) {
-      if (base == "claude-code") return "claude"
-      if (base == "antigravity") return "agy"
-      return base
-    }
+    if ((comm == "MainThread" || comm ~ /^(node|nodejs|bun)$/) && base in hosted_kind)
+      return hosted_kind[base]
     if (base ~ /^(python[0-9.]*|Python)$/) return hermes_args(argline) ? "hermes" : ""
     if (base !~ /^(node|nodejs|bun)$/) return ""
     skip_next=0
@@ -76,19 +94,12 @@ awk -v heading="$heading" -v process_color="$process_color" -v dim="$dim" -v res
       if (token[i] ~ /^(-e|--eval|-p|--print|--eval=|--print=)/) return ""
       if (substr(token[i],1,1) == "-") continue
       base=token[i]; sub(/^.*\//,"",base); sub(/\.exe$/,"",base)
-      if (base ~ /^(pi|omp|codex|gemini|opencode|copilot|grok|cursor-agent|crush)$/) return base
-      if (base == "claude" || base == "claude-code") return "claude"
-      if (base == "agy" || base == "antigravity") return "agy"
+      if (base in hosted_kind) return hosted_kind[base]
       norm=token[i]; gsub(/\\/,"/",norm)
       if (substr(norm,1,1) != "/") norm="/" norm
-      if (index(norm,"/pi-coding-agent/") > 0) return "pi"
-      if (index(norm,"/oh-my-pi/") > 0) return "omp"
-      if (index(norm,"/@anthropic-ai/claude-code/") > 0) return "claude"
-      if (index(norm,"/@google/gemini-cli/") > 0 || index(norm,"/gemini-cli/") > 0) return "gemini"
-      if (index(norm,"/@openai/codex/") > 0) return "codex"
-      if (index(norm,"/cursor-agent/") > 0) return "cursor-agent"
-      if (index(norm,"/@github/copilot/") > 0) return "copilot"
-      if (index(norm,"/opencode-ai/") > 0 || index(norm,"/node_modules/opencode/") > 0) return "opencode"
+      for (j=1;j<=n_packages;j++) {
+        if (index(norm,package_pattern[j]) > 0) return package_kind[j]
+      }
       return ""
     }
     return ""

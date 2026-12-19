@@ -1,0 +1,46 @@
+# Canonical app and agent registry.
+# Fields: name, icon key, label, kind, unicode glyph, Nerd Font glyph, color role, hosted, packages.
+# "-" means empty. First appearance of each icon key sets the @tmux-canopy-icon-<key> field order.
+# hosted=1 means this command basename can identify a Node/Bun-hosted CLI of its kind.
+# packages are space-separated path fragments (with trailing slash) that identify the kind.
+nvim	nvim	Neovim	-	✎		blue	0	-
+vim	vim	Vim	-	✎		blue	0	-
+vi	vim	Vim	-	✎		blue	0	-
+bash	shell	Shell	-	❯		neutral	0	-
+zsh	shell	Shell	-	❯		neutral	0	-
+fish	shell	Shell	-	❯		neutral	0	-
+sh	shell	Shell	-	❯		neutral	0	-
+node	node	Node.js	-	⬡		yellow	0	-
+npm	node	Node.js	-	⬡		red	0	-
+npx	node	Node.js	-	⬡		red	0	-
+python	python	Python	-	◉		yellow	0	-
+python3	python	Python	-	◉		yellow	0	-
+git	git	Git	-	◇	󰊢	red	0	-
+lazygit	git	Git	-	◇	󰊢	red	0	-
+hunk	git	Git	-	◇	󰊢	red	0	-
+ssh	ssh	SSH	-	⇄	󰢹	cyan	0	-
+kubectl	kubectl	Kubectl	-	⎈	󱃾	blue	0	-
+k9s	kubectl	Kubectl	-	⎈	󱃾	blue	0	-
+oc	kubectl	Kubectl	-	⎈	󱃾	red	0	-
+claude	claude	Claude Code	claude	✳		yellow	1	/@anthropic-ai/claude-code/
+claude-code	claude	Claude Code	claude	✳		yellow	1	-
+codex	codex	Codex	codex	❋		cyan	1	/@openai/codex/
+gemini	gemini	Gemini CLI	gemini	✧	󰫢	blue	1	/@google/gemini-cli/ /gemini-cli/
+pi	pi	Pi	pi	π	π	purple	1	/pi-coding-agent/
+omp	omp	Oh My Pi	omp	π	π	yellow	1	/oh-my-pi/
+opencode	opencode	OpenCode	opencode	▦		neutral	1	/opencode-ai/ /node_modules/opencode/
+agent	agent	cursor-agent	cursor-agent	⊳		neutral	1	-
+cursor-agent	agent	cursor-agent	cursor-agent	⊳		neutral	1	/cursor-agent/
+agy	antigravity	Antigravity	agy	◎	󰀘	cyan	1	-
+antigravity	antigravity	Antigravity	agy	◎	󰀘	neutral	1	-
+make	make	Make	-	⚙		neutral	0	-
+cmake	make	Make	-	⚙		neutral	0	-
+ninja	make	Make	-	⚙		neutral	0	-
+top	top	Top	-	▥	󰍛	cyan	0	-
+htop	top	Top	-	▥	󰍛	cyan	0	-
+btop	top	Top	-	▥	󰍛	cyan	0	-
+crush	crush	Crush	crush	❖	❖	purple	1	-
+copilot	copilot	Copilot CLI	copilot	⊚		neutral	1	/@github/copilot/
+grok	grok	Grok Build	grok	⋈	⋈	neutral	1	-
+hermes	hermes	Hermes	hermes	☿	☿	yellow	0	-
+hermes-agent	hermes	Hermes	hermes	☿	☿	yellow	0	-

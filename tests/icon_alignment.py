@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
-"""scripts/tree-source's per-app icon override loop and lib/tree-render.awk's
-icon_keys list must list the same apps in the same order: tree-render.awk
-reads override fields positionally ($(17+i)), so any drift silently shifts
-every icon override past the point of divergence (see the "agent" desync
-that broke lazygit appearance detection and the top/make/agy overrides)."""
-import re
+"""The shared app/agent registry sets the icon override order.
+
+tree-source appends one @tmux-canopy-icon-<key> field per unique key and
+tree-render.awk reads those fields positionally ($(17+i)). Both now derive
+that list from lib/apps.tsv, so check the registry order and the two consumers.
+"""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED = 'nvim vim shell node python git ssh kubectl claude codex gemini pi omp opencode agent antigravity make top crush copilot grok hermes'.split()
 
 
 def main():
+    keys = []
+    seen = set()
+    for line in (ROOT / 'lib/apps.tsv').read_text(encoding='utf-8').splitlines():
+        if not line or line.startswith('#'):
+            continue
+        name, key = line.split('\t')[:2]
+        assert name and key, line
+        if key not in seen:
+            seen.add(key)
+            keys.append(key)
+    assert keys == EXPECTED, f'icon key order changed: {keys}'
     source_text = (ROOT / 'scripts/tree-source').read_text()
-    source_match = re.search(r'for app in ([\w ]+); do', source_text)
-    assert source_match, 'could not find the tree-source app loop'
-    source_apps = source_match.group(1).split()
-
+    assert 'for app in "${CANOPY_APP_KEYS[@]}"' in source_text, 'tree-source must read the registry key order'
     render_text = (ROOT / 'lib/tree-render.awk').read_text()
-    render_match = re.search(r'nicons=split\("([\w ]+)",icon_keys', render_text)
-    assert render_match, 'could not find tree-render.awk icon_keys list'
-    render_apps = render_match.group(1).split()
-
-    assert source_apps == render_apps, (
-        'scripts/tree-source app loop and tree-render.awk icon_keys have drifted; '
-        'they must list the same apps in the same order because icon overrides '
-        f'are read positionally.\ntree-source: {source_apps}\ntree-render.awk: {render_apps}'
-    )
-    print('ok - scripts/tree-source app list matches tree-render.awk icon_keys order')
+    assert 'icon_override[app_keys[i]]=$(17+i)' in render_text, 'tree-render.awk must read overrides from the registry order'
+    print('ok - the shared app/agent registry drives the icon key and override order')
 
 
 if __name__ == '__main__':

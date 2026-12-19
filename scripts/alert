@@ -10,6 +10,8 @@
 #   alert --test MODE   send a sample alert, whatever has focus
 set -u
 shopt -s extglob
+# shellcheck disable=SC1091
+source "${BASH_SOURCE[0]%/*}/../lib/apps-lib.sh"
 sep=$'\037'
 
 # Installed desktop notifiers, in the order they are tried.
@@ -126,15 +128,13 @@ if [[ "$kind" == tmux ]]; then
   # Titled once the pane's command is known.
   case "$event" in bell|silence|activity) ;; *) exit 0 ;; esac
 else
-  case "$kind" in
-    # Labels match the canonical maps (lib/agent_kinds.py NAMES,
-    # canopy_agent_label) so alerts and the sidebar name agents alike.
-    claude) label='Claude Code' ;; codex) label=Codex ;; opencode) label=OpenCode ;;
-    gemini) label='Gemini CLI' ;; cursor-agent) label=cursor-agent ;; agy) label=Antigravity ;;
-    pi) label=Pi ;; omp) label='Oh My Pi' ;; copilot) label='Copilot CLI' ;; grok) label='Grok Build' ;;
-    hermes) label=Hermes ;; crush) label=Crush ;;
-    *) exit 0 ;;
-  esac
+  # Labels match the shared app/agent registry (lib/apps.tsv) so alerts and
+  # the sidebar name agents alike. Unknown kinds are ignored.
+  if [[ $kind =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_LABEL[$kind]:-} ]]; then
+    label=${CANOPY_APP_LABEL[$kind]}
+  else
+    exit 0
+  fi
   case "$event" in
     needs-input) title="$label needs input" ;;
     done) title="$label finished" ;;

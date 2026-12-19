@@ -3,6 +3,8 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/../lib/apps-lib.sh"
 state_file="${TMUX_CANOPY_STATE:?}"
 # ASCII unit separator is reserved for snapshot fields. Scrub control bytes
 # (including newlines, tabs, ESC and the separator) inside user-supplied text.
@@ -11,7 +13,7 @@ printf -v text_format '#{s/[\001-\037\177]/ /:'
 config="D${sep}#{@tmux_canopy_icon_theme}${sep}#{@tmux_canopy_notifications}${sep}#{@tmux-canopy-theme}${sep}#{@tmux-canopy-density}${sep}${text_format}@tmux-canopy-icon-session}${sep}${text_format}@tmux-canopy-icon-window}${sep}${text_format}@tmux-canopy-icon-pane}${sep}#{pane_id}${sep}#{window_id}${sep}#{session_id}${sep}#{pane_width}${sep}${text_format}host}${sep}#{@tmux-canopy-compact-single-panes}${sep}${text_format}@tmux-canopy-filter}${sep}${text_format}@tmux-canopy-filter-window}${sep}${text_format}@tmux-canopy-filter-title}"
 # Keep overrides in the same batched tmux snapshot as the tree. The renderer
 # reads these fields in this order, after the existing configuration fields.
-for app in nvim vim shell node python git ssh kubectl claude codex gemini pi omp opencode agent antigravity make top crush copilot grok hermes; do
+for app in "${CANOPY_APP_KEYS[@]}"; do
   config+="${sep}${text_format}@tmux-canopy-icon-$app}"
 done
 # Appearance before agents so agents remains the final D field for tree-source.
@@ -273,5 +275,5 @@ fi
 ctype="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
 LC_ALL='' LC_CTYPE="$ctype" LC_COLLATE=C awk -v switcher="$switcher" -v agent_view="$agent_view" -v now="$now" -v stable="${TMUX_CANOPY_STABLE:-0}" \
   -v details_directory="$details_directory" -v labels="$labels" -v tmux_names="$tmux_names" \
-  -v nul="${TMUX_CANOPY_NUL:-0}" -v header="${TMUX_CANOPY_HEADER:-0}" -f "$SCRIPT_DIR/../lib/tree-render.awk" \
-  "$state_file" - <<< "$snapshot"
+  -v apps_file="$CANOPY_APPS_FILE" -v nul="${TMUX_CANOPY_NUL:-0}" -v header="${TMUX_CANOPY_HEADER:-0}" \
+  -f "$SCRIPT_DIR/../lib/tree-render.awk" "$state_file" - <<< "$snapshot"

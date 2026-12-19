@@ -2,7 +2,7 @@
 """Read a tmux snapshot and emit live agent and verified-report records."""
 import os
 import sys
-from agent_kinds import KINDS, is_carrier, process_name
+from agent_kinds import AGENT_KINDS, KINDS, is_carrier, process_name
 
 SEP = '\x1f'
 
@@ -30,7 +30,7 @@ def main():
         except ValueError:
             continue
         owners[root] = fields[1]
-        if fields[17].endswith('-hook') and fields[17][:-5] in KINDS.values():
+        if fields[17].endswith('-hook') and fields[17][:-5] in AGENT_KINDS:
             reports.append((fields[1], root, fields[17][:-5], fields[22], fields[23]))
     best = {}
     verified = set()

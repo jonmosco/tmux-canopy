@@ -9,6 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
+import agent_kinds  # noqa: E402
 from agent_kinds import is_headless_args, process_name  # noqa: E402
 
 
@@ -230,9 +231,72 @@ def test_awk_canonical_agent():
     probe = ('BEGIN { printf "%s|%s|%s|%s\\n", canonical_agent("hermes-agent"), '
              'canonical_agent("claude-code"), canonical_agent("antigravity"), canonical_agent("2.1.201") }')
     result = subprocess.run(['awk', '-f', str(ROOT / 'lib/tree-render.awk'), '-f', '/dev/stdin', '/dev/null'],
-                            input=probe, capture_output=True, text=True, timeout=15)
+                            input=probe, capture_output=True, text=True, timeout=15,
+                            env=os.environ | {'TMUX_CANOPY_APPS_FILE': str(ROOT / 'lib' / 'apps.tsv')})
     check(result.returncode == 0, result.stderr)
     check(result.stdout.strip() == 'hermes|claude|agy|claude', result.stdout)
+
+
+def test_registry_parity():
+    """The shared apps.tsv registry drives Python, shell and awk alike."""
+    apps = agent_kinds.APPS
+    check(len(apps) > 0 and all(row['name'] for row in apps), 'registry rows')
+    names = [row['name'] for row in apps]
+    check(len(names) == len(set(names)), 'duplicate registry names')
+    for row in apps:
+        kind = '' if row['kind'] == '-' else row['kind']
+        if kind:
+            check(agent_kinds.KINDS.get(row['name']) == kind, row)
+            check(agent_kinds.NAMES.get(kind) == row['label'], row)
+        else:
+            check(row['name'] not in agent_kinds.KINDS, row)
+        if row['hosted'] == '1':
+            check(agent_kinds.HOSTED_BINS.get(row['name']) == kind, row)
+        else:
+            check(row['name'] not in agent_kinds.HOSTED_BINS, row)
+    for pattern, kind in agent_kinds.HOSTED_PACKAGES:
+        check(any(pattern in row['packages'] and ('' if row['kind'] == '-' else row['kind']) == kind
+                  for row in apps), (pattern, kind))
+    check(tuple(dict.fromkeys(row['key'] for row in apps)) == agent_kinds.ICON_KEYS, 'icon key order')
+
+    # Shell maps agree for every alias and label.
+    script = ROOT / 'lib' / 'agent-process.sh'
+    probe = subprocess.run(['bash', '-c', f'''
+set -u
+source {script}
+bad=0
+while IFS=$'\\t' read -r name key label kind glyph nerd color hosted packages; do
+  [[ -n "$name" && "$name" != \\#* ]] || continue
+  if [[ "$kind" == - ]]; then
+    canopy_agent_kind_from_name "$name" >/dev/null && {{ echo "kind $name"; bad=1; }}
+  else
+    canopy_agent_kind_from_name "$name" >/dev/null && got=$CANOPY_REPLY || got=''
+    canopy_agent_label "$kind" >/dev/null || lab=''
+    lab=$CANOPY_REPLY
+    [[ "$got" == "$kind" && "$lab" == "$label" ]] || {{ echo "row $name $got $lab"; bad=1; }}
+  fi
+done < {ROOT / 'lib' / 'apps.tsv'}
+printf '%s' "$bad"
+'''], capture_output=True, text=True, timeout=10)
+    check(probe.returncode == 0 and probe.stdout == '0', probe.stderr or probe.stdout)
+
+    # Awk canonical_agent and agent_name agree for every alias and label.
+    checks = []
+    seen_kinds = {}
+    for row in apps:
+        kind = '' if row['kind'] == '-' else row['kind']
+        name = row['name'].replace('\\', '\\\\').replace('"', '\\"')
+        checks.append(f'if (canonical_agent("{name}") != "{kind}") bad++')
+        if kind:
+            seen_kinds[kind] = row['label']
+    for kind, label in seen_kinds.items():
+        clean = label.replace('\\', '\\\\').replace('"', '\\"')
+        checks.append(f'if (agent_name("{kind}") != "{clean}") bad++')
+    probe_program = 'BEGIN { bad=0; ' + '\n'.join(checks) + '; print bad }'
+    probe = subprocess.run(['awk', '-f', str(ROOT / 'lib' / 'tree-render.awk'), '-f', '/dev/stdin', '/dev/null'],
+                           input=probe_program, capture_output=True, text=True, timeout=15,
+                           env=os.environ | {'TMUX_CANOPY_APPS_FILE': str(ROOT / 'lib' / 'apps.tsv')})
+    check(probe.returncode == 0 and probe.stdout.strip() == '0', probe.stderr or probe.stdout)
 
 
 def test_shell_hosted_names():
@@ -576,6 +640,8 @@ printf '%s' "$out"
 
     test_awk_canonical_agent()
     print("ok - tree-render canonical_agent matches the Python and shell kind maps")
+    test_registry_parity()
+    print("ok - the shared app/agent registry agrees across Python, shell, awk and the icon order")
     test_shell_hosted_names()
     print("ok - shell and Python kind maps agree on hosted agent names")
     test_inline_kind_parity()

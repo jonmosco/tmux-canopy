@@ -1,53 +1,62 @@
 """Canonical names for agent executables and pane report sources."""
 import os
+from pathlib import Path
 import re
 
 # Standalone Claude Code builds report their version (dots or underscores,
 # e.g. 2.1.201 or 2_1_201) as kernel comm / pane_current_command.
 CLAUDE_VERSION_RE = re.compile(r'^(\d+\.\d+\.\d+|\d+_\d+_\d+)(?:[-+][0-9A-Za-z._-]+)?$')
 
-KINDS = {
-    'codex': 'codex',
-    'claude': 'claude', 'claude-code': 'claude',
-    'opencode': 'opencode',
-    'gemini': 'gemini',
-    'pi': 'pi', 'omp': 'omp',
-    'agy': 'agy', 'antigravity': 'agy',
-    'agent': 'cursor-agent', 'cursor-agent': 'cursor-agent',
-    'crush': 'crush',
-    'copilot': 'copilot',
-    'grok': 'grok',
-    'hermes': 'hermes', 'hermes-agent': 'hermes',
+APPS_FILE = Path(__file__).resolve().parent / 'apps.tsv'
+
+
+def _load_apps(path=APPS_FILE):
+    rows = []
+    with open(path, encoding='utf-8') as stream:
+        for line in stream:
+            line = line.rstrip('\n')
+            if not line or line.startswith('#'):
+                continue
+            fields = line.split('\t')
+            fields += ['-'] * (9 - len(fields))
+            name, key, label, kind, unicode_glyph, nerd_glyph, color, hosted, packages = fields[:9]
+            rows.append({
+                'name': name, 'key': key, 'label': label, 'kind': kind,
+                'unicode': unicode_glyph, 'nerdfont': nerd_glyph, 'color': color,
+                'hosted': hosted, 'packages': packages,
+            })
+    return tuple(rows)
+
+
+APPS = _load_apps()
+ICON_KEYS = tuple(dict.fromkeys(row['key'] for row in APPS))
+KINDS = {}
+NAMES = {}
+HOSTED_BINS = {}
+_hosted_packages = []
+for _row in APPS:
+    _kind = '' if _row['kind'] == '-' else _row['kind']
+    if not _kind:
+        continue
+    KINDS[_row['name']] = _kind
+    if _row['label'] != '-':
+        NAMES[_kind] = _row['label']
+    if _row['hosted'] == '1':
+        HOSTED_BINS[_row['name']] = _kind
+    if _row['packages'] != '-':
+        for _pattern in _row['packages'].split():
+            _hosted_packages.append((_pattern, _kind))
+HOSTED_PACKAGES = tuple(_hosted_packages)
+AGENT_KINDS = frozenset(KINDS.values())
+AGENT_NAMES = {
+    kind: {name for name, candidate in KINDS.items() if candidate == kind}
+    for kind in AGENT_KINDS
 }
 
 NODE_VALUE_FLAGS = frozenset((
     '-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '--conditions',
 ))
 NODE_EVAL_FLAGS = frozenset(('-e', '--eval', '-p', '--print'))
-HOSTED_BINS = {
-    'pi': 'pi', 'omp': 'omp',
-    'claude': 'claude', 'claude-code': 'claude',
-    'codex': 'codex',
-    'gemini': 'gemini',
-    'opencode': 'opencode',
-    'copilot': 'copilot',
-    'grok': 'grok',
-    'cursor-agent': 'cursor-agent',
-    'agy': 'agy', 'antigravity': 'agy',
-    'crush': 'crush',
-}
-HOSTED_PACKAGES = (
-    ('/pi-coding-agent/', 'pi'),
-    ('/oh-my-pi/', 'omp'),
-    ('/@anthropic-ai/claude-code/', 'claude'),
-    ('/@google/gemini-cli/', 'gemini'),
-    ('/gemini-cli/', 'gemini'),
-    ('/@openai/codex/', 'codex'),
-    ('/cursor-agent/', 'cursor-agent'),
-    ('/@github/copilot/', 'copilot'),
-    ('/opencode-ai/', 'opencode'),
-    ('/node_modules/opencode/', 'opencode'),
-)
 
 # Shells, launchers, runtimes, and sandbox wrappers an agent may run under and
 # still belong to its pane. A sandbox wrapper usually stays the agent's parent. Any other process in between (an editor such as nvim, or lazygit)
@@ -119,14 +128,6 @@ def is_headless_args(kind, args):
             if not arg.startswith('-'):
                 return arg == 'run'
     return False
-
-
-NAMES = {
-    'codex': 'Codex', 'claude': 'Claude Code', 'opencode': 'OpenCode',
-    'gemini': 'Gemini CLI', 'pi': 'Pi', 'omp': 'Oh My Pi',
-    'agy': 'Antigravity', 'cursor-agent': 'cursor-agent',
-    'crush': 'Crush', 'copilot': 'Copilot CLI', 'grok': 'Grok Build', 'hermes': 'Hermes',
-}
 
 
 def is_python(name):

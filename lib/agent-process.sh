@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Process identity and ancestry helpers. Linux uses /proc without spawning ps.
+# shellcheck disable=SC1091
+source "${BASH_SOURCE[0]%/*}/apps-lib.sh"
 canopy_ps_loaded=0
 declare -gA CANOPY_PPID CANOPY_LSTART CANOPY_COMM CANOPY_KIND CANOPY_AGENT_KIND
 # PIDs with a CANOPY_KIND or CANOPY_AGENT_KIND entry, so pane lookups skip the rest of the table.
@@ -19,7 +21,7 @@ canopy_ps_status=0
 canopy_load_ps_snapshot() {
   ((canopy_ps_loaded)) && return "$canopy_ps_status"
   canopy_ps_loaded=1
-  local pid ppid w1 w2 w3 w4 w5 argv0 rest raw akind
+  local pid ppid w1 w2 w3 w4 w5 argv0 rest raw akind comm
   local -a rest_args
   # args= exposes argv0 for Node CLIs whose comm is a thread name (e.g. MainThread).
   raw="$(ps -eo pid=,ppid=,lstart=,args= 2>/dev/null)"
@@ -30,19 +32,16 @@ canopy_load_ps_snapshot() {
     CANOPY_LSTART[$pid]="$w1 $w2 $w3 $w4 $w5"
     argv0=${argv0##*/}
     CANOPY_COMM[$pid]=${argv0%.exe}
-    # Inline canopy_agent_kind_from_name: a function call per process costs more
-    # than the classification itself across a full table. Keep the two in sync
-    # (tests/agent_detection.py checks them against each other on live processes).
+    # Inline the registry lookup: a function call per process costs more than
+    # the classification itself across a full table.
+    comm=${CANOPY_COMM[$pid]}
     akind=''
-    case "${CANOPY_COMM[$pid]}" in
-      codex) akind=codex ;;
-      claude|claude-code) akind=claude ;;
-      opencode|gemini|pi|omp|agy|crush|copilot|grok) akind=${CANOPY_COMM[$pid]} ;;
-      hermes|hermes-agent) akind=hermes ;;
-      antigravity) akind=agy ;;
-      agent|cursor-agent) akind=cursor-agent ;;
-      [0-9]*) canopy_is_claude_version "${CANOPY_COMM[$pid]}" && akind=claude ;;
-    esac
+    if [[ $comm =~ ^[A-Za-z0-9._-]+$ ]]; then
+      akind=${CANOPY_APP_KIND[$comm]:-}
+    fi
+    if [[ -z $akind && $comm == [0-9]* ]] && canopy_is_claude_version "$comm"; then
+      akind=claude
+    fi
     if [[ -n $akind ]]; then
       CANOPY_AGENT_KIND[$pid]=$akind
       CANOPY_AGENT_PIDS+=("$pid")
@@ -119,18 +118,23 @@ canopy_hermes_args() {
 # Node/Bun-hosted CLIs (Pi, Oh My Pi, Gemini CLI, npm Claude/Codex/Copilot,
 # etc.) identify from their first script operand; any other Node process stays node.
 canopy_hosted_agent() {
-  local host=${1:-} token base norm skip_next=0
+  local host=${1:-} token base norm skip_next=0 i
   CANOPY_REPLY=''
   shift || true
   host=${host##*/}
   host=${host%.exe}
   case "$host" in
-    pi|omp) CANOPY_REPLY=$host; printf '%s' "$host"; return 0 ;;
-    hermes|hermes-agent) CANOPY_REPLY=hermes; printf 'hermes'; return 0 ;;
     node|nodejs|bun) ;;
     python|Python|python[0-9]|python[0-9].*)
       canopy_hermes_args "$@" || return 1
       CANOPY_REPLY=hermes; printf 'hermes'; return 0 ;;
+    pi|omp|hermes|hermes-agent)
+      if [[ $host =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$host]:-} ]]; then
+        CANOPY_REPLY=${CANOPY_APP_KIND[$host]}
+        printf '%s' "$CANOPY_REPLY"
+        return 0
+      fi
+      return 1 ;;
     *) return 1 ;;
   esac
   while (($#)); do
@@ -150,29 +154,19 @@ canopy_hosted_agent() {
     esac
     base=${token##*/}
     base=${base%.exe}
-    case "$base" in
-      pi|omp|codex|gemini|opencode|copilot|grok|cursor-agent|crush|claude|agy)
-        CANOPY_REPLY=$base ;;
-      claude-code)
-        CANOPY_REPLY=claude ;;
-      antigravity)
-        CANOPY_REPLY=agy ;;
-      *)
-        norm="/${token#/}"
-        norm=${norm//\\//}
-        case "$norm" in
-          */pi-coding-agent/*) CANOPY_REPLY=pi ;;
-          */oh-my-pi/*) CANOPY_REPLY=omp ;;
-          */@anthropic-ai/claude-code/*) CANOPY_REPLY=claude ;;
-          */@google/gemini-cli/*|*/gemini-cli/*) CANOPY_REPLY=gemini ;;
-          */@openai/codex/*) CANOPY_REPLY=codex ;;
-          */cursor-agent/*) CANOPY_REPLY=cursor-agent ;;
-          */@github/copilot/*) CANOPY_REPLY=copilot ;;
-          */opencode-ai/*|*/node_modules/opencode/*) CANOPY_REPLY=opencode ;;
-          *) return 1 ;;
-        esac
-        ;;
-    esac
+    if [[ $base =~ ^[A-Za-z0-9._-]+$ && ${CANOPY_APP_HOSTED[$base]:-} == 1 && -n ${CANOPY_APP_KIND[$base]:-} ]]; then
+      CANOPY_REPLY=${CANOPY_APP_KIND[$base]}
+    else
+      norm="/${token#/}"
+      norm=${norm//\\//}
+      for ((i = 0; i < ${#CANOPY_APP_PACKAGES[@]}; i++)); do
+        if [[ $norm == *"${CANOPY_APP_PACKAGES[i]}"* ]]; then
+          CANOPY_REPLY=${CANOPY_APP_PACKAGE_KINDS[i]}
+          break
+        fi
+      done
+      [[ -n $CANOPY_REPLY ]] || return 1
+    fi
     if [[ $CANOPY_REPLY == codex && ( ${1:-} == app-server || ${2:-} == app-server ) ]]; then
       CANOPY_REPLY=''
       return 1
@@ -317,53 +311,35 @@ canopy_process_identity() {
   return 1
 }
 canopy_agent_name_matches() {
-  local target=${1%.exe}
-  case "$2:$target" in
-    codex:codex|claude:claude|claude:claude-code|opencode:opencode|gemini:gemini|pi:pi|omp:omp|agy:agy|agy:antigravity|cursor-agent:agent|cursor-agent:cursor-agent|copilot:copilot|grok:grok|hermes:hermes|hermes:hermes-agent) return 0 ;;
-    claude:*) canopy_is_claude_version "$target" && return 0; return 1 ;;
-    *) return 1 ;;
-  esac
+  local target=${1%.exe} kind=${2:-}
+  [[ -n $kind && $target =~ ^[A-Za-z0-9._-]+$ ]] || return 1
+  if [[ $kind == claude ]] && canopy_is_claude_version "$target"; then
+    return 0
+  fi
+  [[ ${CANOPY_APP_KIND[$target]:-} == "$kind" ]]
 }
 # Map a process basename to Canopy's agent kind (CANOPY_REPLY).
 canopy_agent_kind_from_name() {
   local name=${1##*/}
   name=${name%.exe}
   CANOPY_REPLY=''
-  case "$name" in
-    codex) CANOPY_REPLY=codex ;;
-    claude|claude-code) CANOPY_REPLY=claude ;;
-    opencode|gemini|pi|omp|agy|crush|copilot|grok) CANOPY_REPLY=$name ;;
-    hermes|hermes-agent) CANOPY_REPLY=hermes ;;
-    antigravity) CANOPY_REPLY=agy ;;
-    agent|cursor-agent) CANOPY_REPLY=cursor-agent ;;
-    *)
-      if canopy_is_claude_version "$name"; then
-        CANOPY_REPLY=claude
-      else
-        return 1
-      fi
-      ;;
-  esac
+  if [[ $name =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$name]:-} ]]; then
+    CANOPY_REPLY=${CANOPY_APP_KIND[$name]}
+  elif canopy_is_claude_version "$name"; then
+    CANOPY_REPLY=claude
+  else
+    return 1
+  fi
   printf '%s' "$CANOPY_REPLY"
 }
 # Display label for a kind (CANOPY_REPLY).
 canopy_agent_label() {
-  CANOPY_REPLY=''
-  case "$1" in
-    codex) CANOPY_REPLY='Codex' ;;
-    claude) CANOPY_REPLY='Claude Code' ;;
-    opencode) CANOPY_REPLY='OpenCode' ;;
-    gemini) CANOPY_REPLY='Gemini CLI' ;;
-    pi) CANOPY_REPLY='Pi' ;;
-    omp) CANOPY_REPLY='Oh My Pi' ;;
-    agy) CANOPY_REPLY='Antigravity' ;;
-    cursor-agent) CANOPY_REPLY='cursor-agent' ;;
-    crush) CANOPY_REPLY='Crush' ;;
-    copilot) CANOPY_REPLY='Copilot CLI' ;;
-    grok) CANOPY_REPLY='Grok Build' ;;
-    hermes) CANOPY_REPLY='Hermes' ;;
-    *) CANOPY_REPLY=$1 ;;
-  esac
+  local kind=${1:-}
+  if [[ $kind =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_LABEL[$kind]:-} ]]; then
+    CANOPY_REPLY=${CANOPY_APP_LABEL[$kind]}
+  else
+    CANOPY_REPLY=$kind
+  fi
   printf '%s' "$CANOPY_REPLY"
 }
 # Shells, runtimes, and wrappers an agent may sit under and still belong to the pane.
@@ -374,9 +350,9 @@ canopy_agent_carrier() {
   if [[ -n $kind ]]; then
     canopy_agent_name_matches "$name" "$kind" && return 0
   else
-    case "$name" in
-      codex|claude|claude-code|opencode|gemini|pi|omp|agy|antigravity|agent|cursor-agent|crush|copilot|grok|hermes|hermes-agent) return 0 ;;
-    esac
+    if [[ $name =~ ^[A-Za-z0-9._-]+$ && -n ${CANOPY_APP_KIND[$name]:-} ]]; then
+      return 0
+    fi
     canopy_is_claude_version "$name" && return 0
   fi
   case "$name" in

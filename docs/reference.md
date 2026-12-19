@@ -463,7 +463,7 @@ This concerns **last-content removal**. An explicit native `kill-window` or `kil
 
 ### Snapshot rendering and stable selection
 
-The Tree source collects configuration, sessions, window occurrences, panes, and clients in one batched tmux invocation. `lib/tree-render.awk` reads UI state once, builds relationships and notification totals in memory, then emits a complete tree. There are no per-row tmux queries, collapse-state greps, or hostname processes. Control bytes in names, paths, titles and custom icons are replaced before parsing; display text cannot inject snapshot fields or ANSI controls.
+The Tree source collects configuration, sessions, window occurrences, panes, and clients in one batched tmux invocation. `lib/tree-render.awk` reads UI state once, builds relationships and notification totals in memory, then emits a complete tree. There are no per-row tmux queries, collapse-state greps, or hostname processes. Control bytes in names, paths, titles and custom icons are replaced before parsing; display text cannot inject snapshot fields or ANSI controls. Recognized apps and agents are described once in `lib/apps.tsv` (command aliases, icon keys, labels, agent kinds, glyphs, colors, and hosted Node/Bun packages); the shell, awk, and Python consumers all read that registry, so adding an alias or app does not require matching edits in each script.
 
 The sidebar uses `reload-sync` to replace completed lists rather than displaying partial builds or clearing the current screen first. Its generated header and footer are published separately from selectable rows and updated explicitly, avoiding input-header reset redraws and stale headers on empty views or source recovery. Each row has an action token, visible text, and a hidden stable identity. `--track --id-nth=3` preserves selection through renames, changing badges, and reloads. Linked pane identities include their session occurrence; Enter and collapse use that occurrence without changing the native pane action token. If the selected object disappears, fzf falls back to a remaining row. Search examines the visible text, not the hidden IDs, and queries survive refreshes.
 
@@ -1090,6 +1090,8 @@ When smooth navigation is enabled, the plugin wraps `prefix + n`, `prefix + p`, 
 | `scripts/info` | Render session/window/pane metadata in a native popup |
 | `scripts/sidebar` | Own the long-running fzf process and its temporary state |
 | `scripts/tree-source` | Collect one batched, sanitized metadata snapshot |
+| `lib/apps.tsv` | Shared app/agent registry: aliases, icon keys, labels, kinds, glyphs, colors, and hosted packages |
+| `lib/apps-lib.sh` | Load the app/agent registry into shell arrays |
 | `lib/tree-render.awk` | Render hierarchy, badges, state and occurrence-aware row identities |
 | `scripts/tree-action` | Navigate, create, rename, delete, move, and manage selected objects |
 | `scripts/tree-preview` | Render metadata and captured pane output |
@@ -1097,7 +1099,7 @@ When smooth navigation is enabled, the plugin wraps `prefix + n`, `prefix + p`, 
 | `scripts/agent-hook`, `scripts/codex-hook`, `scripts/agent-report` | Shell entrypoints for lifecycle adapters and the common reporter contract |
 | `lib/agent-hook.py`, `lib/codex-hook.py` | Lifecycle event normalizers and reporters (including Codex `app-server` routing) |
 | `lib/agent_reporting.py` | Shared pane-option storage, process identity checks, per-pane locking, and alert triggers |
-| `lib/agent_kinds.py` | Canonical agent names, carrier-process allowlist, and hosted Node/Bun/Python/Hermes argv resolution |
+| `lib/agent_kinds.py` | Load the shared app/agent registry for Python, plus carrier-process rules and hosted Node/Bun/Python/Hermes argv resolution |
 | `lib/subagent_state.py` | Parse, update, and format per-pane subagent records |
 | `lib/agent-process.sh`, `lib/agent-process.py` | Portable `ps` and Linux `/proc` agent process tree detection |
 | `scripts/agent-refresh`, `scripts/agent-expiry` | Debounced agent-event refresh and 15-minute stale-report expiry workers |
