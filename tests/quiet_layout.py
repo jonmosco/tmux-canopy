@@ -55,7 +55,8 @@ def render(icons, density='normal', compact=''):
                    ['S', '$2', 'session-3', '0'], ['W', '$2', '@3', '1', 'zsh', '1', 'off', '', '', '', '0'],
                    pane('%5', '@3', '1', 'zsh', '/projects/docs', '105'),
                    ['S', '$3', 'notes', '0'], ['W', '$3', '@4', '1', 'zsh', '1', 'off', '', '', '', '0'],
-                   pane('%8', '@4', '1', 'zsh', '/projects/notes', '108')]
+                   pane('%8', '@4', '1', 'zsh', '/projects/notes', '108'),
+                   ['G', '%8', 'trunk']]
         run = sp.run(['awk', '-v', 'header=1', '-v', 'stable=1', '-v', 'nul=1',
                       '-f', str(ROOT / 'lib/tree-render.awk'), str(state), '-'],
                      input='\n'.join(SEP.join(r) for r in records) + '\n', text=True,
@@ -160,9 +161,11 @@ def main():
         # window shows one per pane. Nothing mixed claims one.
         tail = {key: ANSI.sub('', tree[key]).rstrip() for key in tree}
         assert tail['S:$1'].endswith('docs') and not tail['W:@2:$1'].endswith('docs'), (tail['S:$1'], tail['W:@2:$1'])
-        # ...unless the session is named after that directory: the detail would
-        # only repeat its name.
+        # ...unless the session is named after that directory: only the branch
+        # detail remains, never the same name twice.
         assert tail['S:$3'].split('\n')[-1].count('notes') == 1, tail['S:$3']
+        branch_detail = '[git:trunk]' if icons == 'ascii' else '\u2387 trunk'
+        assert tail['S:$3'].endswith(branch_detail), tail['S:$3']
         assert not tail['S:$0'].endswith(('api', 'web', 'docs')), tail['S:$0']
         assert tail['W:@0:$0'].endswith('api') and tail['W:@1:$0'].endswith('web'), (tail['W:@0:$0'], tail['W:@1:$0'])
         assert not tail['W:@5:$0'].endswith(('api', 'docs')), tail['W:@5:$0']

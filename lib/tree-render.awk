@@ -862,12 +862,12 @@ function quiet_edge(value, p, edge, budget) {
     if (p == "") return edge
     return quiet_edge_path(value, path[p], git_branch[p], edge, budget)
 }
-function quiet_edge_path(value, place, branch, edge, budget,    plain,room,name,opening,closing,detail) {
+function quiet_edge_path(value, place, branch, edge, budget, omit_name,    plain,room,name,opening,closing,detail) {
     if (place == "") return edge
     plain=value edge; gsub(/\033\[[0-9;]*m/,"",plain)
     room=budget-text_width(plain)-2-(edge == "" ? 0 : 2)
     # @tmux-canopy-directory off leaves only the branch, which needs git context.
-    name=(details_directory == "off" ? "" : place_name(place))
+    name=(details_directory == "off" || omit_name ? "" : place_name(place))
     if (name == "" && branch == "") return edge
     opening=(icons == "ascii" ? " [git:" : " ⎇ "); closing=(icons == "ascii" ? "]" : "")
     # Without a directory the branch leads: "⎇ main", not " ⎇ main".
@@ -1489,14 +1489,17 @@ END {
         }
         if (place_labels()) {
             # The session's own directory heads it; rows then say only where
-            # they differ from it.
+            # they differ from it. A session named after its directory shows
+            # only a branch detail, never the same name twice.
             if (session_anchor(s) != home && !(place_name(session_anchor(s)) == sname[s] && git_branch[s] == "")) {
-                if (card_ok) card_line=quiet_edge_path("", session_anchor(s), git_branch[s], "", width-3-card_indent)
-                if (card_line == "") session_mark=quiet_edge_path(session_body, session_anchor(s), git_branch[s], session_mark, width-3)
+                quiet_omit=(place_name(session_anchor(s)) == sname[s])
+                if (card_ok) card_line=quiet_edge_path("", session_anchor(s), git_branch[s], "", width-3-card_indent, quiet_omit)
+                if (card_line == "") session_mark=quiet_edge_path(session_body, session_anchor(s), git_branch[s], session_mark, width-3, quiet_omit)
             }
         } else if (appearance == "quiet" && !(place_name(quiet_place[s]) == sname[s] && git_branch[quiet_place_pane[s]] == "")) {
-            if (card_ok) card_line=quiet_edge_path("", quiet_place[s], git_branch[quiet_place_pane[s]], "", width-3-card_indent)
-            if (card_line == "") session_mark=quiet_edge(session_body, quiet_place_pane[s], session_mark, width-3)
+            quiet_omit=(place_name(quiet_place[s]) == sname[s])
+            if (card_ok) card_line=quiet_edge_path("", quiet_place[s], git_branch[quiet_place_pane[s]], "", width-3-card_indent, quiet_omit)
+            if (card_line == "") session_mark=quiet_edge_path(session_body, quiet_place[s], git_branch[quiet_place_pane[s]], session_mark, width-3, quiet_omit)
         }
         card_row=(appearance == "quiet" ? quiet_rule_row(session_body, session_mark, width-3) : edge_colored(session_body, session_mark, width-3))
         if (card_line != "") card_row=card_row "\n" sprintf("%*s", card_indent, "") card_line

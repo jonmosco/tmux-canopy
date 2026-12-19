@@ -4,7 +4,11 @@
 # paths, titles, or shell text into tmux commands. Coalesces bursts; does not
 # touch focus location, target, selection, or layout.
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
 

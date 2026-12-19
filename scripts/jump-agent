@@ -3,7 +3,11 @@
 # longest-waiting first (tree order among equals), wrapping around. A no-op
 # when nothing needs input.
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
 canopy_agents_enabled || exit 0

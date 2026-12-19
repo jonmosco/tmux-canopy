@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 
 if [[ "${1:-}" == --render ]]; then
   if ! command -v less >/dev/null 2>&1; then

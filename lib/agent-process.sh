@@ -433,6 +433,12 @@ canopy_resolve_pane_agent() {
     return 0
   fi
   [[ $root =~ ^[1-9][0-9]*$ ]] || return 1
+  # Only an agent or a carrier (shell, launcher, runtime, sandbox) can own an
+  # agent for this pane. A foreground app such as nvim owns its own children,
+  # so skip those panes without loading the process table.
+  if [[ $base != MainThread ]]; then
+    canopy_agent_carrier "$base" '' || return 1
+  fi
   if ((!canopy_ps_loaded)) && [[ -n "${CANOPY_PROC_ROOT:-}" || -d /proc/self ]] && ! declare -F ps >/dev/null; then
     canopy_proc_resolve_pane_agent "$root"
     case $? in

@@ -9,7 +9,11 @@ token="${2:-}"
 state_file="${3:-}"
 accent_sgr="${4:-}"
 [[ "$sidebar" =~ ^%[0-9]+$ && -n "$token" && -n "$state_file" ]] || exit 0
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 cache="${state_file}.animate"
 if [[ -z "$accent_sgr" && -r "${cache}.accent" ]]; then
   IFS= read -r accent_sgr < "${cache}.accent" || accent_sgr=''

@@ -1,3 +1,7 @@
 #!/usr/bin/env bash
 # Read-only lifecycle reporter. Hook output must remain empty.
-exec python3 "$(dirname "${BASH_SOURCE[0]}")/../lib/agent-hook.py" "$@"
+case "${BASH_SOURCE[0]}" in
+  */*) script_dir=${BASH_SOURCE[0]%/*} ;;
+  *) script_dir=. ;;
+esac
+exec python3 "$script_dir/../lib/agent-hook.py" "$@"

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Sidebar-local drawer choice. The existing p binding still hides/shows it.
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
 sidebar="${TMUX_PANE:-}"

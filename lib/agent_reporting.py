@@ -149,10 +149,10 @@ def schedule_expiry(process_pid, process_birth, current_timer):
     token = f"{process_pid}:{process_birth}"
     if current_timer == token:
         return
-    tmux("set-option", "-pq", "-t", PANE, PREFIX + "timer", token)
     worker = Path(__file__).resolve().parents[1] / "scripts" / "agent-expiry"
     command = " ".join(shlex.quote(value) for value in (str(worker), PANE, token))
-    tmux("run-shell", "-b", command)
+    tmux("set-option", "-pq", "-t", PANE, PREFIX + "timer", token,
+         ";", "run-shell", "-b", command)
 
 
 PROC_ROOT = "/proc"

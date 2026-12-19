@@ -18,8 +18,38 @@ canopy_git_root() {
 }
 
 canopy_git_branch() {
-  local root=$1 branch
+  local root=$1
+  local branch='' gitdir="$root/.git" line
   CANOPY_GIT_BRANCH=''
+  # Read HEAD directly for the common attached-branch case. This avoids
+  # starting git on every render or preview; worktrees and submodules store
+  # a "gitdir: path" file instead of a .git directory.
+  if [[ -f "$gitdir" ]]; then
+    if IFS= read -r line < "$gitdir" 2>/dev/null; then
+      case "$line" in
+        'gitdir: '*)
+          gitdir=${line#gitdir: }
+          [[ "$gitdir" == /* ]] || gitdir="$root/$gitdir"
+          ;;
+        *) gitdir='' ;;
+      esac
+    else
+      gitdir=''
+    fi
+  fi
+  if [[ -n "$gitdir" && -f "$gitdir/HEAD" ]] &&
+     IFS= read -r line < "$gitdir/HEAD" 2>/dev/null; then
+    case "$line" in
+      'ref: refs/heads/'*)
+        branch=${line#ref: refs/heads/}
+        if [[ -n "$branch" && "$branch" != *[$'\001'-$'\037'$'\177']* ]]; then
+          CANOPY_GIT_BRANCH=$branch
+          return 0
+        fi
+        ;;
+    esac
+  fi
+  # Detached HEADs and unexpected layouts need Git to match core.abbrev.
   # An inherited GIT_DIR/GIT_WORK_TREE must not redirect the query to a
   # different repository than the pane's own working directory.
   branch="$(unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE; git -C "$root" symbolic-ref --quiet --short HEAD 2>/dev/null)" || {

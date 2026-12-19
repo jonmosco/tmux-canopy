@@ -98,7 +98,7 @@ def main():
             assert not log.exists(), 'off mode started git'
             tm('set-option', '-g', '@tmux-canopy-git-context', 'branch')
             labels = rows()
-            assert log.read_text().count('call') == 3, log.read_text()
+            assert not log.exists(), 'attached branch labels must read .git/HEAD without spawning git'
             assert any('feature/alpha' in text for key, text in labels.items() if key.startswith('DIR:')), labels
             assert any('fix/beta' in text for key, text in labels.items() if key.startswith('DIR:'))
             assert any('feature/wt' in text for key, text in labels.items() if key.startswith('DIR:'))

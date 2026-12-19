@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Emit one animated frame from the cached tree snapshot (no tmux rescan).
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 state_file="${TMUX_CANOPY_STATE:-}"
 cache="${state_file}.animate"
 frame_file="${state_file}.animate.frame"

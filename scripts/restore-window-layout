@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Restore split proportions after tmux automatically resizes a selected window.
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
 target="${1:-}"; saved="${2:-}"; dock="${3:-}"

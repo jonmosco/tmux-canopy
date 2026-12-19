@@ -3,7 +3,11 @@
 # The pane-command monitor fires on every command start and exit (a shell
 # running ls fires twice), so a burst of events shares one delayed worker.
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/launch-lib.sh"
 if ! printf -v now '%(%s)T' -1 2>/dev/null || [[ -z "$now" ]]; then

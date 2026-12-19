@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -u
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${BASH_SOURCE[0]}" in
+  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
+  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
+  *) SCRIPT_DIR="$PWD" ;;
+esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/buffer-lib.sh"
 # shellcheck disable=SC1091
@@ -12,14 +16,21 @@ rows="${FZF_PREVIEW_LINES:-12}"
 export FZF_PREVIEW_LINES="$rows"
 
 render() {
-  local mode=''
-  if canopy_agents_enabled && [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]]; then
-    mode="$(tmux show-option -pqv -t "$TMUX_PANE" @tmux_canopy_preview_mode 2>/dev/null || true)"
+  local mode='' agents_state='' client agents_format
+  if [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]]; then
+    # Read the effective agent setting and drawer mode in one tmux call.
+    client="$(canopy_agents_client)"
+    agents_format="$(canopy_agents_format "$client")"
+    IFS=$'\037' read -r agents_state mode < <(
+      tmux display-message -p -t "$TMUX_PANE" "${agents_format}"$'\037'"#{@tmux_canopy_preview_mode}" 2>/dev/null || true
+    )
+  elif canopy_agents_enabled; then
+    agents_state=on
   fi
   if [[ "${TMUX_CANOPY_PREVIEW_EXPANDED:-0}" != 1 ]]; then
-    if canopy_preview_is_inspector "$mode"; then
+    if [[ "$agents_state" == on ]] && canopy_preview_is_inspector "$mode"; then
       case "$token" in P:*|Q:*|X:*|W:*) "$SCRIPT_DIR/agent-preview" "$token"; return ;; esac
-    elif canopy_preview_is_agent_list "$mode"; then
+    elif [[ "$agents_state" == on ]] && canopy_preview_is_agent_list "$mode"; then
       "$SCRIPT_DIR/agent-preview" --list "$token"
       return
     fi
@@ -42,7 +53,7 @@ render() {
     V:empty) printf 'No panes match the Tree filters.\nF / Ctrl-f changes filters; Ctrl-g searches everything.\n' ;;
     V:agents-empty) printf 'No Codex or Claude processes detected in tmux panes.\nPress 1 for Tree or Ctrl-g to search everything.\n' ;;
     V:*)
-      if canopy_agents_enabled; then
+      if [[ "$agents_state" == on ]]; then
         printf 'Switch views with 1 (Tree), 2 (Processes), 3 (Buffers), or 4 (Agents).\n'
       else
         printf 'Switch views with 1 (Tree), 2 (Processes), or 3 (Buffers).\n'

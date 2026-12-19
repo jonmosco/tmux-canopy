@@ -32,7 +32,7 @@ opencode	opencode	OpenCode	opencode	▦		neutral	1	/opencode-ai/ /node_module
 agent	agent	cursor-agent	cursor-agent	⊳		neutral	1	-
 cursor-agent	agent	cursor-agent	cursor-agent	⊳		neutral	1	/cursor-agent/
 agy	antigravity	Antigravity	agy	◎	󰀘	cyan	1	-
-antigravity	antigravity	Antigravity	agy	◎	󰀘	neutral	1	-
+antigravity	antigravity	Antigravity	agy	◎	󰀘	cyan	1	-
 make	make	Make	-	⚙		neutral	0	-
 cmake	make	Make	-	⚙		neutral	0	-
 ninja	make	Make	-	⚙		neutral	0	-
