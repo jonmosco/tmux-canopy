@@ -13,7 +13,7 @@ shellcheck tmux-canopy.tmux scripts/* tests/*.sh
 # The pattern comes from its codepoint so this file does not trip its own check.
 em_dash=$'\u2014'
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  if em_dash_files="$(git ls-files -z | xargs -0 grep -lF -- "$em_dash" 2>/dev/null)" \
+  if em_dash_files="$(git ls-files -z | xargs -0 grep -IlF -- "$em_dash" 2>/dev/null)" \
     && [[ -n "$em_dash_files" ]]; then
     printf 'em dash (U+2014) in tracked text; use a plain dash:\n%s\n' "$em_dash_files" >&2
     exit 1
