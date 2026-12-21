@@ -445,6 +445,8 @@ canopy_apply_palette() {
   canopy_set_role_color selection-bg "$7"
   canopy_set_role_color border "$8"
   CANOPY_COLOR_BG_HEX=${9:-}
+  [[ -z "${10:-}" ]] || canopy_set_role_color fg "${10}"
+  [[ -z "${11:-}" ]] || canopy_set_role_color selection-fg "${11}"
 }
 
 # Normalize a theme name into CANOPY_REPLY. Returns 0 when recognized, 1 (with
@@ -489,7 +491,7 @@ canopy_theme_preset() {
     tokyo-night) canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#292e42' '#3b4261' '#1a1b26' ;;
     tokyo-night-storm) canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#2f3549' '#3b4261' '#24283b' ;;
     tokyo-night-day) canopy_apply_palette 1 '#2e7de9' '#587539' '#8c6c3e' '#f52a65' '#6172b0' '#c4c8da' '#a8aecb' '#e1e2e7' ;;
-    dracula) canopy_apply_palette 0 '#bd93f9' '#50fa7b' '#ffb86c' '#ff5555' '#9ea8c7' '#44475a' '#6272a4' '#282a36' ;;
+    dracula) canopy_apply_palette 0 '#bd93f9' '#50fa7b' '#ffb86c' '#ff5555' '#6272a4' '#44475a' '#6272a4' '#282a36' '#f8f8f2' '#f8f8f2' ;;
     nord) canopy_apply_palette 0 '#88c0d0' '#a3be8c' '#ebcb8b' '#bf616a' '#9aa5b8' '#434c5e' '#4c566a' '#2e3440' ;;
     gruvbox-dark) canopy_apply_palette 0 '#83a598' '#b8bb26' '#fabd2f' '#fb4934' '#a89984' '#3c3836' '#504945' '#282828' ;;
     gruvbox-light) canopy_apply_palette 1 '#076678' '#79740e' '#b57614' '#9d0006' '#665c54' '#ebdbb2' '#d5c4a1' '#fbf1c7' ;;

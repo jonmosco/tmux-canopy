@@ -645,7 +645,7 @@ explicit `#RRGGBB` and derives the bands from it; use it to opt into a tinted do
 `fixed`. `ansi` without an override, `fixed`, and `mono` keep the transparent terminal background
 because Canopy cannot know the terminal's own background from tmux styles.
 
-Named built-in presets set every semantic slot and dark/light polarity without depending on tmux status-bar colors:
+Named built-in presets set every semantic slot and dark/light polarity without depending on tmux status-bar colors. The `dracula` preset follows the official Dracula palette: background `#282a36`, selection `#44475a`, foreground `#f8f8f2`, comment `#6272a4`, red `#ff5555`, orange `#ffb86c`, green `#50fa7b`, and purple `#bd93f9`.
 
 - **Dark presets:** `catppuccin-mocha` (alias `catppuccin`), `catppuccin-macchiato`, `catppuccin-frappe`, `tokyo-night`, `tokyo-night-storm`, `dracula`, `nord`, `gruvbox-dark` (alias `gruvbox`), `github-dark`, `rose-pine`, `rose-pine-moon`, `kanagawa`, `everforest`, `one-dark`, `solarized-dark`.
 - **Light presets:** `catppuccin-latte`, `tokyo-night-day` (alias `tokyo-night-light`), `gruvbox-light`, `github-light`, `rose-pine-dawn`, `solarized-light`.

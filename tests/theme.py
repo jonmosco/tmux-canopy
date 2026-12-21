@@ -285,6 +285,19 @@ done
         latte_solid = ui_colors('catppuccin-latte', 'solid')
         assert 'bg+:#1e66f5,fg+:#ffffff,hl+:#ffffff:bold' in latte_solid, latte_solid
 
+        # Dracula follows the official palette roles and foreground.
+        dracula_preset = ui_colors('dracula')
+        assert 'pointer:#bd93f9:bold' in dracula_preset, dracula_preset
+        assert 'label:#6272a4' in dracula_preset and 'scrollbar:#6272a4' in dracula_preset, dracula_preset
+        assert 'fg:#f8f8f2' in dracula_preset and 'preview-fg:#f8f8f2' in dracula_preset, dracula_preset
+        assert 'bg:#313042' in dracula_preset and 'border:#9083cf' in dracula_preset, dracula_preset
+        assert 'bg+:#44475a,fg+:#f8f8f2:regular' in dracula_preset, dracula_preset
+        palette = resolve()
+        assert palette[0] == 'dracula' and palette[1:4] == ['#bd93f9', '#50fa7b', '#ffb86c'], palette
+        assert palette[4] == '#44475a' and palette[5] == '#6272a4', palette
+        assert palette[9] == '#6272a4' and palette[10] == '#ff5555', palette
+        assert palette[14] == '#f8f8f2' and palette[15] == '#f8f8f2', palette
+
         # Explicit sidebar-bg override pins the body and derives the bands from it.
         tm('set-option', '-g', '@tmux-canopy-color-sidebar-bg', '#112233')
         overridden_bg = ui_colors('catppuccin-mocha')
