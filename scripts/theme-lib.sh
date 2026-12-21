@@ -204,7 +204,7 @@ canopy_mix_hex() {
   CANOPY_REPLY=$out
 }
 
-# Derive the tinted dock surface from the resolved theme. The body gets a 10%
+# Derive the tinted dock surface from the resolved theme. The body gets a 6%
 # accent wash over the theme background, with stronger header/footer bands and
 # a mixed accent border. An explicit sidebar-bg override pins the body and the
 # header/footer/preview bands tint from it.
@@ -234,11 +234,11 @@ canopy_derive_sidebar_colors() {
     canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
     canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
   else
-    canopy_mix_hex "$base" "$accent" 10 || return 0
+    canopy_mix_hex "$base" "$accent" 6 || return 0
     CANOPY_COLOR_SIDEBAR_BG_FZF=$CANOPY_REPLY
-    canopy_mix_hex "$base" "$accent" 17 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
-    canopy_mix_hex "$base" "$accent" 8 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
-    canopy_mix_hex "$base" "$accent" 6 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 12 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
   fi
   if canopy_color_to_hex "${CANOPY_COLOR_BORDER_FZF:-}"; then
     border=$CANOPY_REPLY

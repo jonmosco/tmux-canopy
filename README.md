@@ -153,7 +153,7 @@ set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including
 <details>
 <summary>tmux workflow</summary>
 
-[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=14)](docs/assets/canopy-demo.gif?v=14)
+[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=15)](docs/assets/canopy-demo.gif?v=15)
 </details>
 
 <details>

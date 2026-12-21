@@ -255,16 +255,16 @@ const IDEAS = [
     badge: 'Implemented',
     style(t) {
       return {
-        sbBg: mix(t.accent, t.bg, 0.10),
+        sbBg: mix(t.accent, t.bg, 0.06),
         sbBorder: `1px solid ${mix(t.accent, t.border, 0.5)}`,
-        sbHeaderBg: mix(t.accent, t.bg, 0.17),
-        sbFooterBg: mix(t.accent, t.bg, 0.08),
-        sbPreviewBg: mix(t.accent, t.bg, 0.06),
+        sbHeaderBg: mix(t.accent, t.bg, 0.12),
+        sbFooterBg: mix(t.accent, t.bg, 0.05),
+        sbPreviewBg: mix(t.accent, t.bg, 0.04),
         sbShadow: `inset -1px 0 0 ${alpha(t.accent, 0.16)}`
       };
     },
-    tags(t) { return [['surface', mix(t.accent, t.bg, 0.10)], ['edge', mix(t.accent, t.border, 0.5)], ['header', mix(t.accent, t.bg, 0.17)]]; },
-    impl: 'derive <code>sidebar-bg = accent 10% + bg</code> · <code>border = accent 50% + border</code>'
+    tags(t) { return [['surface', mix(t.accent, t.bg, 0.06)], ['edge', mix(t.accent, t.border, 0.5)], ['header', mix(t.accent, t.bg, 0.12)]]; },
+    impl: 'derive <code>sidebar-bg = accent 6% + bg</code> · <code>border = accent 50% + border</code>'
   },
   {
     id: 'chrome',

@@ -271,16 +271,16 @@ done
         mocha = ui_colors('catppuccin-mocha', 'solid')
         assert 'pointer:#89b4fa:bold' in mocha, mocha
         assert 'bg+:#89b4fa,fg+:#000000,hl+:#000000:bold' in mocha, mocha
-        assert 'bg:#292d42' in mocha and 'list-bg:#292d42' in mocha, mocha
-        assert 'header-bg:#303851' in mocha, mocha
-        assert 'footer-bg:#272a3e' in mocha, mocha
-        assert 'preview-bg:#24273a' in mocha, mocha
+        assert 'bg:#24273a' in mocha and 'list-bg:#24273a' in mocha, mocha
+        assert 'header-bg:#2b3046' in mocha, mocha
+        assert 'footer-bg:#232638' in mocha, mocha
+        assert 'preview-bg:#222436' in mocha, mocha
         assert 'border:#677eaa' in mocha, mocha
 
         latte_subtle = ui_colors('catppuccin-latte', 'subtle')
         assert 'pointer:#1e66f5:bold' in latte_subtle, latte_subtle
         assert 'bg+:#ccd0da,fg+:-1:regular' in latte_subtle, latte_subtle
-        assert 'bg:#dae3f5' in latte_subtle and 'list-bg:#dae3f5' in latte_subtle, latte_subtle
+        assert 'bg:#e2e9f5' in latte_subtle and 'list-bg:#e2e9f5' in latte_subtle, latte_subtle
         assert 'border:#6d93e1' in latte_subtle, latte_subtle
         latte_solid = ui_colors('catppuccin-latte', 'solid')
         assert 'bg+:#1e66f5,fg+:#ffffff,hl+:#ffffff:bold' in latte_solid, latte_solid
