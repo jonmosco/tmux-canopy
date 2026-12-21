@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [Controls](#essential-controls) · [Agent setup](#ai-agent-monitoring) · [Demos](#preview) · [Reference](docs/reference.md)
 
-[![tmux workflow in Canopy: open the quarter-width dock, split panes, run tests, start a Claude Code agent, cycle layouts, move between panes and windows, and jump to the waiting agent.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
+[![tmux workflow in Canopy: open the quarter-width dock, split panes, run tests, start a Claude Code agent, cycle layouts, move between panes and windows, and jump to the waiting agent while its Agent inspector stays visible in the bottom preview drawer.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
 
 <a id="features"></a>
 <a id="why-canopy"></a>
@@ -153,7 +153,7 @@ set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including
 <details>
 <summary>tmux workflow</summary>
 
-[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width](docs/assets/canopy-demo.gif?v=12)](docs/assets/canopy-demo.gif?v=12)
+[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=13)](docs/assets/canopy-demo.gif?v=13)
 </details>
 
 <details>

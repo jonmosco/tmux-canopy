@@ -351,7 +351,8 @@ set -g pane-active-border-style 'fg=#6272a4'
 set -g @tmux-canopy-icon-theme nerdfont
 set -g @tmux-canopy-agents {agents_default}
 set -g @tmux-canopy-width {sidebar_width}
-set -g @tmux-canopy-preview-height 30%
+set -g @tmux-canopy-preview {'on' if args.demo == 'preview' else 'off'}
+set -g @tmux-canopy-preview-height 25%
 set -g @tmux-canopy-animate {'off' if args.hero else 'on'}
 set -g @tmux-canopy-density normal
 set -g @tmux-canopy-alerts {alerts_mode}
@@ -524,7 +525,7 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
 
             if args.demo == 'preview':
                 time.sleep(.7)
-                caption(f'{key}prefix T{plain}  open Canopy')
+                caption(f'{key}prefix T{plain}  open Canopy  {key}i{plain}  agent preview')
                 keys('C-b', 'T', pause=.15)
                 sidebar = ''
                 for _ in range(60):
@@ -535,6 +536,8 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                 if not sidebar:
                     raise RuntimeError('sidebar did not open')
                 time.sleep(1.1)
+                keys('i', pause=.25)
+                time.sleep(.55)
 
                 caption(f'{key}Enter{plain} focus  {key}prefix %{plain}  split into panes')
                 keys('Enter', pause=.4)
@@ -607,6 +610,8 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                 sidebar_view = tm('capture-pane', '-p', '-t', sidebar)
                 if 'make test' not in sidebar_view:
                     raise RuntimeError(f'agent request did not show in sidebar:\n{sidebar_view}')
+                if 'Agent inspector' not in sidebar_view and 'Needs input' not in sidebar_view:
+                    raise RuntimeError(f'agent preview did not stay visible in sidebar:\n{sidebar_view}')
                 if args.hero:
                     control('detach-client', '-t', control_client)
                     recorder.wait(timeout=20)

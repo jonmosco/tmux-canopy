@@ -9,9 +9,11 @@ The loop opens with the dock already visible, splits the pane with prefix `%` an
 `git status -sb` and `npm test`, starts a Claude Code agent with `claude`, cycles content layouts
 with prefix Space, moves between panes with prefix arrows, opens a second window with prefix `c`
 and switches windows with prefix `n` / `p`, then jumps to the waiting agent with prefix Left, `n`.
-The still is the final held frame: three panes, tests passing, and Claude Code waiting on
-`make test`. Open `docs/index.html` to review the loop or choose Still. The page defaults to
-Still when the browser requests reduced motion.
+The preview drawer is enabled at the bottom quarter of the sidebar (`@tmux-canopy-preview-height 25%`)
+and switched to the Agent inspector with `i`, so the waiting agent's status and request stay visible
+while the tree scrolls. The still is the final held frame: three panes, tests passing, Claude Code
+waiting on `make test`, and the Agent inspector in the bottom drawer. Open `docs/index.html` to
+review the loop or choose Still. The page defaults to Still when the browser requests reduced motion.
 
 The recorder is [`record.py`](record.py), not a mockup. It builds fictional projects and agent events on a private tmux server and records an attached client; it never records your real sessions. Keys are checked against `scripts/ui-options.sh` (`j/k`, `h/l`, `/`, `p`, `4`, `n`) and the plugin and tmux bindings (`prefix + T`, `prefix + %`, `prefix + "`, `prefix + Space`, `prefix + arrows`, `prefix + c`, `prefix + n/p`, `prefix + Left`). Keep the scenes tied to those bindings when they change.
 
@@ -23,12 +25,12 @@ trimmed to the split beat onward; the preview still defaults to the final held f
 
 | Beat | On screen | Evidence to review |
 |---|---|---|
-| Open | A single pane at `~/acme-api`; `prefix T` docks Canopy at one quarter width | Sidebar shows the session, `0:main`, and its sole shell pane; no extra setup windows. |
+| Open | A single pane at `~/acme-api`; `prefix T` docks Canopy at one quarter width, then `i` shows the Agent inspector in the bottom quarter of the sidebar | Sidebar shows the session, `0:main`, its sole shell pane, and the preview drawer at the bottom; no extra setup windows. |
 | Split | `Enter` focuses the pane, `git status -sb` runs, then `prefix %` splits vertically; `npm test` runs in the new pane, then `prefix "` splits horizontally and `claude` starts a demo agent | Three panes appear in order; the sidebar updates to `1:bash`, `2:bash`, `3:claude`; the agent transcript and test output fit their panes. |
 | Agent state | Agent hooks report session start and a prompt, so `3:claude` shows the working badge | Sidebar header counts the live agent; the dock remains on the left while the agent pane runs. |
 | Layout | `prefix Space` cycles content layouts three times | Pane arrangements change while the 25-column dock and sidebar stay fixed. |
 | Move | Prefix arrows move focus between panes; `prefix c` opens a second window, `git log --oneline -4` runs, and `prefix n` / `prefix p` switch windows | The sidebar follows the active window and keeps the main window's three panes visible in the tree. |
-| Jump to attention | A permission request arrives for `make test` while the logs window is focused; `prefix Left` focuses the dock, then `n` jumps back to the waiting agent | Final frame holds on the main window with `3:claude !` and `make test…` in the sidebar and Claude Code waiting in its pane. |
+| Jump to attention | A permission request arrives for `make test` while the logs window is focused; `prefix Left` focuses the dock, then `n` jumps back to the waiting agent | Final frame holds on the main window with `3:claude !` and `make test…` in the sidebar, the Agent inspector showing Needs input and `make test` in the bottom quarter drawer, and Claude Code waiting in its pane. |
 
 ## README tour (~41 seconds)
 
