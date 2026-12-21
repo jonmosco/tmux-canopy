@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [Controls](#essential-controls) · [Agent setup](#ai-agent-monitoring) · [Demos](#preview) · [Reference](docs/reference.md)
 
-[![Canopy in tmux: reply to an OpenCode question about caching without leaving Claude Code. The inspector switches from Needs input to Working.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
+[![tmux workflow in Canopy: open the quarter-width dock, split panes, run tests, start a Claude Code agent, cycle layouts, move between panes and windows, and jump to the waiting agent.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
 
 <a id="features"></a>
 <a id="why-canopy"></a>
@@ -151,9 +151,9 @@ set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including
 </details>
 
 <details>
-<summary>Agent workflow</summary>
+<summary>tmux workflow</summary>
 
-[![Inspect a question and Git changes, reply inline, and jump to a waiting agent](docs/assets/canopy-demo.gif?v=11)](docs/assets/canopy-demo.gif?v=11)
+[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width](docs/assets/canopy-demo.gif?v=12)](docs/assets/canopy-demo.gif?v=12)
 </details>
 
 <details>

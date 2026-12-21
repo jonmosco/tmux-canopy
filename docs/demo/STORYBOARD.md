@@ -3,25 +3,32 @@
 ## README and landing page loop
 
 `uv run --with pillow python docs/demo/record.py --hero` regenerates
-`docs/assets/canopy-hero.gif` and its still `canopy-hero.png` using the recording tools below. The active pane
-shows a fictional Claude Code transcript while the real dock inspects an
-OpenCode question in a different session. Check that the question appears
-both under the selected window and in the inspector. The loop shows `>` opening
-the reply prompt, typing “Use Redis for shared sessions”, and OpenCode returning
-to Working. Open `docs/index.html` to review the loop or choose Still. The
-page defaults to Still when the browser requests reduced motion.
+`docs/assets/canopy-hero.gif` and its still `canopy-hero.png` using the recording tools below.
+It records a 100-column tmux workspace with Canopy docked at 25 columns, one quarter of the screen.
+The loop opens with the dock already visible, splits the pane with prefix `%` and `"`, runs
+`git status -sb` and `npm test`, starts a Claude Code agent with `claude`, cycles content layouts
+with prefix Space, moves between panes with prefix arrows, opens a second window with prefix `c`
+and switches windows with prefix `n` / `p`, then jumps to the waiting agent with prefix Left, `n`.
+The still is the final held frame: three panes, tests passing, and Claude Code waiting on
+`make test`. Open `docs/index.html` to review the loop or choose Still. The page defaults to
+Still when the browser requests reduced motion.
 
-The recorder is [`record.py`](record.py), not a mockup. It builds fictional projects and agent events on a private tmux server and records an attached client; it never records your real sessions. Keys are checked against `scripts/ui-options.sh` (`j/k`, `h/l`, `/`, `p`, `4`, `n`) and the plugin toggle (`prefix + T` in `tmux-canopy.tmux`). Keep the scenes tied to those bindings when they change.
+The recorder is [`record.py`](record.py), not a mockup. It builds fictional projects and agent events on a private tmux server and records an attached client; it never records your real sessions. Keys are checked against `scripts/ui-options.sh` (`j/k`, `h/l`, `/`, `p`, `4`, `n`) and the plugin and tmux bindings (`prefix + T`, `prefix + %`, `prefix + "`, `prefix + Space`, `prefix + arrows`, `prefix + c`, `prefix + n/p`, `prefix + Left`). Keep the scenes tied to those bindings when they change.
 
-## Agent workflow (`--demo preview`, ~18 seconds)
+## tmux workflow (`--demo preview`, ~26 seconds)
+
+The preview uses a 100-column terminal with the Canopy dock at 25 columns. It starts from one
+interactive tmux pane and builds the workspace live. The `--hero` loop is the same recording
+trimmed to the split beat onward; the preview still defaults to the final held frame.
 
 | Beat | On screen | Evidence to review |
 |---|---|---|
-| Open | Neovim open on `src/auth/login.ts` in `acme-api`; `prefix T` docks Canopy beside it with 3 agents (`Claude Code`, `OpenCode`, `Codex`) working across sessions | Frame 1 shows a real editor workspace, not a blank shell; Canopy docks cleanly on the left without cramping Neovim. |
-| Subagents | `Explore` and `Plan` subagents appear under `acme-api`'s Claude window | Subagent rows indent beneath `1:api · claude`; green `●` stays pinned to `0:editor · nvim`. |
-| Question & Inspector | OpenCode asks `Use Redis or memory cache?` (`!`). Select `acme-web`'s cache window with `j`, then press `i`. | Inspector shows `! Needs input · question`, the plugin report age, `⎇ redis` change counts, and the full question. |
-| Inline reply (`>`) | `>` sends `Use Redis for shared sessions` to `acme-web:0.0` | Right pane never leaves Neovim; `acme-web` flips from `!` back to `▷` (`Working · edit`). |
-| Attention jump (`n`) | `billing`'s Codex requests `pytest tests/webhooks.py` (`!`); `n` jumps across sessions to `billing` | Active session switches to `billing` showing the approval prompt; final frame holds on the live UI, never a detach screen. |
+| Open | A single pane at `~/acme-api`; `prefix T` docks Canopy at one quarter width | Sidebar shows the session, `0:main`, and its sole shell pane; no extra setup windows. |
+| Split | `Enter` focuses the pane, `git status -sb` runs, then `prefix %` splits vertically; `npm test` runs in the new pane, then `prefix "` splits horizontally and `claude` starts a demo agent | Three panes appear in order; the sidebar updates to `1:bash`, `2:bash`, `3:claude`; the agent transcript and test output fit their panes. |
+| Agent state | Agent hooks report session start and a prompt, so `3:claude` shows the working badge | Sidebar header counts the live agent; the dock remains on the left while the agent pane runs. |
+| Layout | `prefix Space` cycles content layouts three times | Pane arrangements change while the 25-column dock and sidebar stay fixed. |
+| Move | Prefix arrows move focus between panes; `prefix c` opens a second window, `git log --oneline -4` runs, and `prefix n` / `prefix p` switch windows | The sidebar follows the active window and keeps the main window's three panes visible in the tree. |
+| Jump to attention | A permission request arrives for `make test` while the logs window is focused; `prefix Left` focuses the dock, then `n` jumps back to the waiting agent | Final frame holds on the main window with `3:claude !` and `make test…` in the sidebar and Claude Code waiting in its pane. |
 
 ## README tour (~41 seconds)
 

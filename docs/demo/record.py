@@ -20,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import shlex
 import shutil
 import struct
 import subprocess as sp
@@ -33,6 +34,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SOCKET = f'canopy-demo-{os.getpid()}'
 STAGE_SOCKET = f'{SOCKET}-stage'
 COLS, ROWS = 120, 32
+# The preview keeps the dock at one quarter of a 100-column terminal, and
+# starts at the first interaction so the whole tmux workflow fits in one loop.
+PREVIEW_COLS = 100
+PREVIEW_WIDTH = 25
 
 
 def drain_pty(master):
@@ -50,9 +55,9 @@ def main():
     parser.add_argument('--output', default=str(ROOT / 'docs' / 'assets'), help='directory for the .cast and .gif')
     parser.add_argument('--font-family', default='Hack Nerd Font Mono,JetBrains Mono,Menlo')
     parser.add_argument('--theme', default='dracula')
-    parser.add_argument('--poster', type=float, default=7.5, help='preview GIF time in seconds for the still')
+    parser.add_argument('--poster', type=float, default=None, help='preview GIF time in seconds for the still')
     parser.add_argument('--demo', choices=('both', 'preview', 'walkthrough', 'tour'), default='both')
-    parser.add_argument('--hero', action='store_true', help='frame the agent inspector for the README (requires Pillow)')
+    parser.add_argument('--hero', action='store_true', help='frame the tmux workflow for the README (requires Pillow)')
     parser.add_argument('--speed', type=float, default=None, help='GIF playback speed (the tour defaults to 1.25)')
     parser.add_argument('--smoke', action='store_true', help='run attached PTY actions and assertions without agg')
     args = parser.parse_args()
@@ -61,10 +66,11 @@ def main():
         args.theme = 'kanagawa'
     if args.demo == 'both':
         extra = ['--smoke'] if args.smoke else []
+        poster_args = [] if args.poster is None else ['--poster', str(args.poster)]
         for demo in ('preview', 'walkthrough'):
             sp.run([sys.executable, __file__, '--demo', demo, '--output', args.output,
                     '--font-family', args.font_family, '--theme', args.theme,
-                    '--poster', str(args.poster), *extra], check=True)
+                    *poster_args, *extra], check=True)
         return
     # GitHub shows the GIF about 830 px wide, which makes column count and font size
     # two separate levers. Columns decide how large the text looks on the page: fewer
@@ -72,12 +78,8 @@ def main():
     # larger one is downsampled into the same 830 px and arrives antialiased rather
     # than soft; see the agg call at the end, where the tour asks for more.
     #
-    # Columns cannot go much below 100 here. Captions live in status-right and share
-    # the status line with the window tabs, which take 52 columns for this session
-    # (10 for status-left plus editor/api/server/release). The longest caption is 48,
-    # so under 100 columns tmux starts truncating them and the status-line click
-    # stops landing on the tab it aims at.
-    cols = 98 if args.hero else 100 if args.demo == 'tour' else COLS
+    # The preview and tour use 100 columns so captions fit beside the window tabs.
+    cols = PREVIEW_COLS if args.demo in ('preview', 'tour') else COLS
     required = ('tmux', 'fzf', 'git', 'asciinema') if args.smoke else ('tmux', 'fzf', 'git', 'asciinema', 'agg')
     for tool in required:
         if not shutil.which(tool):
@@ -100,6 +102,7 @@ def main():
             cast, gif = Path(directory) / 'hero.cast', Path(directory) / 'hero.gif'
         home = Path(directory).resolve() / 'home'
         bin_dir = Path(directory) / 'bin'
+        path_bin = Path(directory) / 'bin-path'
         for path in (home / 'acme-api' / 'src' / 'auth',
                      home / 'acme-api' / 'tests' / 'integration',
                      home / 'acme-api' / 'config',
@@ -110,7 +113,7 @@ def main():
                      home / 'projects' / 'web' / 'src' / 'session',
                      home / 'projects' / 'payments' / 'src',
                      home / 'projects' / 'payments' / 'tests',
-                     home / 'notes', bin_dir):
+                     home / 'notes', bin_dir, path_bin):
             path.mkdir(parents=True)
         login_ts = (
             'import { checkRateLimit } from "./limiter";\n'
@@ -169,12 +172,15 @@ def main():
                 'import { SessionStore } from "../session/store";\n\n'
                 'export function Settings() {\n  const store = new SessionStore();\n'
                 '  return <main data-ttl={store.ttlSeconds}>Account settings</main>;\n}\n')
-        env = {'PATH': os.environ['PATH'], 'HOME': str(home), 'TERM': 'xterm-256color',
+        env = {'PATH': f'{path_bin}:{os.environ["PATH"]}', 'HOME': str(home), 'TERM': 'xterm-256color',
                'LANG': os.environ.get('LANG', 'en_US.UTF-8'), 'SHELL': '/bin/bash',
                'BASH_SILENCE_DEPRECATION_WARNING': '1'}
 
         def run_tm(socket, *argv):
-            result = sp.run(['tmux', '-L', socket, *argv], env=env, capture_output=True, text=True, timeout=15)
+            # Keep the tmux server in the fictional project so unqualified
+            # splits and new windows inherit it rather than the checkout.
+            result = sp.run(['tmux', '-L', socket, *argv], env=env, cwd=str(home / 'acme-api'),
+                            capture_output=True, text=True, timeout=15)
             if result.returncode:
                 raise RuntimeError((argv, result.stderr))
             return result.stdout.strip()
@@ -295,12 +301,32 @@ def main():
  \033[2m12:05:02\033[0m invoice.paid        \033[32mok\033[0m
  \033[2m12:05:09\033[0m charge.refunded     \033[32mok\033[0m
  \033[2m12:05:14\033[0m invoice.failed      \033[33mretry in 30s\033[0m''', shell)
+        if args.demo == 'preview':
+            workflow_agent = program('workflow-agent', '''
+ \033[38;5;173m✻\033[0m Claude Code \033[2m(demo)\033[0m
+
+ \033[1m>\033[0m add rate limiting to login
+
+ \033[38;5;173m⏺\033[0m Reading src/auth/login.ts
+ \033[38;5;173m⏺\033[0m Running npm test
+ \033[38;5;173m✻\033[0m Working…''', f'exec {bin_dir}/claude 3600')
+            claude_cmd = path_bin / 'claude'
+            claude_cmd.write_text('#!/bin/bash\nexec ' + shlex.quote(workflow_agent) + '\n')
+            npm_cmd = path_bin / 'npm'
+            npm_cmd.write_text('#!/bin/bash\n[[ "${1:-}" == test ]] || exit 1\nexec ' + shlex.quote(tests) + '\n')
+            claude_cmd.chmod(0o755)
+            npm_cmd.chmod(0o755)
 
         shell_rc = Path(directory) / 'demo.bashrc'
         shell_rc.write_text('PS1=\'\\[\\033[32m\\]\\w\\[\\033[0m\\] $ \'\n')
 
         alerts_mode = 'off' if args.demo in ('preview', 'tour') else 'tmux'
-        sidebar_width = 42 if args.demo in ('preview', 'tour') else 40
+        if args.demo == 'preview':
+            sidebar_width = PREVIEW_WIDTH
+        elif args.demo == 'tour':
+            sidebar_width = 42
+        else:
+            sidebar_width = 40
         agents_default = 'off' if args.demo == 'tour' else 'on'
         config = Path(directory) / 'tmux.conf'
         config.write_text(f'''
@@ -327,7 +353,7 @@ set -g @tmux-canopy-agents {agents_default}
 set -g @tmux-canopy-width {sidebar_width}
 set -g @tmux-canopy-preview-height 30%
 set -g @tmux-canopy-animate {'off' if args.hero else 'on'}
-set -g @tmux-canopy-density {'detailed' if args.hero else 'normal'}
+set -g @tmux-canopy-density normal
 set -g @tmux-canopy-alerts {alerts_mode}
 set -g @tmux-canopy-appearance quiet
 set -g @tmux-canopy-git-context branch
@@ -340,60 +366,20 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
 
         try:
             if args.demo == 'preview':
-                editor = tm('-f', str(config), 'new-session', '-d', '-s', 'acme-api', '-x', str(COLS), '-y', str(ROWS),
-                            '-n', 'editor', '-c', str(home / 'acme-api'),
-                            '-P', '-F', '#{pane_id}', str(editor_script))
-                api = tm('new-window', '-d', '-t', 'acme-api:', '-n', 'api',
-                         '-c', str(home / 'acme-api' / 'src' / 'auth'),
-                         '-P', '-F', '#{pane_id}', api_agent)
-                web = tm('new-session', '-d', '-s', 'acme-web', '-n', 'cache',
-                         '-c', str(home / 'projects' / 'web'),
-                         '-P', '-F', '#{pane_id}', cache_agent)
-                billing = tm('new-session', '-d', '-s', 'billing', '-n', 'webhooks',
-                             '-c', str(home / 'projects' / 'payments'),
-                             '-P', '-F', '#{pane_id}', billing_agent)
-                if args.hero:
-                    tm('new-window', '-d', '-t', 'acme-web:', '-n', 'settings',
-                       '-c', str(home / 'acme-web' / 'src' / 'pages'), web_agent)
-                    tm('new-window', '-d', '-t', 'billing:', '-n', 'tests',
-                       '-c', str(home / 'projects' / 'payments' / 'tests'), shell)
-                tm('select-window', '-t', api if args.hero else editor)
-                tm('select-pane', '-t', api if args.hero else editor)
-                tm('set-option', '-g', '@demo_caption', f'{key}prefix T{plain}  open Canopy beside Neovim')
-                for _ in range(60):
-                    if tm('display-message', '-p', '-t', editor, '#{pane_current_command}') in ('nvim', 'vim') and \
-                       tm('display-message', '-p', '-t', api, '#{pane_current_command}') == 'claude' and \
-                       tm('display-message', '-p', '-t', web, '#{pane_current_command}') == 'opencode' and \
-                       tm('display-message', '-p', '-t', billing, '#{pane_current_command}') == 'codex':
+                shell_pane = tm('-f', str(config), 'new-session', '-d', '-s', 'acme-api', '-x', str(cols), '-y', str(ROWS),
+                                '-n', 'main', '-c', str(home / 'acme-api'), '-P', '-F', '#{pane_id}')
+                for _ in range(80):
+                    if 'acme-api' in tm('capture-pane', '-p', '-t', shell_pane):
                         break
                     time.sleep(.05)
-                base = env | {'TMUX': tm('display-message', '-p', '-t', api, '#{socket_path},#{pid},0')}
+                base = env | {'TMUX': tm('display-message', '-p', '-t', shell_pane, '#{socket_path},#{pid},0')}
 
                 def hook_claude(pane, session, payload):
                     sp.run([str(ROOT / 'scripts' / 'agent-hook'), 'claude'], env=base | {'TMUX_PANE': pane},
                            input=json.dumps({'session_id': session} | payload), capture_output=True, text=True,
                            timeout=10, check=True)
 
-                def hook_opencode(pane, payload):
-                    sp.run([str(ROOT / 'scripts' / 'agent-hook'), 'opencode'], env=base | {'TMUX_PANE': pane},
-                           input=json.dumps(payload), capture_output=True, text=True,
-                           timeout=10, check=True)
-
-                def hook_codex(pane, session, payload):
-                    sp.run([str(ROOT / 'scripts' / 'codex-hook')], env=base | {'TMUX_PANE': pane},
-                           input=json.dumps({'session_id': session} | payload), capture_output=True, text=True,
-                           timeout=10, check=True)
-
-                hook_claude(api, 'api', {'hook_event_name': 'SessionStart'})
-                hook_claude(api, 'api', {'hook_event_name': 'UserPromptSubmit'})
-                hook_opencode(web, {'type': 'session.created',
-                                    'properties': {'sessionID': 'web',
-                                                   'info': {'id': 'web', 'directory': str(home / 'projects' / 'web')}}})
-                hook_opencode(web, {'type': 'session.status',
-                                    'properties': {'sessionID': 'web', 'status': {'type': 'busy'}}})
-                hook_codex(billing, 'billing', {'hook_event_name': 'SessionStart'})
-                hook_codex(billing, 'billing', {'hook_event_name': 'UserPromptSubmit'})
-                time.sleep(.6)
+                time.sleep(.5)
             elif args.demo == 'tour':
                 editor = tm('-f', str(config), 'new-session', '-d', '-s', 'acme-api', '-x', str(cols), '-y', str(ROWS),
                             '-n', 'editor', '-c', str(home / 'acme-api'),
@@ -537,7 +523,8 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                 return ''
 
             if args.demo == 'preview':
-                time.sleep(.9)
+                time.sleep(.7)
+                caption(f'{key}prefix T{plain}  open Canopy')
                 keys('C-b', 'T', pause=.15)
                 sidebar = ''
                 for _ in range(60):
@@ -547,79 +534,85 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
                     time.sleep(.05)
                 if not sidebar:
                     raise RuntimeError('sidebar did not open')
-                time.sleep(1.3)
+                time.sleep(1.1)
 
-                caption(f'{plain}3 agents + subagents working across sessions')
-                hook_claude(api, 'api', {'hook_event_name': 'SubagentStart', 'agent_id': 's1', 'agent_type': 'Explore'})
+                caption(f'{key}Enter{plain} focus  {key}prefix %{plain}  split into panes')
+                keys('Enter', pause=.4)
+                typed('git status -sb', pause=.04)
+                keys('Enter', pause=.1)
+                time.sleep(.55)
+                keys('C-b', '%', pause=.18)
+                time.sleep(.45)
+                caption(f'{key}npm test{plain}  run work in each split')
+                typed('npm test', pause=.05)
+                keys('Enter', pause=.1)
+                time.sleep(.85)
+                keys('C-b', '"', pause=.18)
                 time.sleep(.35)
-                hook_claude(api, 'api', {'hook_event_name': 'SubagentStart', 'agent_id': 's2', 'agent_type': 'Plan'})
-                time.sleep(1.6)
-                if 'Explore' not in tm('capture-pane', '-p', '-t', sidebar):
-                    raise RuntimeError('subagents did not render in sidebar')
 
-                web_tty = tm('display-message', '-p', '-t', web, '#{pane_tty}')
-                with open(web_tty, 'wb', buffering=0) as pane:
-                    pane.write(b'\r\n\r\n ? Use Redis or memory cache?\r\n')
-                hook_opencode(web, {'type': 'question.asked',
-                                    'properties': {'sessionID': 'web',
-                                                   'questions': [{'question': 'Use Redis or memory cache?'}]}})
-                time.sleep(.9)
-
-                caption(f'{key}>{plain} reply inline    {key}n{plain} jump to agent' if args.hero else
-                        f'{key}i{plain}  inspect question & git diff without leaving Neovim')
-                if not args.hero:
-                    keys('j', pause=.22)
+                caption(f'{key}claude{plain}  start an agent in its own pane')
+                agent_pane = tm('display-message', '-p', '-t', 'acme-api:0', '#{pane_id}')
+                typed('claude', pause=.06)
+                keys('Enter', pause=.1)
+                for _ in range(80):
+                    if tm('display-message', '-p', '-t', agent_pane, '#{pane_current_command}') == 'claude':
+                        break
+                    time.sleep(.04)
                 else:
-                    keys('C-r', pause=.5)
-                keys('j', 'j', pause=.22)
-                keys('i', pause=.25)
-                time.sleep(2.4)
-                inspector_view = tm('capture-pane', '-p', '-t', sidebar)
-                if 'Agent inspector' not in inspector_view or 'Use Redis or memory cache?' not in inspector_view or '(+' not in inspector_view:
-                    raise RuntimeError(f'inspector label/question/diff did not appear:\n{inspector_view}')
+                    raise RuntimeError('the demo agent did not start')
+                hook_claude(agent_pane, 'workflow', {'hook_event_name': 'SessionStart'})
+                hook_claude(agent_pane, 'workflow', {'hook_event_name': 'UserPromptSubmit'})
+                time.sleep(.8)
+                sidebar_view = tm('capture-pane', '-p', '-t', sidebar)
+                if 'claude' not in sidebar_view:
+                    raise RuntimeError(f'agent pane did not appear in sidebar:\n{sidebar_view}')
 
-                caption(f'{key}>{plain}  reply inline without switching sessions')
+                caption(f'{key}prefix Space{plain}  cycle layouts around the dock')
+                for _ in range(3):
+                    keys('C-b', 'Space', pause=.2)
+                    time.sleep(.9)
+
+                caption(f'{key}prefix arrows{plain}  move between panes; the dock stays')
+                for arrow in ('Left', 'Up', 'Down'):
+                    keys('C-b', arrow, pause=.2)
+                    time.sleep(.5)
+
+                keys('C-b', 'c', pause=.2)
+                time.sleep(.6)
+                tm('rename-window', '-t', 'acme-api:1', 'logs')
+                typed('git log --oneline -4', pause=.04)
+                keys('Enter', pause=.1)
+                time.sleep(.9)
+                caption(f'{key}prefix n / p{plain}  switch windows; the dock follows')
+                keys('C-b', 'p', pause=.2)
+                time.sleep(.7)
+                keys('C-b', 'n', pause=.2)
+                time.sleep(.7)
+                if tm('display-message', '-p', '-t', client, '#{window_index}') != '1':
+                    raise RuntimeError('new window did not become the active window')
+
+                hook_claude(agent_pane, 'workflow', {'hook_event_name': 'PermissionRequest',
+                                                     'tool_name': 'Bash',
+                                                     'tool_input': {'command': 'make test',
+                                                                    'description': 'Run the integration tests'}})
+                time.sleep(.8)
+                caption(f'{key}prefix Left{plain} focus  {key}n{plain}  jump to the waiting agent')
+                keys('C-b', 'Left', pause=.25)
+                time.sleep(.35)
+                keys('n', pause=.2)
+                time.sleep(1.5)
+                if tm('display-message', '-p', '-t', client, '#{window_index}') != '0':
+                    raise RuntimeError('n did not jump to the agent window: '
+                                       + tm('display-message', '-p', '-t', client, '#{window_index}:#{window_name}'))
+                sidebar_view = tm('capture-pane', '-p', '-t', sidebar)
+                if 'make test' not in sidebar_view:
+                    raise RuntimeError(f'agent request did not show in sidebar:\n{sidebar_view}')
                 if args.hero:
-                    time.sleep(1.2)
-                keys('>', pause=.5 if args.hero else .25)
-                typed('Use Redis for shared sessions', pause=.09 if args.hero else .045)
-                time.sleep(1 if args.hero else .45)
-                keys('Enter', pause=.2)
-                with open(web_tty, 'wb', buffering=0) as pane:
-                    pane.write(b' \x1b[1m\xe2\x80\xba\x1b[0m Use Redis for shared sessions\r\n'
-                               b' \x1b[36m\xe2\x8f\xba\x1b[0m Wiring Redis session store\xe2\x80\xa6\r\n')
-                hook_opencode(web, {'type': 'session.next.tool.called',
-                                    'properties': {'sessionID': 'web', 'tool': 'edit'}})
-                tm('send-keys', '-t', sidebar, 'C-r')
-                time.sleep(2.1)
-                expected = 'acme-api:api' if args.hero else 'acme-api:editor'
-                if tm('display-message', '-p', '-t', client, '#{session_name}:#{window_name}') != expected:
-                    raise RuntimeError(f'inline reply unexpectedly switched away from {expected}')
-                if args.hero:
-                    result = tm('capture-pane', '-p', '-t', sidebar)
-                    if 'Working' not in result or 'Use Redis or memory cache?' in result:
-                        raise RuntimeError(f'agent did not resume after reply:\n{result}')
-                    caption(f'{key}✓{plain}  Reply sent · OpenCode is working')
-                    time.sleep(1)
                     control('detach-client', '-t', control_client)
                     recorder.wait(timeout=20)
                     if not args.smoke:
                         render_hero(cast, gif, args, output / 'canopy-hero.png', (directory, real_home, str(ROOT)))
                     return
-
-                keys('p', pause=.25)
-                billing_tty = tm('display-message', '-p', '-t', billing, '#{pane_tty}')
-                with open(billing_tty, 'wb', buffering=0) as pane:
-                    pane.write(b'\r\n\r\n Run pytest tests/webhooks.py? [y/N]\r\n')
-                hook_codex(billing, 'billing', {'hook_event_name': 'PermissionRequest', 'tool_name': 'Bash',
-                                                'tool_input': {'command': 'pytest tests/webhooks.py'}})
-                time.sleep(1.3)
-
-                caption(f'{key}n{plain}  jump straight to the next agent needing you')
-                keys('n', pause=.2)
-                time.sleep(2.2)
-                if tm('display-message', '-p', '-t', client, '#{session_name}') != 'billing':
-                    raise RuntimeError('n did not jump to waiting billing session')
             elif args.demo == 'tour':
                 def tree():
                     return tm('capture-pane', '-p', '-t', sidebar)
@@ -819,41 +812,47 @@ run-shell '{ROOT / "tmux-canopy.tmux"}'
             '--speed', str(args.speed or (1.25 if args.demo == 'tour' else 1.0)),
             str(cast), str(gif)], check=True)
     print(f'wrote {cast}\nwrote {gif}')
-    # A still for the README link and for viewers that do not animate GIFs:
-    # project paths and branches visible, sidebar open with subagents.
+    # A still for the README link and for viewers that do not animate GIFs.
+    # The preview poster defaults to the final held workflow frame.
     if args.demo in ('preview', 'tour') and shutil.which('ffmpeg'):
         png = output / f'{still_name}.png'
-        sp.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(args.poster), '-i', str(gif),
-                '-frames:v', '1', str(png)], check=True)
+        if args.poster is None and args.demo == 'preview':
+            # The last frame is the held workflow result; timeline seeking can
+            # land on the previous frame when it sits just before the hold.
+            sp.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(gif),
+                    '-vf', 'reverse', '-frames:v', '1', str(png)], check=True)
+        else:
+            poster = 7.5 if args.poster is None else args.poster
+            sp.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(poster), '-i', str(gif),
+                    '-frames:v', '1', str(png)], check=True)
         print(f'wrote {png}')
 
 
 def render_hero(cast, gif, args, output, forbidden):
     from PIL import Image, ImageDraw, ImageFilter
 
-    # Stop before the detach sequence, while the inspector is open.
+    # Stop before detach, replay the setup up to the split beat, and keep the
+    # whole workflow from the first split onward.
     lines = cast.read_text().splitlines()
     end = next(i for i in range(len(lines)-1, 0, -1) if '\\u001b[?1l' in lines[i])
     trimmed = '\n'.join(lines[:end]) + '\n'
     if any(path in trimmed for path in forbidden):
         raise RuntimeError('private path leaked into hero recording')
-    # Replay setup as one screen update so the loop opens on the question.
     events = [json.loads(line) for line in lines[1:end]]
-    start = next(i for i, event in enumerate(events) if 'without switching sessions' in event[2])
+    start = next(i for i, event in enumerate(events) if 'split into panes' in event[2])
     opening = ''.join(data for _, kind, data in events[:start] if kind == 'o')
-    events[start][0] = 2
+    # The opening replay already has the dock open; fade to the split caption
+    # immediately rather than lingering on the earlier caption for two seconds.
+    events[start][0] = .25
     events = [[0, 'o', opening], *events[start:]]
     cast.write_text(lines[0] + '\n' + ''.join(json.dumps(event) + '\n' for event in events))
     sp.run(['agg', '--quiet', '--font-family', args.font_family, '--font-size', '32',
             '--line-height', '1.12', '--theme', args.theme, '--fps-cap', '12',
             str(cast), str(gif)], check=True)
     with Image.open(gif) as frames:
+        frames.seek(0)
         terminal = frames.convert('RGB')
     w, h = terminal.size
-    # Slightly soften the content pane so the dock is the focal point.
-    split = round(w * 43 / 98)
-    status_top = h - 52  # Last row plus agg's bottom padding.
-    terminal.paste(terminal.crop((split, 0, w, status_top)).filter(ImageFilter.GaussianBlur(1)), (split, 0))
     frame = Image.new('RGB', (w+36, h+82), terminal.getpixel((0, 0)))
     frame.paste(terminal, (18, 70))
     draw = ImageDraw.Draw(frame)
@@ -867,18 +866,20 @@ def render_hero(cast, gif, args, output, forbidden):
     shadow.paste(155, (64, 86), mask)
     poster.paste('#16233e', (0, 0, *poster.size), shadow.filter(ImageFilter.GaussianBlur(32)))
     poster.paste(frame, (64, 60), mask)
-    poster.save(output)
-    # Only the dock and status line change. Keep the rest pixel-identical
-    # and share a palette so the GIF stores small differences between frames.
     palette = poster.quantize(256)
     images, delays = [], []
+    last_frame = None
     with Image.open(gif) as frames:
-        for index in range(frames.n_frames):
+        total = frames.n_frames
+        for index in range(total):
             frames.seek(index)
-            poster.paste(frames.crop((0, 0, split, h)), (82, 130))
-            poster.paste(frames.crop((split, status_top, w, h)), (82+split, 130+status_top))
+            poster.paste(frames.convert('RGB'), (82, 130))
             images.append(poster.quantize(palette=palette, dither=Image.Dither.NONE))
             delays.append(frames.info['duration'])
+            if index == total - 1:
+                last_frame = poster.copy()
+    if last_frame is not None:
+        last_frame.save(output)
     images[0].save(output.with_suffix('.gif'), save_all=True, append_images=images[1:],
                    duration=delays, loop=0, optimize=False)
 
