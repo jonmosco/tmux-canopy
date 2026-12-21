@@ -348,6 +348,7 @@ set -g window-status-format ' #I:#W '
 set -g window-status-current-format '#[fg=#282a36,bg=#50fa7b,bold] #I:#W #[default]'
 set -g pane-border-style 'fg=#44475a'
 set -g pane-active-border-style 'fg=#6272a4'
+set -g @tmux-canopy-theme {args.theme}
 set -g @tmux-canopy-icon-theme nerdfont
 set -g @tmux-canopy-agents {agents_default}
 set -g @tmux-canopy-width {sidebar_width}

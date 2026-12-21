@@ -8,6 +8,7 @@ source "${BASH_SOURCE[0]%/*}/theme-lib.sh"
 # shellcheck disable=SC2016 # These variables expand in fzf's action shell.
 sidebar_ui_options() {
   local pane="${1:-${TMUX_PANE:-}}" preview_mode preview_height selection_style pane_height preview_window fzf_colors theme selection_background icon_theme
+  local sidebar_bg header_bg footer_bg preview_bg sidebar_border
   local inspector_mode agents_enabled agents_format preview_label=' Terminal preview '
   local source_cmd='"$TMUX_CANOPY_ROOT/scripts/sidebar-source"'
   local action_cmd='"$TMUX_CANOPY_ROOT/scripts/sidebar-action"'
@@ -68,8 +69,16 @@ sidebar_ui_options() {
   muted=${CANOPY_COLOR_MUTED_FZF:-245}
   selection_background=${CANOPY_COLOR_SELECTION_BG:-236}
   selection_fg=${CANOPY_COLOR_SELECTION_FG:--1}
+  sidebar_bg=${CANOPY_COLOR_SIDEBAR_BG_FZF:--1}
+  header_bg=${CANOPY_COLOR_HEADER_BG_FZF:-$sidebar_bg}
+  footer_bg=${CANOPY_COLOR_FOOTER_BG_FZF:-$sidebar_bg}
+  preview_bg=${CANOPY_COLOR_PREVIEW_BG_FZF:-$sidebar_bg}
+  sidebar_border=${CANOPY_COLOR_SIDEBAR_BORDER_FZF:-$border}
+  [[ "$sidebar_border" != -1 ]] || sidebar_border=$border
   # Preserve source foreground colors, including application icons and notices.
-  fzf_colors="fg:${fg},bg:-1,bg+:-1,gutter:-1,header:-1,info:-1,query:-1,disabled:-1,preview-fg:${fg},preview-bg:-1,border:${border},label:${muted},scrollbar:${muted},preview-scrollbar:${muted},spinner:${accent},prompt:${accent},pointer:${accent}:bold,marker:${accent},hl:${accent}:bold,hl+:${accent}:bold"
+  # The dock body, header, footer, and preview drawer share the theme-derived
+  # tinted surface; fixed/mono themes keep the transparent terminal background.
+  fzf_colors="fg:${fg},bg:${sidebar_bg},bg+:${sidebar_bg},list-bg:${sidebar_bg},gutter:${sidebar_bg},header:-1,header-bg:${header_bg},footer:-1,footer-bg:${footer_bg},info:-1,query:-1,disabled:-1,preview-fg:${fg},preview-bg:${preview_bg},input-bg:${header_bg},border:${sidebar_border},label:${muted},scrollbar:${muted},preview-scrollbar:${muted},spinner:${accent},prompt:${accent},pointer:${accent}:bold,marker:${accent},hl:${accent}:bold,hl+:${accent}:bold"
   case "$selection_style" in
     solid)
       if [[ -n "${CANOPY_COLOR_SELECTION_FG:-}" ]]; then

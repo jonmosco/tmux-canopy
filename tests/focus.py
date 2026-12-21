@@ -95,7 +95,8 @@ def main():
 
         def pointer_line(sidebar):
             lines = tm('capture-pane', '-e', '-p', '-t', sidebar).splitlines()
-            return next(i for i, line in enumerate(lines) if any(highlighted_spans(line)))
+            return next(i for i, line in enumerate(lines)
+                        if any(highlighted_spans(line, include_background=False)))
 
         try:
             pane_a = tm('-f', '/dev/null', 'new-session', '-d', '-s', 'one', '-x', '160', '-y', '44', '-P', '-F', '#{pane_id}', 'sleep 600')
@@ -113,7 +114,7 @@ def main():
             tm('set-option', '-g', 'mouse', 'on')
             tm('set-option', '-g', 'escape-time', '10')
             for option, value in [('scope', 'global'), ('transition', 'slot'), ('theme', 'ansi'),
-                                  ('appearance', 'classic'),
+                                  ('appearance', 'classic'), ('selection-style', 'reverse'),
                                   ('preview', 'off'), ('notifications', 'none')]:
                 tm('set-option', '-g', '@tmux-canopy-' + option, value)
             script_env = env.copy()

@@ -636,6 +636,14 @@ those styles have real colors:
 | Selection fg | `@tmux-canopy-color-selection-fg` | terminal default (`-1`), or luma-contrasted dark/light on `solid` | selected-row `fg+` |
 | Foreground | `@tmux-canopy-color-fg` | terminal default (`-1`) | base `fzf` / preview foreground |
 | Border | `@tmux-canopy-color-border` | `pane-border-style` fg | fzf border, scrollbar, preview label |
+| Sidebar bg | `@tmux-canopy-color-sidebar-bg` | derived for named presets: accent 10% over the preset background | dock body, list, gutter, header/footer/preview bands |
+
+Named presets use a theme-derived tinted dock: the body is a 10% accent wash over the preset
+background, the header uses a 17% wash, the footer 8%, the preview drawer 6%, and the dock border
+mixes the accent 50% with the theme border. `@tmux-canopy-color-sidebar-bg` pins the body to an
+explicit `#RRGGBB` and derives the bands from it; use it to opt into a tinted dock in `ansi` or
+`fixed`. `ansi` without an override, `fixed`, and `mono` keep the transparent terminal background
+because Canopy cannot know the terminal's own background from tmux styles.
 
 Named built-in presets set every semantic slot and dark/light polarity without depending on tmux status-bar colors:
 

@@ -47,6 +47,12 @@ canopy_color_to_fzf 183; check fzf-183 "$CANOPY_REPLY" '183'
 canopy_color_to_fzf colour183; check fzf-colour183 "$CANOPY_REPLY" '183'
 canopy_color_to_fzf color42; check fzf-color42 "$CANOPY_REPLY" '42'
 canopy_color_to_fzf colour256; check fzf-colour256 "$CANOPY_REPLY" ''
+canopy_color_to_hex '#1E1E2E'; check hex-lower "$CANOPY_REPLY" '#1e1e2e'
+canopy_color_to_hex 16; check hex-cube-black "$CANOPY_REPLY" '#000000'
+canopy_color_to_hex 231; check hex-cube-white "$CANOPY_REPLY" '#ffffff'
+canopy_color_to_hex 255; check hex-gray "$CANOPY_REPLY" '#eeeeee'
+canopy_mix_hex '#1e1e2e' '#89b4fa' 10; check mix-mocha "$CANOPY_REPLY" '#292d42'
+canopy_mix_hex '#45475a' '#bd93f9' 50; check mix-dracula-border "$CANOPY_REPLY" '#816daa'
 canopy_color_to_ansi green; check ansi-green "$CANOPY_REPLY" $'\033[1;32m'
 canopy_color_to_ansi '#cba6f4'; check ansi-hex "$CANOPY_REPLY" $'\033[38;2;203;166;244m'
 canopy_color_to_ansi 183; check ansi-183 "$CANOPY_REPLY" $'\033[38;5;183m'
@@ -92,14 +98,14 @@ light_presets=(
 for preset in "${dark_presets[@]}"; do
   canopy_theme_preset "$preset"
   check "$preset-light" "$CANOPY_THEME_LIGHT" '0'
-  [[ "$CANOPY_COLOR_ACCENT_FZF" == \#* && "$CANOPY_COLOR_ERROR_FZF" == \#* && "$CANOPY_COLOR_SELECTION_BG" == \#* ]] || {
+  [[ "$CANOPY_COLOR_ACCENT_FZF" == \#* && "$CANOPY_COLOR_ERROR_FZF" == \#* && "$CANOPY_COLOR_SELECTION_BG" == \#* && "$CANOPY_COLOR_BG_HEX" == \#* ]] || {
     printf 'FAIL %s missing hex slot\n' "$preset"; fail=1
   }
 done
 for preset in "${light_presets[@]}"; do
   canopy_theme_preset "$preset"
   check "$preset-light" "$CANOPY_THEME_LIGHT" '1'
-  [[ "$CANOPY_COLOR_ACCENT_FZF" == \#* && "$CANOPY_COLOR_ERROR_FZF" == \#* && "$CANOPY_COLOR_SELECTION_BG" == \#* ]] || {
+  [[ "$CANOPY_COLOR_ACCENT_FZF" == \#* && "$CANOPY_COLOR_ERROR_FZF" == \#* && "$CANOPY_COLOR_SELECTION_BG" == \#* && "$CANOPY_COLOR_BG_HEX" == \#* ]] || {
     printf 'FAIL %s missing hex slot\n' "$preset"; fail=1
   }
 done
@@ -238,11 +244,23 @@ done
         ansi_colors = ui_colors('ansi')
         assert 'pointer:#a3be8c:bold' in ansi_colors, ansi_colors
         assert 'bg+:#3b4252' in ansi_colors, ansi_colors
-        assert 'border:#4c566a' in ansi_colors or 'border:#4c566a:' in ansi_colors, ansi_colors
+        assert 'bg:-1' in ansi_colors and 'list-bg:-1' in ansi_colors, ansi_colors
+        assert 'gutter:-1' in ansi_colors and 'header-bg:-1' in ansi_colors, ansi_colors
+        assert 'preview-bg:-1' in ansi_colors, ansi_colors
+        assert 'border:#4c566a' in ansi_colors, ansi_colors
+
+        # ansi can opt into the tinted dock with an explicit sidebar color.
+        tm('set-option', '-g', '@tmux-canopy-color-sidebar-bg', '#112233')
+        ansi_override = ui_colors('ansi')
+        assert 'bg:#112233' in ansi_override and 'list-bg:#112233' in ansi_override, ansi_override
+        assert 'header-bg:#' in ansi_override and 'preview-bg:#' in ansi_override, ansi_override
+        tm('set-option', '-gu', '@tmux-canopy-color-sidebar-bg')
 
         fixed_colors = ui_colors('fixed')
         assert 'pointer:6:bold' in fixed_colors, fixed_colors
         assert 'bg+:236' in fixed_colors, fixed_colors
+        assert 'bg:-1' in fixed_colors and 'list-bg:-1' in fixed_colors, fixed_colors
+        assert 'border:245' in fixed_colors, fixed_colors
         fixed_solid = ui_colors('fixed', 'solid')
         assert 'bg+:6,fg+:0,hl+:0:bold' in fixed_solid, fixed_solid
 
@@ -253,12 +271,26 @@ done
         mocha = ui_colors('catppuccin-mocha', 'solid')
         assert 'pointer:#89b4fa:bold' in mocha, mocha
         assert 'bg+:#89b4fa,fg+:#000000,hl+:#000000:bold' in mocha, mocha
+        assert 'bg:#292d42' in mocha and 'list-bg:#292d42' in mocha, mocha
+        assert 'header-bg:#303851' in mocha, mocha
+        assert 'footer-bg:#272a3e' in mocha, mocha
+        assert 'preview-bg:#24273a' in mocha, mocha
+        assert 'border:#677eaa' in mocha, mocha
 
         latte_subtle = ui_colors('catppuccin-latte', 'subtle')
         assert 'pointer:#1e66f5:bold' in latte_subtle, latte_subtle
         assert 'bg+:#ccd0da,fg+:-1:regular' in latte_subtle, latte_subtle
+        assert 'bg:#dae3f5' in latte_subtle and 'list-bg:#dae3f5' in latte_subtle, latte_subtle
+        assert 'border:#6d93e1' in latte_subtle, latte_subtle
         latte_solid = ui_colors('catppuccin-latte', 'solid')
         assert 'bg+:#1e66f5,fg+:#ffffff,hl+:#ffffff:bold' in latte_solid, latte_solid
+
+        # Explicit sidebar-bg override pins the body and derives the bands from it.
+        tm('set-option', '-g', '@tmux-canopy-color-sidebar-bg', '#112233')
+        overridden_bg = ui_colors('catppuccin-mocha')
+        assert 'bg:#112233' in overridden_bg and 'list-bg:#112233' in overridden_bg, overridden_bg
+        assert 'header-bg:#' in overridden_bg and 'preview-bg:#' in overridden_bg, overridden_bg
+        tm('set-option', '-gu', '@tmux-canopy-color-sidebar-bg')
 
         tm('set-option', '-g', '@tmux-canopy-theme', 'catppuccin-mocha')
         tm('set-option', '-g', '@tmux-canopy-color-accent', '#cba6f7')

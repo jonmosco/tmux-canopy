@@ -57,13 +57,18 @@ def install_fzf_probe(directory, bindings, env, extra_options=()):
     env['PATH'] = str(folder) + ':' + env['PATH']
 
 
-def highlighted_spans(text):
-    """Selected text, independent of a particular palette/default style."""
+def highlighted_spans(text, include_background=True):
+    """Selected text, independent of a particular palette/default style.
+
+    With a tinted sidebar surface every row carries a background color, so
+    callers that want selection emphasis can turn background detection off and
+    use a reverse or underline selection style instead.
+    """
     underline = reverse = background = False
     parts = re.split(r'\x1b\[([0-9;]*)m', text)
     for index, part in enumerate(parts):
         if index % 2 == 0:
-            if part and (underline or reverse or background):
+            if part and (underline or reverse or (include_background and background)):
                 yield part
             continue
         codes = [int(code or 0) for code in part.split(';')]

@@ -109,7 +109,8 @@ def main():
             tm('set-option', '-g', 'mouse', 'on')
             tm('set-option', '-g', 'escape-time', '10')
             tm('set-option', '-g', 'default-shell', '/bin/bash')
-            for option, value in [('density', 'normal'), ('theme', 'ansi'), ('preview', 'off'), ('scope', 'window')]:
+            for option, value in [('density', 'normal'), ('theme', 'ansi'), ('selection-style', 'reverse'),
+                                  ('preview', 'off'), ('scope', 'window')]:
                 tm('set-option', '-g', '@tmux-canopy-' + option, value)
             tm('set-option', '-g', '@tmux_canopy_icon_theme', 'unicode')
             script_env = env | {'TMUX': display(first, '#{socket_path},#{pid},0'), 'TMUX_PANE': first,
@@ -170,7 +171,8 @@ def main():
             assert frame[b].index('…/') == frame[b-1].index('sleep')
             # Both physical lines of the logical entry receive selection
             # emphasis, without assuming a fixed background or terminal theme.
-            highlighted = {label for span in highlighted_spans(tm('capture-pane', '-ep', '-t', sidebar))
+            highlighted = {label for span in highlighted_spans(
+                               tm('capture-pane', '-ep', '-t', sidebar), include_background=False)
                            for label in ('sleep', '…/commercial/hcm-gitops') if label in span}
             assert highlighted == {'sleep', '…/commercial/hcm-gitops'}, highlighted
             choose('pos(4)', 'P:' + second)

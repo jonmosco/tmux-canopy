@@ -125,7 +125,125 @@ canopy_theme_fixed() {
   CANOPY_COLOR_ATTENTION_ANSI=$'\033[1;33m'
   CANOPY_COLOR_ERROR_ANSI=$'\033[1;31m'
   CANOPY_COLOR_MUTED_ANSI=$'\033[38;5;245m'
+  CANOPY_COLOR_BG_HEX=''
+  CANOPY_COLOR_SIDEBAR_BG_FZF='-1'
+  CANOPY_COLOR_HEADER_BG_FZF='-1'
+  CANOPY_COLOR_FOOTER_BG_FZF='-1'
+  CANOPY_COLOR_PREVIEW_BG_FZF='-1'
+  CANOPY_COLOR_SIDEBAR_BORDER_FZF='-1'
   CANOPY_SELECTION_EXPLICIT=0
+}
+
+# Convert a color token to #rrggbb in CANOPY_REPLY when representable.
+canopy_color_to_hex() {
+  local value="${1:-}" token n idx ri gi bi r g b gray
+  canopy_color_to_fzf "$value"
+  token=$CANOPY_REPLY
+  CANOPY_REPLY=
+  [[ -n "$token" ]] || return 1
+  if [[ "$token" == \#* ]]; then
+    CANOPY_REPLY=${token,,}
+    return 0
+  fi
+  [[ "$token" =~ ^[0-9]+$ ]] || return 1
+  n=$((10#$token))
+  case "$n" in
+    0) CANOPY_REPLY='#000000'; return 0 ;;
+    1) CANOPY_REPLY='#cd0000'; return 0 ;;
+    2) CANOPY_REPLY='#00cd00'; return 0 ;;
+    3) CANOPY_REPLY='#cdcd00'; return 0 ;;
+    4) CANOPY_REPLY='#0000ee'; return 0 ;;
+    5) CANOPY_REPLY='#cd00cd'; return 0 ;;
+    6) CANOPY_REPLY='#00cdcd'; return 0 ;;
+    7) CANOPY_REPLY='#e5e5e5'; return 0 ;;
+    8) CANOPY_REPLY='#7f7f7f'; return 0 ;;
+    9) CANOPY_REPLY='#ff0000'; return 0 ;;
+    10) CANOPY_REPLY='#00ff00'; return 0 ;;
+    11) CANOPY_REPLY='#ffff00'; return 0 ;;
+    12) CANOPY_REPLY='#5c5cff'; return 0 ;;
+    13) CANOPY_REPLY='#ff00ff'; return 0 ;;
+    14) CANOPY_REPLY='#00ffff'; return 0 ;;
+    15) CANOPY_REPLY='#ffffff'; return 0 ;;
+  esac
+  if (( n >= 16 && n <= 231 )); then
+    idx=$((n - 16))
+    ri=$((idx / 36))
+    gi=$(((idx / 6) % 6))
+    bi=$((idx % 6))
+    r=$((ri == 0 ? 0 : 55 + 40 * ri))
+    g=$((gi == 0 ? 0 : 55 + 40 * gi))
+    b=$((bi == 0 ? 0 : 55 + 40 * bi))
+    printf -v CANOPY_REPLY '#%02x%02x%02x' "$r" "$g" "$b"
+    return 0
+  fi
+  if (( n >= 232 && n <= 255 )); then
+    gray=$((8 + 10 * (n - 232)))
+    printf -v CANOPY_REPLY '#%02x%02x%02x' "$gray" "$gray" "$gray"
+    return 0
+  fi
+  return 1
+}
+
+# Mix a tint into a base hex color. The weight is the tint percentage.
+canopy_mix_hex() {
+  local base tint weight out='#' i rb gb channel
+  base=${1:-}
+  tint=${2:-}
+  weight=${3:-10}
+  canopy_color_to_hex "$base" || return 1
+  base=$CANOPY_REPLY
+  canopy_color_to_hex "$tint" || return 1
+  tint=$CANOPY_REPLY
+  [[ "$weight" =~ ^[0-9]+$ ]] || weight=10
+  for i in 1 3 5; do
+    rb=$((16#${base:i:2}))
+    gb=$((16#${tint:i:2}))
+    printf -v channel '%02x' "$(((rb * (100 - weight) + gb * weight + 50) / 100))"
+    out+=$channel
+  done
+  CANOPY_REPLY=$out
+}
+
+# Derive the tinted dock surface from the resolved theme. The body gets a 10%
+# accent wash over the theme background, with stronger header/footer bands and
+# a mixed accent border. An explicit sidebar-bg override pins the body and the
+# header/footer/preview bands tint from it.
+canopy_derive_sidebar_colors() {
+  local override="${1:-}" base accent border
+  CANOPY_COLOR_SIDEBAR_BG_FZF='-1'
+  CANOPY_COLOR_HEADER_BG_FZF='-1'
+  CANOPY_COLOR_FOOTER_BG_FZF='-1'
+  CANOPY_COLOR_PREVIEW_BG_FZF='-1'
+  CANOPY_COLOR_SIDEBAR_BORDER_FZF=${CANOPY_COLOR_BORDER_FZF:--1}
+  case "${CANOPY_THEME:-}" in
+    fixed|mono) [[ -n "$override" ]] || return 0 ;;
+    # ansi inherits styles, not the terminal's background color; an opaque
+    # tint derived from tmux status colors would not match the terminal.
+    ansi) [[ -n "$override" ]] || return 0 ;;
+  esac
+  base=${CANOPY_COLOR_BG_HEX:-}
+  if [[ -z "$base" ]]; then
+    if (( ${CANOPY_THEME_LIGHT:-0} == 1 )); then base='#f5f5f7'; else base='#1e1e2e'; fi
+  fi
+  canopy_color_to_hex "${CANOPY_COLOR_ACCENT_FZF:-}" || return 0
+  accent=$CANOPY_REPLY
+  if [[ -n "$override" ]] && canopy_color_to_hex "$override"; then
+    base=$CANOPY_REPLY
+    CANOPY_COLOR_SIDEBAR_BG_FZF=$base
+    canopy_mix_hex "$base" "$accent" 12 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
+  else
+    canopy_mix_hex "$base" "$accent" 10 || return 0
+    CANOPY_COLOR_SIDEBAR_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 17 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 8 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
+    canopy_mix_hex "$base" "$accent" 6 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
+  fi
+  if canopy_color_to_hex "${CANOPY_COLOR_BORDER_FZF:-}"; then
+    border=$CANOPY_REPLY
+    canopy_mix_hex "$border" "$accent" 50 && CANOPY_COLOR_SIDEBAR_BORDER_FZF=$CANOPY_REPLY
+  fi
 }
 
 # Perceived brightness, 0–1000. Empty when the token is not hex.
@@ -326,6 +444,7 @@ canopy_apply_palette() {
   canopy_set_role_color muted "$6"
   canopy_set_role_color selection-bg "$7"
   canopy_set_role_color border "$8"
+  CANOPY_COLOR_BG_HEX=${9:-}
 }
 
 # Normalize a theme name into CANOPY_REPLY. Returns 0 when recognized, 1 (with
@@ -363,27 +482,27 @@ canopy_theme_preset() {
   canopy_theme_fixed
   CANOPY_THEME=$preset
   case "$preset" in
-    catppuccin-mocha)     canopy_apply_palette 0 '#89b4fa' '#a6e3a1' '#f9e2af' '#f38ba8' '#a6adc8' '#313244' '#45475a' ;;
-    catppuccin-macchiato) canopy_apply_palette 0 '#8aadf4' '#a6da95' '#eed49f' '#ed8796' '#a5adcb' '#363a4f' '#494d64' ;;
-    catppuccin-frappe)    canopy_apply_palette 0 '#8caaee' '#a6d189' '#e5c890' '#e78284' '#a5adce' '#414559' '#51576d' ;;
-    catppuccin-latte)     canopy_apply_palette 1 '#1e66f5' '#40a02b' '#df8e1d' '#d20f39' '#5c5f77' '#ccd0da' '#bcc0cc' ;;
-    tokyo-night)          canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#292e42' '#3b4261' ;;
-    tokyo-night-storm)    canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#2f3549' '#3b4261' ;;
-    tokyo-night-day)      canopy_apply_palette 1 '#2e7de9' '#587539' '#8c6c3e' '#f52a65' '#6172b0' '#c4c8da' '#a8aecb' ;;
-    dracula)              canopy_apply_palette 0 '#bd93f9' '#50fa7b' '#ffb86c' '#ff5555' '#9ea8c7' '#44475a' '#6272a4' ;;
-    nord)                 canopy_apply_palette 0 '#88c0d0' '#a3be8c' '#ebcb8b' '#bf616a' '#9aa5b8' '#434c5e' '#4c566a' ;;
-    gruvbox-dark)         canopy_apply_palette 0 '#83a598' '#b8bb26' '#fabd2f' '#fb4934' '#a89984' '#3c3836' '#504945' ;;
-    gruvbox-light)        canopy_apply_palette 1 '#076678' '#79740e' '#b57614' '#9d0006' '#665c54' '#ebdbb2' '#d5c4a1' ;;
-    github-dark)          canopy_apply_palette 0 '#58a6ff' '#3fb950' '#d29922' '#f85149' '#8b949e' '#30363d' '#30363d' ;;
-    github-light)         canopy_apply_palette 1 '#0969da' '#1a7f37' '#9a6700' '#cf222e' '#57606a' '#dde3ea' '#d0d7de' ;;
-    rose-pine)            canopy_apply_palette 0 '#c4a7e7' '#9ccfd8' '#f6c177' '#eb6f92' '#908caa' '#403d52' '#403d52' ;;
-    rose-pine-moon)       canopy_apply_palette 0 '#c4a7e7' '#9ccfd8' '#f6c177' '#eb6f92' '#908caa' '#44415a' '#56526e' ;;
-    rose-pine-dawn)       canopy_apply_palette 1 '#286983' '#56949f' '#ea9d34' '#b4637a' '#797593' '#dfdad9' '#cecacd' ;;
-    kanagawa)             canopy_apply_palette 0 '#7e9cd8' '#98bb6c' '#e6c384' '#e46876' '#9cabca' '#363646' '#54546d' ;;
-    everforest)           canopy_apply_palette 0 '#7fbbb3' '#a7c080' '#dbbc7f' '#e67e80' '#9da9a0' '#3d484d' '#4f585e' ;;
-    one-dark)             canopy_apply_palette 0 '#61afef' '#98c379' '#e5c07b' '#e06c75' '#848b98' '#3e4451' '#4b5263' ;;
-    solarized-dark)       canopy_apply_palette 0 '#268bd2' '#859900' '#b58900' '#dc322f' '#93a1a1' '#0f4250' '#586e75' ;;
-    solarized-light)      canopy_apply_palette 1 '#268bd2' '#859900' '#b58900' '#dc322f' '#586e75' '#e6dfca' '#93a1a1' ;;
+    catppuccin-mocha) canopy_apply_palette 0 '#89b4fa' '#a6e3a1' '#f9e2af' '#f38ba8' '#a6adc8' '#313244' '#45475a' '#1e1e2e' ;;
+    catppuccin-macchiato) canopy_apply_palette 0 '#8aadf4' '#a6da95' '#eed49f' '#ed8796' '#a5adcb' '#363a4f' '#494d64' '#24273a' ;;
+    catppuccin-frappe) canopy_apply_palette 0 '#8caaee' '#a6d189' '#e5c890' '#e78284' '#a5adce' '#414559' '#51576d' '#303446' ;;
+    catppuccin-latte) canopy_apply_palette 1 '#1e66f5' '#40a02b' '#df8e1d' '#d20f39' '#5c5f77' '#ccd0da' '#bcc0cc' '#eff1f5' ;;
+    tokyo-night) canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#292e42' '#3b4261' '#1a1b26' ;;
+    tokyo-night-storm) canopy_apply_palette 0 '#7aa2f7' '#9ece6a' '#e0af68' '#f7768e' '#9aa5ce' '#2f3549' '#3b4261' '#24283b' ;;
+    tokyo-night-day) canopy_apply_palette 1 '#2e7de9' '#587539' '#8c6c3e' '#f52a65' '#6172b0' '#c4c8da' '#a8aecb' '#e1e2e7' ;;
+    dracula) canopy_apply_palette 0 '#bd93f9' '#50fa7b' '#ffb86c' '#ff5555' '#9ea8c7' '#44475a' '#6272a4' '#282a36' ;;
+    nord) canopy_apply_palette 0 '#88c0d0' '#a3be8c' '#ebcb8b' '#bf616a' '#9aa5b8' '#434c5e' '#4c566a' '#2e3440' ;;
+    gruvbox-dark) canopy_apply_palette 0 '#83a598' '#b8bb26' '#fabd2f' '#fb4934' '#a89984' '#3c3836' '#504945' '#282828' ;;
+    gruvbox-light) canopy_apply_palette 1 '#076678' '#79740e' '#b57614' '#9d0006' '#665c54' '#ebdbb2' '#d5c4a1' '#fbf1c7' ;;
+    github-dark) canopy_apply_palette 0 '#58a6ff' '#3fb950' '#d29922' '#f85149' '#8b949e' '#30363d' '#30363d' '#0d1117' ;;
+    github-light) canopy_apply_palette 1 '#0969da' '#1a7f37' '#9a6700' '#cf222e' '#57606a' '#dde3ea' '#d0d7de' '#ffffff' ;;
+    rose-pine) canopy_apply_palette 0 '#c4a7e7' '#9ccfd8' '#f6c177' '#eb6f92' '#908caa' '#403d52' '#403d52' '#191724' ;;
+    rose-pine-moon) canopy_apply_palette 0 '#c4a7e7' '#9ccfd8' '#f6c177' '#eb6f92' '#908caa' '#44415a' '#56526e' '#232136' ;;
+    rose-pine-dawn) canopy_apply_palette 1 '#286983' '#56949f' '#ea9d34' '#b4637a' '#797593' '#dfdad9' '#cecacd' '#faf4ed' ;;
+    kanagawa) canopy_apply_palette 0 '#7e9cd8' '#98bb6c' '#e6c384' '#e46876' '#9cabca' '#363646' '#54546d' '#1f1f28' ;;
+    everforest) canopy_apply_palette 0 '#7fbbb3' '#a7c080' '#dbbc7f' '#e67e80' '#9da9a0' '#3d484d' '#4f585e' '#2d353b' ;;
+    one-dark) canopy_apply_palette 0 '#61afef' '#98c379' '#e5c07b' '#e06c75' '#848b98' '#3e4451' '#4b5263' '#282c34' ;;
+    solarized-dark) canopy_apply_palette 0 '#268bd2' '#859900' '#b58900' '#dc322f' '#93a1a1' '#0f4250' '#586e75' '#002b36' ;;
+    solarized-light) canopy_apply_palette 1 '#268bd2' '#859900' '#b58900' '#dc322f' '#586e75' '#e6dfca' '#93a1a1' '#fdf6e3' ;;
     *) return 1 ;;
   esac
 }
@@ -393,7 +512,7 @@ canopy_theme_resolve() {
   local message_style='' message_cmd='' selection_background='' selection_luma
   local opt_name opt_val bg_token
   local ov_accent='' ov_active='' ov_attention='' ov_error='' ov_muted=''
-  local ov_border='' ov_sel_bg='' ov_sel_fg='' ov_fg=''
+  local ov_border='' ov_sel_bg='' ov_sel_fg='' ov_fg='' ov_sidebar_bg=''
 
   if [[ "${CANOPY_THEME_FROZEN:-0}" == 1 && -n "${CANOPY_COLOR_ACCENT_FZF:-}" ]]; then
     return 0
@@ -422,6 +541,7 @@ canopy_theme_resolve() {
       @tmux-canopy-color-border) ov_border=$opt_val ;;
       @tmux-canopy-color-selection-bg) ov_sel_bg=$opt_val ;;
       @tmux-canopy-color-selection-fg) ov_sel_fg=$opt_val ;;
+      @tmux-canopy-color-sidebar-bg) ov_sidebar_bg=$opt_val ;;
       @tmux-canopy-color-fg) ov_fg=$opt_val ;;
     esac
   done < <(
@@ -440,6 +560,7 @@ canopy_theme_resolve() {
       show-options -gq @tmux-canopy-color-border \; \
       show-options -gq @tmux-canopy-color-selection-bg \; \
       show-options -gq @tmux-canopy-color-selection-fg \; \
+      show-options -gq @tmux-canopy-color-sidebar-bg \; \
       show-options -gq @tmux-canopy-color-fg 2>/dev/null || true
   )
 
@@ -474,6 +595,7 @@ canopy_theme_resolve() {
        { [[ "$bg_token" =~ ^[0-9]+$ ]] && (( 10#$bg_token >= 16 )); }; then
       canopy_color_luma "$bg_token"
       CANOPY_BG_LUMA=$CANOPY_REPLY
+      canopy_color_to_hex "$bg_token" && CANOPY_COLOR_BG_HEX=$CANOPY_REPLY
     fi
     if [[ -n "$CANOPY_BG_LUMA" ]]; then
       if (( CANOPY_BG_LUMA < 450 )); then
@@ -568,6 +690,7 @@ canopy_theme_resolve() {
       fi
     fi
   fi
+  canopy_derive_sidebar_colors "$ov_sidebar_bg"
 }
 
 # Export resolved colors for child processes (fzf reloads, awk).
@@ -578,6 +701,9 @@ canopy_theme_export() {
     CANOPY_COLOR_ATTENTION_FZF CANOPY_COLOR_ERROR_FZF \
     CANOPY_COLOR_MUTED_FZF CANOPY_COLOR_BORDER_FZF \
     CANOPY_COLOR_SELECTION_BG CANOPY_COLOR_SELECTION_FG \
+    CANOPY_COLOR_SIDEBAR_BG_FZF CANOPY_COLOR_HEADER_BG_FZF \
+    CANOPY_COLOR_FOOTER_BG_FZF CANOPY_COLOR_PREVIEW_BG_FZF \
+    CANOPY_COLOR_SIDEBAR_BORDER_FZF \
     CANOPY_COLOR_ACCENT_ANSI CANOPY_COLOR_ACTIVE_ANSI \
     CANOPY_COLOR_ATTENTION_ANSI CANOPY_COLOR_ERROR_ANSI \
     CANOPY_COLOR_MUTED_ANSI \
