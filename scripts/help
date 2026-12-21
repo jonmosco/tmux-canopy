@@ -225,7 +225,7 @@ help_records() {
   note 'Set @tmux-canopy-compact-single-panes on to combine each single-pane window into one row. Window actions stay available; Enter focuses its sole content pane. On by default in quiet; set off to keep pane rows.'
   note 'Press Shift-a to show or hide agent mode. @tmux-canopy-agents on is only the default for clients that have not chosen. Integrations stay installed either way.'
   note 'One green dot marks the active pane; bold parents show its session and window. The selected row has its own highlight and drives the inspector. Switching panes updates the dot without moving that selection.'
-  note 'Set @tmux-canopy-theme to ansi (inherits tmux styles), a built-in preset (catppuccin-mocha, catppuccin-latte, tokyo-night, dracula, nord, gruvbox-dark, github-dark, rose-pine, ...), fixed, or mono. Override individual roles with @tmux-canopy-color-<role> (or @tmux-canopy-selection-background); reopen after changing theme options.'
+  note 'Set @tmux-canopy-theme to ansi (inherits tmux styles), a built-in preset (catppuccin-mocha, catppuccin-latte, tokyo-night, dracula, nord, gruvbox-dark, github-dark, rose-pine, ...), fixed, or mono. Override individual roles and components with @tmux-canopy-color-<role> (accent, active, attention, error, muted, fg, border, selection, sidebar/header/footer/preview backgrounds, path, guide, folder, session, icon-*), or @tmux-canopy-selection-background; reopen after changing theme options.'
   note 'When the last content pane exits, tmux chooses the next window. Retained dead panes still count as content.'
 }
 
@@ -250,11 +250,11 @@ legend_records() {
   legend_item '[1/2w]' 'With a filter, one of two windows matches in a session.' dim
 
   section 'Pane labels'
-  legend_item '❋ codex' 'Recognized apps have icons; unknown commands show names only. Icons are dim unless the pane is active or an agent.' cyan
+  legend_item '❋ codex' 'Recognized apps have icons; unknown commands show names only. Icons follow the theme and are dim unless the pane is active or an agent.' cyan
   legend_item '❯ zsh' 'Shells show a prompt chevron (a terminal icon with Nerd Fonts, > with ASCII).' dim
   note 'Set @tmux-canopy-icon-codex (or another app name) to replace its glyph; none hides it. Press Ctrl-r to refresh.'
   legend_item 'dim title' 'Pane title, shortened to fit the available width.' dim
-  legend_item 'dim path' 'Working directory, inline or below the command depending on width. Adjacent panes sharing it can show it once.' dim
+  legend_item 'dim path' 'Working directory, inline or below the command depending on width. Adjacent panes sharing it can show it once; color it with @tmux-canopy-color-path.' dim
   legend_item ' docs /  notes' 'Place labels (@tmux-canopy-labels places): a subfolder of the session directory, or somewhere else. docs/ and ↗ notes without Nerd Fonts; a dim program on the right.' dim
   legend_item '⎇ feature/x' 'Optional Git branch of the pane directory; quiet aligns it right. ASCII uses [git:feature/x]. Hidden in narrow rows; shown in pane previews. Enable @tmux-canopy-git-context branch.' dim
   legend_item '×' 'Retained pane whose command exited.' amber

@@ -132,7 +132,7 @@ set -g @tmux-canopy-agents 'on'           # Enable agent detection by default
 set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including over SSH
 ```
 
-[All settings](docs/reference.md#configuration) · [Display modes](docs/reference.md#display-modes) · [Themes](docs/reference.md#appearance) · [Icons](docs/reference.md#icons) · [Git context](docs/reference.md#git-branch-context) · [Alerts](docs/reference.md#alerts)
+[All settings](docs/reference.md#configuration) · [Display modes](docs/reference.md#display-modes) · [Themes and component colors](docs/reference.md#appearance) · [Icons](docs/reference.md#icons) · [Git context](docs/reference.md#git-branch-context) · [Alerts](docs/reference.md#alerts)
 
 <a id="how-it-works--limitations"></a>
 
@@ -153,7 +153,7 @@ set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including
 <details>
 <summary>tmux workflow</summary>
 
-[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=16)](docs/assets/canopy-demo.gif?v=16)
+[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=17)](docs/assets/canopy-demo.gif?v=17)
 </details>
 
 <details>

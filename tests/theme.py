@@ -53,6 +53,11 @@ canopy_color_to_hex 231; check hex-cube-white "$CANOPY_REPLY" '#ffffff'
 canopy_color_to_hex 255; check hex-gray "$CANOPY_REPLY" '#eeeeee'
 canopy_mix_hex '#1e1e2e' '#89b4fa' 10; check mix-mocha "$CANOPY_REPLY" '#292d42'
 canopy_mix_hex '#45475a' '#bd93f9' 50; check mix-dracula-border "$CANOPY_REPLY" '#816daa'
+CANOPY_COLOR_FG_FZF='#f8f8f2'
+canopy_readable_hex '#6272a4' '#313042'; check readable-dracula-muted "$CANOPY_REPLY" '#808db4'
+CANOPY_COLOR_FG_FZF='-1'
+canopy_readable_hex '#808080' '#202020'; check readable-already "$CANOPY_REPLY" '#808080'
+canopy_readable_hex '#b0b0b0' '#eeeeee'; check readable-lightened "$CANOPY_REPLY" '#8d8d8d'
 canopy_color_to_ansi green; check ansi-green "$CANOPY_REPLY" $'\033[1;32m'
 canopy_color_to_ansi '#cba6f4'; check ansi-hex "$CANOPY_REPLY" $'\033[38;2;203;166;244m'
 canopy_color_to_ansi 183; check ansi-183 "$CANOPY_REPLY" $'\033[38;5;183m'
@@ -163,6 +168,16 @@ printf '%s\n' "$CANOPY_THEME_LIGHT"
 printf '%s\n' "$CANOPY_SELECTION_EXPLICIT"
 printf '%s\n' "$CANOPY_COLOR_FG_FZF"
 printf '%s\n' "$CANOPY_COLOR_SELECTION_FG"
+printf '%s\n' "$CANOPY_COLOR_PATH_ANSI"
+printf '%s\n' "$CANOPY_COLOR_GUIDE_ANSI"
+printf '%s\n' "$CANOPY_COLOR_FOLDER_ANSI"
+printf '%s\n' "$CANOPY_COLOR_SESSION_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_BLUE_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_YELLOW_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_RED_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_CYAN_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_PURPLE_ANSI"
+printf '%s\n' "$CANOPY_COLOR_ICON_NEUTRAL_ANSI"
 '''
             run_env = strip_theme_env(env)
             if extra:
@@ -288,15 +303,65 @@ done
         # Dracula follows the official palette roles and foreground.
         dracula_preset = ui_colors('dracula')
         assert 'pointer:#bd93f9:bold' in dracula_preset, dracula_preset
-        assert 'label:#6272a4' in dracula_preset and 'scrollbar:#6272a4' in dracula_preset, dracula_preset
+        assert 'label:#808db4' in dracula_preset and 'scrollbar:#808db4' in dracula_preset, dracula_preset
         assert 'fg:#f8f8f2' in dracula_preset and 'preview-fg:#f8f8f2' in dracula_preset, dracula_preset
+        assert 'header:#f8f8f2' in dracula_preset and 'footer:#f8f8f2' in dracula_preset, dracula_preset
         assert 'bg:#313042' in dracula_preset and 'border:#9083cf' in dracula_preset, dracula_preset
         assert 'bg+:#44475a,fg+:#f8f8f2:regular' in dracula_preset, dracula_preset
         palette = resolve()
         assert palette[0] == 'dracula' and palette[1:4] == ['#bd93f9', '#50fa7b', '#ffb86c'], palette
         assert palette[4] == '#44475a' and palette[5] == '#6272a4', palette
-        assert palette[9] == '#6272a4' and palette[10] == '#ff5555', palette
+        assert palette[9] == '#808db4' and palette[10] == '#ff5555', palette
         assert palette[14] == '#f8f8f2' and palette[15] == '#f8f8f2', palette
+        # Each secondary component gets a readable palette-derived default.
+        readable_muted = '\x1b[38;2;128;141;180m'
+        accent_ansi = '\x1b[38;2;189;147;249m'
+        active_ansi = '\x1b[38;2;80;250;123m'
+        assert palette[16] == readable_muted and palette[17] == readable_muted, palette
+        assert palette[18] == accent_ansi and palette[19] == active_ansi, palette
+        assert palette[20] == accent_ansi and palette[21] == '\x1b[38;2;255;184;108m', palette
+        assert palette[22] == '\x1b[38;2;255;85;85m' and palette[23] == active_ansi, palette
+        assert palette[24] == accent_ansi and palette[25] == readable_muted, palette
+
+        # Explicit component overrides are used verbatim, including the raw
+        # palette comment color when the user wants it.
+        tm('set-option', '-g', '@tmux-canopy-color-muted', '#6272a4')
+        raw_muted = ui_colors('dracula')
+        assert 'label:#6272a4' in raw_muted and 'scrollbar:#6272a4' in raw_muted, raw_muted
+        tm('set-option', '-gu', '@tmux-canopy-color-muted')
+
+        overrides = {
+            '@tmux-canopy-color-header-bg': '#101010',
+            '@tmux-canopy-color-footer-bg': '#202020',
+            '@tmux-canopy-color-preview-bg': '#303030',
+            '@tmux-canopy-color-sidebar-border': '#404040',
+            '@tmux-canopy-color-path': '#ff00ff',
+            '@tmux-canopy-color-guide': '#00ffff',
+            '@tmux-canopy-color-folder': '#abcdef',
+            '@tmux-canopy-color-session': '#123456',
+            '@tmux-canopy-color-icon-blue': '#111111',
+            '@tmux-canopy-color-icon-yellow': '#222222',
+            '@tmux-canopy-color-icon-red': '#333333',
+            '@tmux-canopy-color-icon-cyan': '#444444',
+            '@tmux-canopy-color-icon-purple': '#555555',
+            '@tmux-canopy-color-icon-neutral': '#666666',
+        }
+        for name, value in overrides.items():
+            tm('set-option', '-g', name, value)
+        component_fzf = ui_colors('dracula')
+        assert 'header-bg:#101010' in component_fzf and 'footer-bg:#202020' in component_fzf, component_fzf
+        assert 'preview-bg:#303030' in component_fzf and 'border:#404040' in component_fzf, component_fzf
+        component_palette = resolve()
+        assert component_palette[16] == '\x1b[38;2;255;0;255m', component_palette
+        assert component_palette[17] == '\x1b[38;2;0;255;255m', component_palette
+        assert component_palette[18] == '\x1b[38;2;171;205;239m', component_palette
+        assert component_palette[19] == '\x1b[38;2;18;52;86m', component_palette
+        assert [component_palette[i] for i in range(20, 26)] == [
+            '\x1b[38;2;17;17;17m', '\x1b[38;2;34;34;34m', '\x1b[38;2;51;51;51m',
+            '\x1b[38;2;68;68;68m', '\x1b[38;2;85;85;85m', '\x1b[38;2;102;102;102m',
+        ], component_palette
+        for name in overrides:
+            tm('set-option', '-gu', name)
 
         # Explicit sidebar-bg override pins the body and derives the bands from it.
         tm('set-option', '-g', '@tmux-canopy-color-sidebar-bg', '#112233')
@@ -414,25 +479,37 @@ done
                 CANOPY_COLOR_ATTENTION_ANSI='\033[38;2;249;226;175m',
                 CANOPY_COLOR_ERROR_ANSI='\033[38;2;243;139;168m',
                 CANOPY_COLOR_MUTED_ANSI='\033[38;2;166;173;200m',
+                CANOPY_COLOR_PATH_ANSI='\033[38;2;166;173;200m',
+                CANOPY_COLOR_GUIDE_ANSI='\033[38;2;166;173;200m',
+                CANOPY_COLOR_FOLDER_ANSI='\033[38;2;137;180;250m',
+                CANOPY_COLOR_SESSION_ANSI='\033[38;2;166;227;161m',
+                CANOPY_COLOR_ICON_BLUE_ANSI='\033[38;2;137;180;250m',
+                CANOPY_COLOR_ICON_YELLOW_ANSI='\033[38;2;249;226;175m',
+                CANOPY_COLOR_ICON_RED_ANSI='\033[38;2;243;139;168m',
+                CANOPY_COLOR_ICON_CYAN_ANSI='\033[38;2;166;227;161m',
+                CANOPY_COLOR_ICON_PURPLE_ANSI='\033[38;2;137;180;250m',
+                CANOPY_COLOR_ICON_NEUTRAL_ANSI='\033[38;2;166;173;200m',
             )
             out = sp.run(['awk', '-v', 'now=1005', '-v', 'stable=1', '-v', 'header=1', '-f',
                           str(ROOT / 'lib/tree-render.awk'), str(state), '-'],
                          input=snapshot, text=True, capture_output=True, env=render_env, check=True)
             assert '\x1b[38;2;166;227;161m' in out.stdout, out.stdout   # active
             assert '\x1b[38;2;243;139;168m✕' in out.stdout, out.stdout  # error rollup badge
-            assert '\x1b[93m✳' in out.stdout, out.stdout                # dark-mode claude icon
-            assert '\x1b[38;5;74m▤' in out.stdout, out.stdout          # dark-mode folder icon
+            assert '\x1b[38;2;249;226;175m✳' in out.stdout, out.stdout  # themed claude icon
+            assert '\x1b[38;2;137;180;250m▤' in out.stdout, out.stdout  # themed folder icon
 
             # Light polarity switches icons to dark-ink 256-color values
             records[0][3] = 'catppuccin-latte'
             snapshot = '\n'.join('\x1f'.join(r) for r in records) + '\n'
-            light_env = {**render_env, 'CANOPY_THEME_LIGHT': '1'}
+            light_env = {**render_env, 'CANOPY_THEME_LIGHT': '1',
+                         'CANOPY_COLOR_FOLDER_ANSI': '\033[38;2;30;102;245m',
+                         'CANOPY_COLOR_ICON_YELLOW_ANSI': '\033[38;2;223;142;29m'}
             out_light = sp.run(['awk', '-v', 'now=1005', '-v', 'stable=1', '-v', 'header=1', '-f',
                                 str(ROOT / 'lib/tree-render.awk'), str(state), '-'],
                                input=snapshot, text=True, capture_output=True, env=light_env, check=True)
-            assert '\x1b[38;5;130m✳' in out_light.stdout, out_light.stdout
-            assert '\x1b[38;5;25m▤' in out_light.stdout, out_light.stdout
-            assert '\x1b[93m' not in out_light.stdout, out_light.stdout
+            assert '\x1b[38;2;223;142;29m✳' in out_light.stdout, out_light.stdout
+            assert '\x1b[38;2;30;102;245m▤' in out_light.stdout, out_light.stdout
+            assert '\x1b[38;2;249;226;175m' not in out_light.stdout, out_light.stdout
 
             # fixed ignores env (including error, muted, and light polarity)
             records[0][3] = 'fixed'
@@ -443,6 +520,7 @@ done
             assert '\x1b[1;32m' in out_fixed.stdout
             assert '\x1b[1;31m✕' in out_fixed.stdout
             assert '\x1b[93m✳' in out_fixed.stdout
+            assert '\x1b[38;5;74m▤' in out_fixed.stdout, out_fixed.stdout
             assert '\x1b[38;2;166;227;161m' not in out_fixed.stdout
             assert '\x1b[38;2;243;139;168m' not in out_fixed.stdout
             assert '\x1b[38;2;166;173;200m' not in out_fixed.stdout

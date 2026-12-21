@@ -165,8 +165,12 @@ if ((list_mode)); then
     END {
       if (theme!="mono") {
         reset="\033[0m"; bold="\033[1m"; dim="\033[38;5;245m"
-        if (ENVIRON["CANOPY_COLOR_MUTED_ANSI"] != "") dim=ENVIRON["CANOPY_COLOR_MUTED_ANSI"]
         attention="\033[1;33m"; error="\033[1;31m"; working="\033[1;36m"; green="\033[32m"
+        if (ENVIRON["CANOPY_COLOR_MUTED_ANSI"] != "") dim=ENVIRON["CANOPY_COLOR_MUTED_ANSI"]
+        if (ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"] != "") attention=ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"]
+        if (ENVIRON["CANOPY_COLOR_ERROR_ANSI"] != "") error=ENVIRON["CANOPY_COLOR_ERROR_ANSI"]
+        if (ENVIRON["CANOPY_COLOR_ACCENT_ANSI"] != "") working=ENVIRON["CANOPY_COLOR_ACCENT_ANSI"]
+        if (ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"] != "") green=ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"]
       }
       inset=(width>=24 ? " " : "")
       content_width=width-2*length(inset)
@@ -438,8 +442,12 @@ fi |
   END {
     if (theme!="mono") {
       reset="\033[0m"; bold="\033[1m"; dim="\033[38;5;245m"
-      if (ENVIRON["CANOPY_COLOR_MUTED_ANSI"] != "") dim=ENVIRON["CANOPY_COLOR_MUTED_ANSI"]
       attention="\033[1;33m"; error="\033[1;31m"; working="\033[1;36m"; green="\033[32m"
+      if (ENVIRON["CANOPY_COLOR_MUTED_ANSI"] != "") dim=ENVIRON["CANOPY_COLOR_MUTED_ANSI"]
+      if (ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"] != "") attention=ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"]
+      if (ENVIRON["CANOPY_COLOR_ERROR_ANSI"] != "") error=ENVIRON["CANOPY_COLOR_ERROR_ANSI"]
+      if (ENVIRON["CANOPY_COLOR_ACCENT_ANSI"] != "") working=ENVIRON["CANOPY_COLOR_ACCENT_ANSI"]
+      if (ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"] != "") green=ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"]
     }
     state=ENVIRON["CANOPY_PREVIEW_STATE"]
     tool=ENVIRON["CANOPY_PREVIEW_TOOL"]

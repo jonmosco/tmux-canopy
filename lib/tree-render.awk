@@ -266,7 +266,7 @@ function mark(value, color) {
 # Lazygit pane rows should not reserve a blank column for an inactive marker
 # or a missing shell icon. That gap is what pushes the name off the guide.
 function lazy_prefix(stem, branch, pm, color, icon,    prefix) {
-    prefix=dim stem branch reset
+    prefix=guide_color stem branch reset
     if (pm != " " && pm != "●") prefix=prefix mark(pm)
     if (icon != "" && icon != " ") prefix=prefix " " color icon reset
     return prefix
@@ -774,7 +774,7 @@ function subagent_lines(p, continuation, n,i,state,style,text,lines,elapsed,glyp
         else if (appearance == "places") status=(glyph == "" ? "" : " " style glyph reset)
         else status=" " style subagent_word(state,width<36) reset
         guide=(appearance == "quiet" ? (i == n ? (icons == "ascii" ? " `" : " └") : (icons == "ascii" ? " |" : " ├")) : (i == n ? branch_end : branch_mid))
-        text=continuation dim guide reset " " sub_type[p,i] status
+        text=continuation guide_color guide reset " " sub_type[p,i] status
         lines=lines "\n" edge_count(text, appearance == "lazygit" || appearance == "quiet" ? glyph : elapsed, width-3)
     }
     return lines
@@ -888,7 +888,7 @@ function quiet_rule_row(value, suffix, budget,    plain,suffix_plain,room,rule) 
     room=budget-text_width(plain)-text_width(suffix_plain)-(suffix == "" ? 1 : 2)
     if (room < 2) return edge_colored(value, suffix, budget)
     rule=sprintf("%*s", room, ""); gsub(/ /, (icons == "ascii" ? "-" : "─"), rule)
-    return value " " dim rule reset (suffix == "" ? "" : " " suffix)
+    return value " " guide_color rule reset (suffix == "" ? "" : " " suffix)
 }
 # A shell at its prompt is scaffolding next to what is running. It recedes
 # unless it is where you are or has something to report.
@@ -945,7 +945,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
             else if (icons == "unicode") folder="▤"
             else if (icons == "ascii") folder="/"
             else folder="▤"
-            folder_line=dim dir_branch reset " " (dir_open ? fold_open : fold_closed) folder_color folder reset " " label
+            folder_line=guide_color dir_branch reset " " (dir_open ? fold_open : fold_closed) folder_color folder reset " " label
             row(dir_key, git_line(folder_line,place_pane[id,1],width-5), dir_key ":" s)
             if (!dir_open) continue
         }
@@ -970,7 +970,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 cmd=command[p]; icon=appicon(cmd)
                 if (idle_shell(p, s)) name_disp=dim win_names[windex] reset
                 pm=(wm != " " ? wm : pt == del ? "✕" : pt == move ? "⇢" : p == current_p && s == current_s ? "●" : dead[p] == 1 ? "×" : " ")
-                prefix=dim dir_stem (wlast ? branch_end : branch_mid) reset " " (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
+                prefix=guide_color dir_stem (wlast ? branch_end : branch_mid) reset " " (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
                 prefix=prefix (icon != "" && icon != " " ? icon_style(cmd, p, s) icon reset : dim window_icon reset) " " dim wi[s SUBSEP w] ":" reset
                 cmd_disp=(cmd == "" || cmd == win_names[windex] ? "" : dim " · " cmd reset)
                 if (task[p] != "") {
@@ -988,7 +988,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 continue
             }
             if (place_labels()) name_disp=label_window(w, s, win_names[windex], !wauto[w] || tmux_names)
-            line=dim dir_stem (wlast ? branch_end : branch_mid) reset " " (collapsed[wt] ? fold_closed : fold_open) (wm != " " ? mark(wm) " " : "") dim window_icon " " wi[s SUBSEP w] ":" reset (w == current_w && s == current_s ? bold : "") name_disp reset (w_zoomed[w] ? " [Z]" : "")
+            line=guide_color dir_stem (wlast ? branch_end : branch_mid) reset " " (collapsed[wt] ? fold_closed : fold_open) (wm != " " ? mark(wm) " " : "") dim window_icon " " wi[s SUBSEP w] ":" reset (w == current_w && s == current_s ? bold : "") name_disp reset (w_zoomed[w] ? " [Z]" : "")
             if (collapsed[wt]) {
                 line=line notice(vwa[w],vwb[w],vwz[w],shown_unread[w]) agent_summary(w_need[w],w_err[w],w_work[w],w_done[w]) dim " [" shown_p[w] "p]" reset
                 if (w == current_w && s == current_s && visible_p[current_p] && place == current_place)
@@ -1007,7 +1007,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 if (appearance == "quiet") {
                     # A left-hand location dot leaves the right edge for agent
                     # attention and terminal notices; fzf still owns selection.
-                    prefix=dim win_stem reset pane_indent (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
+                    prefix=guide_color win_stem reset pane_indent (pm == "●" ? green (icons == "ascii" ? ">" : "●") reset : pm == " " ? " " : mark(pm)) " "
                     if (icon != "" && icon != " ") prefix=prefix icon_style(cmd, p, s) icon reset
                     prefix=prefix sprintf("%*s", 2 - text_width(icon == " " ? "" : icon), "") " "
                     if (place_labels() && task[p] == "")
@@ -1026,7 +1026,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                     continuation=prefix; gsub(/\033\[[0-9;]*m/,"",continuation)
                     continuation=sprintf("%*s", text_width(continuation)+length(pi[p])+1, "")
                 }
-                else continuation=dim win_stem (pane_last ? stem_blank : stem_mid) reset sprintf("%*s", (icon == "" || icon == " " ? 0 : 1+text_width(icon))+length(pi[p])+1, "")
+                else continuation=guide_color win_stem (pane_last ? stem_blank : stem_mid) reset sprintf("%*s", (icon == "" || icon == " " ? 0 : 1+text_width(icon))+length(pi[p])+1, "")
                 row(pt, (appearance == "quiet" ? line : edge_colored(line, edge, width-3)) subagent_lines(p, continuation), pt ":" s)
             }
         }
@@ -1233,20 +1233,35 @@ END {
         }
         green="\033[1;32m"
         accent="\033[1;36m"; attention="\033[1;33m"; error="\033[1;31m"
-        # ansi and named presets read resolved semantic colors from the
-        # sidebar's frozen env; fixed always keeps the classic palette.
+        path_color=dim; guide_color=dim
+        # tmux's own green (its logo, about #1BB91F) for quiet session glyphs;
+        # deeper green on light palettes so it stays legible against white/cream.
+        tmux_green=(light_theme ? "\033[38;5;28m" : "\033[38;5;34m")
+        tmux_green_dim=(light_theme ? "\033[2;38;5;28m" : "\033[2;38;5;34m")
+        # ansi and named presets read resolved semantic and component colors
+        # from the sidebar's frozen env; fixed always keeps the classic palette.
         if (theme != "fixed") {
             if (ENVIRON["CANOPY_COLOR_MUTED_ANSI"] != "") dim=ENVIRON["CANOPY_COLOR_MUTED_ANSI"]
             if (ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"] != "") green=ENVIRON["CANOPY_COLOR_ACTIVE_ANSI"]
             if (ENVIRON["CANOPY_COLOR_ACCENT_ANSI"] != "") accent=ENVIRON["CANOPY_COLOR_ACCENT_ANSI"]
             if (ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"] != "") attention=ENVIRON["CANOPY_COLOR_ATTENTION_ANSI"]
             if (ENVIRON["CANOPY_COLOR_ERROR_ANSI"] != "") error=ENVIRON["CANOPY_COLOR_ERROR_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_PATH_ANSI"] != "") path_color=ENVIRON["CANOPY_COLOR_PATH_ANSI"]
+            else path_color=dim
+            if (ENVIRON["CANOPY_COLOR_GUIDE_ANSI"] != "") guide_color=ENVIRON["CANOPY_COLOR_GUIDE_ANSI"]
+            else guide_color=dim
+            if (ENVIRON["CANOPY_COLOR_FOLDER_ANSI"] != "") folder_color=ENVIRON["CANOPY_COLOR_FOLDER_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_BLUE_ANSI"] != "") icon_blue=ENVIRON["CANOPY_COLOR_ICON_BLUE_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_YELLOW_ANSI"] != "") icon_yellow=ENVIRON["CANOPY_COLOR_ICON_YELLOW_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_RED_ANSI"] != "") icon_red=ENVIRON["CANOPY_COLOR_ICON_RED_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_CYAN_ANSI"] != "") icon_cyan=ENVIRON["CANOPY_COLOR_ICON_CYAN_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_PURPLE_ANSI"] != "") icon_purple=ENVIRON["CANOPY_COLOR_ICON_PURPLE_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_ICON_NEUTRAL_ANSI"] != "") icon_neutral=ENVIRON["CANOPY_COLOR_ICON_NEUTRAL_ANSI"]
+            if (ENVIRON["CANOPY_COLOR_SESSION_ANSI"] != "") {
+                tmux_green=ENVIRON["CANOPY_COLOR_SESSION_ANSI"]
+                tmux_green_dim=guide_color
+            }
         }
-        path_color=dim
-        # tmux's own green (its logo, about #1BB91F) for quiet session glyphs;
-        # deeper green on light palettes so it stays legible against white/cream.
-        tmux_green=(light_theme ? "\033[38;5;28m" : "\033[38;5;34m")
-        tmux_green_dim=(light_theme ? "\033[2;38;5;28m" : "\033[2;38;5;34m")
     }
     session_icon=(icons == "nerdfont" ? "" : icons == "ascii" ? "S" : "◈")
     window_icon=(icons == "nerdfont" ? "󰖯" : icons == "ascii" ? "W" : "▣")
@@ -1545,7 +1560,7 @@ END {
             window_edge=(appearance == "lazygit" && collapsed[wt] ? (w_need[w] > 0 ? "!" : w_err[w] > 0 ? agent_err_badge : w_work[w] > 0 ? quiet_mark("working") : collapsed_count) : collapsed_count)
             window_text=edge_colored(edge_count(window_text,window_edge,width-3), wm == "●" ? green (appearance == "quiet" && icons == "ascii" ? ">" : "▶") reset : "", width-3)
             if (grouped) {
-                continuation=dim stem stem_mid "   "
+                continuation=guide_color stem stem_mid "   "
                 window_text=window_text "\n" continuation git_line(pathlabel(panes[w,1],w,width-12),panes[w,1],width-12-text_width(continuation)) reset
             }
             row(wt,window_text,wt)
@@ -1566,7 +1581,7 @@ END {
                 zoom_badge=(pane_zoomed[p] ? " " dim "[Z]" reset : "")
                 if (appearance == "lazygit")
                     prefix=lazy_prefix(stem, visible_ppos == shown_p[w] ? branch_end : branch_mid, pm, icon_style(agent_view ? agent_kind[p] : command[p], p, s), icon)
-                else prefix=dim stem (visible_ppos == shown_p[w] ? branch_end : branch_mid) reset " " (pm == "●" ? " " : mark(pm)) " " icon_style(agent_view ? agent_kind[p] : command[p], p, s) icon reset
+                else prefix=guide_color stem (visible_ppos == shown_p[w] ? branch_end : branch_mid) reset " " (pm == "●" ? " " : mark(pm)) " " icon_style(agent_view ? agent_kind[p] : command[p], p, s) icon reset
                 show_path=(density == "detailed" || density == "compact" || (density == "normal" && width>=32))
                 pane_path=(show_path && !grouped && !(density == "normal" && group_member[p]) ? pathlabel(p,w,width-12-text_width(icon)) : "")
                 if (nul && density != "compact") {
@@ -1575,7 +1590,7 @@ END {
                     # label already attached to the shared window directory.
                     primary_git=(grouped || (show_path && pane_path != "" && (density == "detailed" || width>=56)) ? "" : p)
                     primary=edge_colored(git_line(prefix " " cmd_disp zoom_badge agent_badge(p) status_mark(duration) dim details reset inline_path,primary_git,width-7),pane_edge(unread_glyph(pa[p],pb[p],pz[p]), pm == "●"),width-3)
-                    continuation=dim stem (visible_ppos == shown_p[w] ? "   " : stem_mid) reset sprintf("%*s",3+text_width(icon),"")
+                    continuation=guide_color stem (visible_ppos == shown_p[w] ? "   " : stem_mid) reset sprintf("%*s",3+text_width(icon),"")
                     secondary=git_line(continuation path_color pane_path reset,p,width-5)
                     row(pt,primary (show_path && pane_path != "" && (density == "detailed" || width>=56) ? "\n" secondary : "") subagent_lines(p,continuation),pt ":" s)
                 } else {

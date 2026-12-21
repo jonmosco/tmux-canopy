@@ -78,7 +78,7 @@ sidebar_ui_options() {
   # Preserve source foreground colors, including application icons and notices.
   # The dock body, header, footer, and preview drawer share the theme-derived
   # tinted surface; fixed/mono themes keep the transparent terminal background.
-  fzf_colors="fg:${fg},bg:${sidebar_bg},bg+:${sidebar_bg},list-bg:${sidebar_bg},gutter:${sidebar_bg},header:-1,header-bg:${header_bg},footer:-1,footer-bg:${footer_bg},info:-1,query:-1,disabled:-1,preview-fg:${fg},preview-bg:${preview_bg},input-bg:${header_bg},border:${sidebar_border},label:${muted},scrollbar:${muted},preview-scrollbar:${muted},spinner:${accent},prompt:${accent},pointer:${accent}:bold,marker:${accent},hl:${accent}:bold,hl+:${accent}:bold"
+  fzf_colors="fg:${fg},bg:${sidebar_bg},bg+:${sidebar_bg},list-bg:${sidebar_bg},gutter:${sidebar_bg},header:${fg},header-bg:${header_bg},footer:${fg},footer-bg:${footer_bg},info:-1,query:${fg},disabled:-1,preview-fg:${fg},preview-bg:${preview_bg},input-bg:${header_bg},border:${sidebar_border},label:${muted},scrollbar:${muted},preview-scrollbar:${muted},spinner:${accent},prompt:${accent},pointer:${accent}:bold,marker:${accent},hl:${accent}:bold,hl+:${accent}:bold"
   case "$selection_style" in
     solid)
       if [[ -n "${CANOPY_COLOR_SELECTION_FG:-}" ]]; then

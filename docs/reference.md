@@ -635,22 +635,41 @@ those styles have real colors:
 | Selection bg | `@tmux-canopy-color-selection-bg` (or `@tmux-canopy-selection-background`) | `status-style` bg when hex or 256-color (≥16) | subtle `bg+` |
 | Selection fg | `@tmux-canopy-color-selection-fg` | terminal default (`-1`), or luma-contrasted dark/light on `solid` | selected-row `fg+` |
 | Foreground | `@tmux-canopy-color-fg` | terminal default (`-1`) | base `fzf` / preview foreground |
-| Border | `@tmux-canopy-color-border` | `pane-border-style` fg | fzf border, scrollbar, preview label |
-| Sidebar bg | `@tmux-canopy-color-sidebar-bg` | derived for named presets: accent 6% over the preset background | dock body, list, gutter, header/footer/preview bands |
+| Border | `@tmux-canopy-color-border` | `pane-border-style` fg | border source, scrollbar/label fallback |
+| Sidebar bg | `@tmux-canopy-color-sidebar-bg` | derived for named presets: accent 6% over the preset background | dock body, list, gutter |
+| Header bg | `@tmux-canopy-color-header-bg` | accent 12% wash over the dock base | fzf header and search input band |
+| Footer bg | `@tmux-canopy-color-footer-bg` | accent 5% wash over the dock base | fzf footer band |
+| Preview bg | `@tmux-canopy-color-preview-bg` | accent 4% wash over the dock base | preview drawer background |
+| Dock border | `@tmux-canopy-color-sidebar-border` | border mixed 50% with accent | fzf dock border |
+| Path | `@tmux-canopy-color-path` | readable secondary text derived from muted | working-directory paths |
+| Guides | `@tmux-canopy-color-guide` | readable secondary text derived from muted | tree stems, branches, session rules |
+| Folder | `@tmux-canopy-color-folder` | readable accent | folder icons and directory groups |
+| Session | `@tmux-canopy-color-session` | readable active | session glyph and current-session heading |
+| App icons | `@tmux-canopy-color-icon-{blue,yellow,red,cyan,purple,neutral}` | named presets map these to readable theme roles (`accent`, `attention`, `error`, `active`, `accent`, `muted`); `ansi` keeps its classic terminal palette | recognized application icons |
+| Text roles | `@tmux-canopy-color-{accent,active,attention,error,muted,fg,selection-bg,selection-fg}` | preset roles or inherited tmux styles | selection, status marks, labels, prompt and preview chrome |
 
 Named presets use a theme-derived tinted dock: the body is a 6% accent wash over the preset
 background, the header uses a 12% wash, the footer 5%, the preview drawer 4%, and the dock border
 mixes the accent 50% with the theme border. `@tmux-canopy-color-sidebar-bg` pins the body to an
-explicit `#RRGGBB` and derives the bands from it; use it to opt into a tinted dock in `ansi` or
-`fixed`. `ansi` without an override, `fixed`, and `mono` keep the transparent terminal background
+explicit `#RRGGBB` and derives the bands from it; use it to opt into a tinted dock in `ansi`.
+The band and dock border options above override those derived values individually, while
+`ansi` without a sidebar-bg override, `fixed`, and `mono` keep the transparent terminal background
 because Canopy cannot know the terminal's own background from tmux styles.
+
+Default secondary/component colors are contrast-checked against the resolved dock surface:
+`muted`, `path`, `guide`, `folder`, `session`, and preset icon defaults are lifted toward the
+foreground/white or black until they have enough luma separation to read. Explicit
+`@tmux-canopy-color-*` overrides are used verbatim, including the raw palette comment color if you
+choose it; set `@tmux-canopy-color-muted` to restore a palette's exact secondary role. `fixed`
+keeps the classic ANSI palette and ignores color overrides, and `mono` disables color styling
+while preserving every component's option for other themes.
 
 Named built-in presets set every semantic slot and dark/light polarity without depending on tmux status-bar colors. The `dracula` preset follows the official Dracula palette: background `#282a36`, selection `#44475a`, foreground `#f8f8f2`, comment `#6272a4`, red `#ff5555`, orange `#ffb86c`, green `#50fa7b`, and purple `#bd93f9`.
 
 - **Dark presets:** `catppuccin-mocha` (alias `catppuccin`), `catppuccin-macchiato`, `catppuccin-frappe`, `tokyo-night`, `tokyo-night-storm`, `dracula`, `nord`, `gruvbox-dark` (alias `gruvbox`), `github-dark`, `rose-pine`, `rose-pine-moon`, `kanagawa`, `everforest`, `one-dark`, `solarized-dark`.
 - **Light presets:** `catppuccin-latte`, `tokyo-night-day` (alias `tokyo-night-light`), `gruvbox-light`, `github-light`, `rose-pine-dawn`, `solarized-light`.
 
-Per-role `@tmux-canopy-color-<role>` options accept `#RRGGBB`, `0`–`255` (`colourN`), or named 16-color ANSI tokens, and layer on top of `ansi` or any named preset. `mode-style` is not an accent: its foreground is chosen for text on the mode highlight, and on a dark theme that is often the background color itself. A foreground that does not contrast with the status background is skipped. On a dark status background, secondary text is a light gray instead of a mid gray that disappears; on a light status background (or light preset), secondary text uses dark gray, application and folder icons step down from bright ANSI to readable dark-ink 256-color hues, and `solid` selection picks contrasting dark or white ink from the accent's brightness. Very dark inherited selection backgrounds are lifted and very light inherited selection backgrounds are shaded so the selected row stays visible, while explicit `@tmux-canopy-color-selection-bg` / `@tmux-canopy-selection-background` values are used verbatim. Empty or `default` slots keep fixed ANSI fallbacks. The semantic role overrides (`accent`, `active`, `attention`, and `error`) style the fzf chrome, Tree and Agents rows, and view headers; the Agent inspector and Agent list drawer inherits `@tmux-canopy-color-muted` for secondary text and uses fixed ANSI colors for state glyphs and headings (unless `theme` is `mono`). Colors are sampled when the sidebar opens; close
+Per-role `@tmux-canopy-color-<role>` options accept `#RRGGBB`, `0`–`255` (`colourN`), or named 16-color ANSI tokens, and layer on top of `ansi` or any named preset. `mode-style` is not an accent: its foreground is chosen for text on the mode highlight, and on a dark theme that is often the background color itself. A foreground that does not contrast with the status background is skipped. On a dark status background, secondary text and icon defaults are lightened to stay readable; on a light status background (or light preset), they become dark enough to read, and `solid` selection picks contrasting dark or white ink from the accent's brightness. Very dark inherited selection backgrounds are lifted and very light inherited selection backgrounds are shaded so the selected row stays visible, while explicit `@tmux-canopy-color-selection-bg` / `@tmux-canopy-selection-background` values are used verbatim. Empty or `default` slots keep fixed ANSI fallbacks. The semantic role overrides (`accent`, `active`, `attention`, and `error`) style the fzf chrome, Tree and Agents rows, view headers, and agent preview states; the Agent inspector and Agent list drawer inherit `@tmux-canopy-color-muted` for secondary text. Colors are sampled when the sidebar opens; close
 and reopen after changing a theme or color override (`Ctrl-r` does not restyle chrome).
 `fixed` always uses the classic cyan/green/yellow/red/gray palette (ignoring tmux styles and color overrides). `mono` disables
 source styling. Density may be `minimal`, `normal`, `compact`, or `detailed`:

@@ -131,6 +131,16 @@ canopy_theme_fixed() {
   CANOPY_COLOR_FOOTER_BG_FZF='-1'
   CANOPY_COLOR_PREVIEW_BG_FZF='-1'
   CANOPY_COLOR_SIDEBAR_BORDER_FZF='-1'
+  CANOPY_COLOR_PATH_ANSI=''
+  CANOPY_COLOR_GUIDE_ANSI=''
+  CANOPY_COLOR_FOLDER_ANSI=''
+  CANOPY_COLOR_SESSION_ANSI=''
+  CANOPY_COLOR_ICON_BLUE_ANSI=''
+  CANOPY_COLOR_ICON_YELLOW_ANSI=''
+  CANOPY_COLOR_ICON_RED_ANSI=''
+  CANOPY_COLOR_ICON_CYAN_ANSI=''
+  CANOPY_COLOR_ICON_PURPLE_ANSI=''
+  CANOPY_COLOR_ICON_NEUTRAL_ANSI=''
   CANOPY_SELECTION_EXPLICIT=0
 }
 
@@ -209,40 +219,181 @@ canopy_mix_hex() {
 # a mixed accent border. An explicit sidebar-bg override pins the body and the
 # header/footer/preview bands tint from it.
 canopy_derive_sidebar_colors() {
-  local override="${1:-}" base accent border
+  local override="${1:-}" header_override="${2:-}" footer_override="${3:-}"
+  local preview_override="${4:-}" border_override="${5:-}"
+  local base accent border
   CANOPY_COLOR_SIDEBAR_BG_FZF='-1'
   CANOPY_COLOR_HEADER_BG_FZF='-1'
   CANOPY_COLOR_FOOTER_BG_FZF='-1'
   CANOPY_COLOR_PREVIEW_BG_FZF='-1'
   CANOPY_COLOR_SIDEBAR_BORDER_FZF=${CANOPY_COLOR_BORDER_FZF:--1}
   case "${CANOPY_THEME:-}" in
-    fixed|mono) [[ -n "$override" ]] || return 0 ;;
+    fixed|mono) return 0 ;;
     # ansi inherits styles, not the terminal's background color; an opaque
     # tint derived from tmux status colors would not match the terminal.
-    ansi) [[ -n "$override" ]] || return 0 ;;
+    ansi)
+      [[ -n "$override$header_override$footer_override$preview_override$border_override" ]] || return 0
+      ;;
   esac
   base=${CANOPY_COLOR_BG_HEX:-}
   if [[ -z "$base" ]]; then
     if (( ${CANOPY_THEME_LIGHT:-0} == 1 )); then base='#f5f5f7'; else base='#1e1e2e'; fi
   fi
-  canopy_color_to_hex "${CANOPY_COLOR_ACCENT_FZF:-}" || return 0
-  accent=$CANOPY_REPLY
+  accent=''
+  canopy_color_to_hex "${CANOPY_COLOR_ACCENT_FZF:-}" && accent=$CANOPY_REPLY
   if [[ -n "$override" ]] && canopy_color_to_hex "$override"; then
     base=$CANOPY_REPLY
     CANOPY_COLOR_SIDEBAR_BG_FZF=$base
-    canopy_mix_hex "$base" "$accent" 12 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
-    canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
-    canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
-  else
+    if [[ -n "$accent" ]]; then
+      canopy_mix_hex "$base" "$accent" 12 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
+      canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
+      canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
+    fi
+  elif [[ "${CANOPY_THEME:-}" != ansi && -n "$accent" ]]; then
     canopy_mix_hex "$base" "$accent" 6 || return 0
     CANOPY_COLOR_SIDEBAR_BG_FZF=$CANOPY_REPLY
     canopy_mix_hex "$base" "$accent" 12 && CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
     canopy_mix_hex "$base" "$accent" 5 && CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
     canopy_mix_hex "$base" "$accent" 4 && CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
   fi
-  if canopy_color_to_hex "${CANOPY_COLOR_BORDER_FZF:-}"; then
+  if [[ -n "$accent" ]] && { [[ "${CANOPY_THEME:-}" != ansi ]] || [[ -n "$override" ]]; } && \
+     canopy_color_to_hex "${CANOPY_COLOR_BORDER_FZF:-}"; then
     border=$CANOPY_REPLY
     canopy_mix_hex "$border" "$accent" 50 && CANOPY_COLOR_SIDEBAR_BORDER_FZF=$CANOPY_REPLY
+  fi
+  if [[ -n "$header_override" ]] && canopy_color_to_fzf "$header_override"; then
+    CANOPY_COLOR_HEADER_BG_FZF=$CANOPY_REPLY
+  fi
+  if [[ -n "$footer_override" ]] && canopy_color_to_fzf "$footer_override"; then
+    CANOPY_COLOR_FOOTER_BG_FZF=$CANOPY_REPLY
+  fi
+  if [[ -n "$preview_override" ]] && canopy_color_to_fzf "$preview_override"; then
+    CANOPY_COLOR_PREVIEW_BG_FZF=$CANOPY_REPLY
+  fi
+  if [[ -n "$border_override" ]] && canopy_color_to_fzf "$border_override"; then
+    CANOPY_COLOR_SIDEBAR_BORDER_FZF=$CANOPY_REPLY
+  fi
+}
+
+# Lift a component color away from its background until secondary text and
+# icons have enough luma separation to read. Defaults use this; explicit
+# @tmux-canopy-color-* overrides are kept verbatim.
+canopy_readable_hex() {
+  local tint="${1:-}" bg="${2:-}" target='#ffffff' weight tl bl fl gap
+  canopy_color_to_hex "$tint" || return 1
+  tint=$CANOPY_REPLY
+  if [[ -z "$bg" ]] || ! canopy_color_to_hex "$bg"; then
+    CANOPY_REPLY=$tint
+    return 0
+  fi
+  bg=$CANOPY_REPLY
+  canopy_color_luma "$tint"; tl=$CANOPY_REPLY
+  canopy_color_luma "$bg"; bl=$CANOPY_REPLY
+  if (( bl < 500 )); then
+    target='#ffffff'
+    if [[ "${CANOPY_COLOR_FG_FZF:-}" == \#* ]]; then
+      canopy_color_luma "$CANOPY_COLOR_FG_FZF"; fl=$CANOPY_REPLY
+      (( fl > bl + 150 )) && target=$CANOPY_COLOR_FG_FZF
+    fi
+  else
+    target='#000000'
+    if [[ "${CANOPY_COLOR_FG_FZF:-}" == \#* ]]; then
+      canopy_color_luma "$CANOPY_COLOR_FG_FZF"; fl=$CANOPY_REPLY
+      (( fl + 150 < bl )) && target=$CANOPY_COLOR_FG_FZF
+    fi
+  fi
+  gap=$((tl > bl ? tl - bl : bl - tl))
+  if (( gap < 300 )); then
+    for weight in 20 40 60 80; do
+      canopy_mix_hex "$tint" "$target" "$weight"
+      tint=$CANOPY_REPLY
+      canopy_color_luma "$tint"; tl=$CANOPY_REPLY
+      gap=$((tl > bl ? tl - bl : bl - tl))
+      (( gap >= 300 )) && break
+    done
+  fi
+  CANOPY_REPLY=$tint
+}
+
+# Fill in the component defaults after the dock surface and semantic overrides
+# are known. Every component can also be pinned with @tmux-canopy-color-<role>.
+canopy_finalize_component_colors() {
+  local path_override="${1:-}" guide_override="${2:-}" folder_override="${3:-}"
+  local session_override="${4:-}" blue_override="${5:-}" yellow_override="${6:-}"
+  local red_override="${7:-}" cyan_override="${8:-}" purple_override="${9:-}"
+  local neutral_override="${10:-}" muted_override="${11:-}" bg token role
+
+  bg=${CANOPY_COLOR_SIDEBAR_BG_FZF:--1}
+  if [[ -z "$muted_override" && "$bg" == \#* ]] && \
+     canopy_readable_hex "${CANOPY_COLOR_MUTED_FZF:-}" "$bg"; then
+    CANOPY_COLOR_MUTED_FZF=$CANOPY_REPLY
+    canopy_color_to_ansi "$CANOPY_REPLY"
+    CANOPY_COLOR_MUTED_ANSI=$CANOPY_REPLY
+  fi
+
+  if [[ -n "$path_override" ]] && canopy_color_to_ansi "$path_override"; then
+    CANOPY_COLOR_PATH_ANSI=$CANOPY_REPLY
+  else
+    CANOPY_COLOR_PATH_ANSI=$CANOPY_COLOR_MUTED_ANSI
+  fi
+  if [[ -n "$guide_override" ]] && canopy_color_to_ansi "$guide_override"; then
+    CANOPY_COLOR_GUIDE_ANSI=$CANOPY_REPLY
+  else
+    CANOPY_COLOR_GUIDE_ANSI=$CANOPY_COLOR_MUTED_ANSI
+  fi
+
+  if [[ -n "$folder_override" ]] && canopy_color_to_ansi "$folder_override"; then
+    CANOPY_COLOR_FOLDER_ANSI=$CANOPY_REPLY
+  else
+    token=${CANOPY_COLOR_ACCENT_FZF:-6}
+    if [[ "$bg" == \#* ]] && canopy_readable_hex "$token" "$bg"; then
+      token=$CANOPY_REPLY
+    fi
+    canopy_color_to_ansi "$token"
+    CANOPY_COLOR_FOLDER_ANSI=$CANOPY_REPLY
+  fi
+  if [[ -n "$session_override" ]] && canopy_color_to_ansi "$session_override"; then
+    CANOPY_COLOR_SESSION_ANSI=$CANOPY_REPLY
+  else
+    token=${CANOPY_COLOR_ACTIVE_FZF:-2}
+    if [[ "$bg" == \#* ]] && canopy_readable_hex "$token" "$bg"; then
+      token=$CANOPY_REPLY
+    fi
+    canopy_color_to_ansi "$token"
+    CANOPY_COLOR_SESSION_ANSI=$CANOPY_REPLY
+  fi
+
+  # Named presets derive app icon colors from the theme roles so every icon
+  # follows the palette and stays readable on the dock. ansi keeps its classic
+  # terminal palette unless the user pins an icon role.
+  if [[ "${CANOPY_THEME:-}" != ansi || "$bg" == \#* ]]; then
+    _canopy_set_component_icon() {
+      local override="$1" role="$2" value="$3"
+      if [[ -n "$override" ]] && canopy_color_to_ansi "$override"; then
+        printf -v "$role" '%s' "$CANOPY_REPLY"
+        return 0
+      fi
+      token=$value
+      if [[ "$bg" == \#* ]] && canopy_readable_hex "$token" "$bg"; then
+        token=$CANOPY_REPLY
+      fi
+      canopy_color_to_ansi "$token"
+      printf -v "$role" '%s' "$CANOPY_REPLY"
+    }
+    _canopy_set_component_icon "$blue_override" CANOPY_COLOR_ICON_BLUE_ANSI "${CANOPY_COLOR_ACCENT_FZF:-6}"
+    _canopy_set_component_icon "$yellow_override" CANOPY_COLOR_ICON_YELLOW_ANSI "${CANOPY_COLOR_ATTENTION_FZF:-3}"
+    _canopy_set_component_icon "$red_override" CANOPY_COLOR_ICON_RED_ANSI "${CANOPY_COLOR_ERROR_FZF:-1}"
+    _canopy_set_component_icon "$cyan_override" CANOPY_COLOR_ICON_CYAN_ANSI "${CANOPY_COLOR_ACTIVE_FZF:-2}"
+    _canopy_set_component_icon "$purple_override" CANOPY_COLOR_ICON_PURPLE_ANSI "${CANOPY_COLOR_ACCENT_FZF:-6}"
+    _canopy_set_component_icon "$neutral_override" CANOPY_COLOR_ICON_NEUTRAL_ANSI "${CANOPY_COLOR_MUTED_FZF:-245}"
+    unset -f _canopy_set_component_icon
+  else
+    [[ -z "$blue_override" ]] || canopy_set_role_color icon-blue "$blue_override" || true
+    [[ -z "$yellow_override" ]] || canopy_set_role_color icon-yellow "$yellow_override" || true
+    [[ -z "$red_override" ]] || canopy_set_role_color icon-red "$red_override" || true
+    [[ -z "$cyan_override" ]] || canopy_set_role_color icon-cyan "$cyan_override" || true
+    [[ -z "$purple_override" ]] || canopy_set_role_color icon-purple "$purple_override" || true
+    [[ -z "$neutral_override" ]] || canopy_set_role_color icon-neutral "$neutral_override" || true
   fi
 }
 
@@ -421,6 +572,22 @@ canopy_set_role_color() {
     border)
       CANOPY_COLOR_BORDER_FZF=$fzf_val
       ;;
+    path|guide|folder|session|icon-blue|icon-yellow|icon-red|icon-cyan|icon-purple|icon-neutral)
+      canopy_color_to_ansi "$raw"; ansi_val=$CANOPY_REPLY
+      [[ -n "$ansi_val" ]] || return 1
+      case "$role" in
+        path) CANOPY_COLOR_PATH_ANSI=$ansi_val ;;
+        guide) CANOPY_COLOR_GUIDE_ANSI=$ansi_val ;;
+        folder) CANOPY_COLOR_FOLDER_ANSI=$ansi_val ;;
+        session) CANOPY_COLOR_SESSION_ANSI=$ansi_val ;;
+        icon-blue) CANOPY_COLOR_ICON_BLUE_ANSI=$ansi_val ;;
+        icon-yellow) CANOPY_COLOR_ICON_YELLOW_ANSI=$ansi_val ;;
+        icon-red) CANOPY_COLOR_ICON_RED_ANSI=$ansi_val ;;
+        icon-cyan) CANOPY_COLOR_ICON_CYAN_ANSI=$ansi_val ;;
+        icon-purple) CANOPY_COLOR_ICON_PURPLE_ANSI=$ansi_val ;;
+        icon-neutral) CANOPY_COLOR_ICON_NEUTRAL_ANSI=$ansi_val ;;
+      esac
+      ;;
     fg)
       CANOPY_COLOR_FG_FZF=$fzf_val
       ;;
@@ -515,6 +682,10 @@ canopy_theme_resolve() {
   local opt_name opt_val bg_token
   local ov_accent='' ov_active='' ov_attention='' ov_error='' ov_muted=''
   local ov_border='' ov_sel_bg='' ov_sel_fg='' ov_fg='' ov_sidebar_bg=''
+  local ov_header_bg='' ov_footer_bg='' ov_preview_bg='' ov_sidebar_border=''
+  local ov_path='' ov_guide='' ov_folder='' ov_session=''
+  local ov_icon_blue='' ov_icon_yellow='' ov_icon_red='' ov_icon_cyan=''
+  local ov_icon_purple='' ov_icon_neutral=''
 
   if [[ "${CANOPY_THEME_FROZEN:-0}" == 1 && -n "${CANOPY_COLOR_ACCENT_FZF:-}" ]]; then
     return 0
@@ -545,6 +716,20 @@ canopy_theme_resolve() {
       @tmux-canopy-color-selection-fg) ov_sel_fg=$opt_val ;;
       @tmux-canopy-color-sidebar-bg) ov_sidebar_bg=$opt_val ;;
       @tmux-canopy-color-fg) ov_fg=$opt_val ;;
+      @tmux-canopy-color-header-bg) ov_header_bg=$opt_val ;;
+      @tmux-canopy-color-footer-bg) ov_footer_bg=$opt_val ;;
+      @tmux-canopy-color-preview-bg) ov_preview_bg=$opt_val ;;
+      @tmux-canopy-color-sidebar-border) ov_sidebar_border=$opt_val ;;
+      @tmux-canopy-color-path) ov_path=$opt_val ;;
+      @tmux-canopy-color-guide) ov_guide=$opt_val ;;
+      @tmux-canopy-color-folder) ov_folder=$opt_val ;;
+      @tmux-canopy-color-session) ov_session=$opt_val ;;
+      @tmux-canopy-color-icon-blue) ov_icon_blue=$opt_val ;;
+      @tmux-canopy-color-icon-yellow) ov_icon_yellow=$opt_val ;;
+      @tmux-canopy-color-icon-red) ov_icon_red=$opt_val ;;
+      @tmux-canopy-color-icon-cyan) ov_icon_cyan=$opt_val ;;
+      @tmux-canopy-color-icon-purple) ov_icon_purple=$opt_val ;;
+      @tmux-canopy-color-icon-neutral) ov_icon_neutral=$opt_val ;;
     esac
   done < <(
     tmux show-options -g status-style \; \
@@ -563,7 +748,21 @@ canopy_theme_resolve() {
       show-options -gq @tmux-canopy-color-selection-bg \; \
       show-options -gq @tmux-canopy-color-selection-fg \; \
       show-options -gq @tmux-canopy-color-sidebar-bg \; \
-      show-options -gq @tmux-canopy-color-fg 2>/dev/null || true
+      show-options -gq @tmux-canopy-color-fg \; \
+      show-options -gq @tmux-canopy-color-header-bg \; \
+      show-options -gq @tmux-canopy-color-footer-bg \; \
+      show-options -gq @tmux-canopy-color-preview-bg \; \
+      show-options -gq @tmux-canopy-color-sidebar-border \; \
+      show-options -gq @tmux-canopy-color-path \; \
+      show-options -gq @tmux-canopy-color-guide \; \
+      show-options -gq @tmux-canopy-color-folder \; \
+      show-options -gq @tmux-canopy-color-session \; \
+      show-options -gq @tmux-canopy-color-icon-blue \; \
+      show-options -gq @tmux-canopy-color-icon-yellow \; \
+      show-options -gq @tmux-canopy-color-icon-red \; \
+      show-options -gq @tmux-canopy-color-icon-cyan \; \
+      show-options -gq @tmux-canopy-color-icon-purple \; \
+      show-options -gq @tmux-canopy-color-icon-neutral 2>/dev/null || true
   )
 
   canopy_theme_normalize "$raw_theme" || true
@@ -692,7 +891,11 @@ canopy_theme_resolve() {
       fi
     fi
   fi
-  canopy_derive_sidebar_colors "$ov_sidebar_bg"
+  canopy_derive_sidebar_colors "$ov_sidebar_bg" "$ov_header_bg" "$ov_footer_bg" \
+    "$ov_preview_bg" "$ov_sidebar_border"
+  canopy_finalize_component_colors "$ov_path" "$ov_guide" "$ov_folder" "$ov_session" \
+    "$ov_icon_blue" "$ov_icon_yellow" "$ov_icon_red" "$ov_icon_cyan" \
+    "$ov_icon_purple" "$ov_icon_neutral" "$ov_muted"
 }
 
 # Export resolved colors for child processes (fzf reloads, awk).
@@ -709,6 +912,11 @@ canopy_theme_export() {
     CANOPY_COLOR_ACCENT_ANSI CANOPY_COLOR_ACTIVE_ANSI \
     CANOPY_COLOR_ATTENTION_ANSI CANOPY_COLOR_ERROR_ANSI \
     CANOPY_COLOR_MUTED_ANSI \
+    CANOPY_COLOR_PATH_ANSI CANOPY_COLOR_GUIDE_ANSI \
+    CANOPY_COLOR_FOLDER_ANSI CANOPY_COLOR_SESSION_ANSI \
+    CANOPY_COLOR_ICON_BLUE_ANSI CANOPY_COLOR_ICON_YELLOW_ANSI \
+    CANOPY_COLOR_ICON_RED_ANSI CANOPY_COLOR_ICON_CYAN_ANSI \
+    CANOPY_COLOR_ICON_PURPLE_ANSI CANOPY_COLOR_ICON_NEUTRAL_ANSI \
     CANOPY_SELECTION_EXPLICIT
 }
 
