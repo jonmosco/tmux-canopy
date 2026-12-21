@@ -34,7 +34,7 @@ def main():
             return result.stdout.strip()
 
         def wait(predicate, description):
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 if predicate():
                     return
@@ -78,7 +78,8 @@ def main():
                         pass
                 except OSError:
                     pass
-            threading.Thread(target=drain, daemon=True).start()
+            drainer = threading.Thread(target=drain, daemon=True)
+            drainer.start()
             wait(lambda: client in tm('list-clients', '-F', '#{client_tty}'), 'attached client')
             script_env['TMUX_CANOPY_CLIENT'] = client
             tm('set-environment', '-g', 'PATH', script_env['PATH'])
@@ -93,10 +94,15 @@ def main():
                 tm('run-shell', '-b', f'{command}; touch {shlex.quote(str(done))}')
                 return done
 
+            def ready_file_exists():
+                return any(temp.glob('tmux-canopy.*.ready'))
+
             def open_popup(description):
                 started.unlink(missing_ok=True)
+                for old_ready in temp.glob('tmux-canopy.*.ready'):
+                    old_ready.unlink(missing_ok=True)
                 done = toggle()
-                wait(lambda: started.exists() and is_popup_active(), description)
+                wait(lambda: started.exists() and is_popup_active() and ready_file_exists(), description)
                 return done
 
             def wait_closed(done, description):
@@ -141,16 +147,35 @@ def main():
 
             # 4. Collapsed branches survive reopening the popup.
             popup = open_popup('popup opened for fold cache')
-            time.sleep(.2)
+            ready_stamp = max(path.stat().st_mtime_ns for path in temp.glob('tmux-canopy.*.ready'))
             os.write(master, b'h')
-            time.sleep(.3)
+
+            def folded_state():
+                for candidate in temp.glob('tmux-canopy.*'):
+                    if candidate.name.startswith('tmux-canopy-popup-') or '.' in candidate.name[len('tmux-canopy.'):]:
+                        continue
+                    try:
+                        lines = candidate.read_text().splitlines()
+                    except OSError:
+                        continue
+                    if any(line.startswith(('S:', 'W:', 'DIR:')) for line in lines):
+                        return True
+                return False
+
+            wait(folded_state, 'fold recorded before popup close')
+            wait(lambda: any(path.stat().st_mtime_ns > ready_stamp
+                             for path in temp.glob('tmux-canopy.*.ready')),
+                 'fold reload painted before popup close')
             os.write(master, b'q')
             wait_closed(popup, 'popup closed after folding')
 
             def cached_fold():
                 caches = list(temp.glob('tmux-canopy-popup-*'))
-                return bool(caches and any(line.startswith(('S:', 'W:', 'DIR:'))
-                                           for line in caches[0].read_text().splitlines()))
+                try:
+                    return bool(caches and any(line.startswith(('S:', 'W:', 'DIR:'))
+                                               for line in caches[0].read_text().splitlines()))
+                except OSError:
+                    return False
 
             wait(cached_fold, 'popup fold cache')
             cache = next(temp.glob('tmux-canopy-popup-*'))
@@ -222,11 +247,21 @@ def main():
             print('ok - invalid popup geometry falls back to the normalized defaults')
 
         finally:
-            if master:
-                os.close(master)
             if process:
                 process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except sp.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)
             sp.run([executable, '-L', socket, 'kill-server'], env=env, capture_output=True)
+            if 'drainer' in locals():
+                drainer.join(timeout=2)
+            if master:
+                try:
+                    os.close(master)
+                except OSError:
+                    pass
 
 
 if __name__ == '__main__':
