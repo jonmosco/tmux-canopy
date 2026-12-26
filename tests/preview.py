@@ -207,13 +207,22 @@ while True:
             # macOS /var is a symlink to /private/var. The checks below use what
             # tmux reported, which is also what the preview script is given.
             assert where.resolve() == workspace.resolve(), (where, workspace)
-            window_rows = run('sidebar-preview', 'W:' + window, extra={'HOME': str(where.parent)})
+            window_rows = run('sidebar-preview', f'W:{window}:{session}', extra={'HOME': str(where.parent)})
             assert f'  ~/{where.name}' in window_rows and str(where) not in window_rows, window_rows
+            assert 'ROW079' in window_rows and 'DONE' in window_rows and '\x1b[' in window_rows, window_rows
+            assert len(window_rows.splitlines()) <= 12
+            session_rows = run('sidebar-preview', 'S:' + session)
+            assert 'Session: preview' in session_rows and f'Pane: {pane}' in session_rows, session_rows
+            assert 'ROW079' in session_rows and 'DONE' in session_rows and '\x1b[' in session_rows, session_rows
+            assert len(session_rows.splitlines()) <= 12
+            for rows in ('1', '2', '3', '6'):
+                for token in ('W:' + window, f'W:{window}:{session}', 'S:' + session):
+                    assert len(run('sidebar-preview', token, extra={'FZF_PREVIEW_LINES': rows}).splitlines()) <= int(rows)
             pane_rows = run('sidebar-preview', 'P:' + pane, extra={'HOME': str(where.parent)}).splitlines()
             assert pane_rows[1] == f'~/{where.name}', pane_rows[:2]
             assert run('sidebar-preview', 'P:' + pane, extra={'HOME': str(where)}).splitlines()[1] == '~'
-            assert run('sidebar-preview', 'W:' + window, extra={'HOME': '/elsewhere'}).rstrip().endswith(str(where))
-            print('ok - previews show directories under HOME as ~')
+            assert run('sidebar-preview', 'W:' + window, extra={'HOME': '/elsewhere'}).splitlines()[2].endswith(str(where))
+            print('ok - previews show directories under HOME as ~ and include live captures on window/session rows')
 
 
             tm('send-keys', '-t', sidebar, 'M-t')
@@ -227,7 +236,7 @@ while True:
             terminal_border = preview_border()
             assert terminal_border is not None and 'DONE' in capture()
             tm('send-keys', '-t', sidebar, 'M-w')
-            wait(lambda: 'Window: preview' in capture(), 'window preview')
+            wait(lambda: 'Window: preview' in capture() and 'DONE' in capture(), 'window preview with capture')
             assert preview_border() == terminal_border
             tm('send-keys', '-t', sidebar, 'M-t')
             wait(lambda: 'ROW079' in capture(), 'pane preview restored')
@@ -377,6 +386,44 @@ while True:
             wait(lambda: 'Tree · All' in capture(), 'Tree view restored')
             assert {pid for pid, command in descendants() if command == 'fzf'} == fzf_pids
             print('ok - 4 opens Agents view and 1 returns to Tree in the same fzf process')
+
+            # Tab toggles Tree and Agents (even when Agents view is empty) and
+            # returns to Tree from Processes/Buffers; Tab is inert during search.
+            tm('send-keys', '-t', sidebar, 'Tab')
+            wait(lambda: 'Agents · All' in capture(), 'Tab switches Tree to Agents')
+            tm('send-keys', '-t', sidebar, 'Tab')
+            wait(lambda: 'Tree · All' in capture(), 'Tab switches Agents back to Tree')
+            tm('send-keys', '-t', sidebar, '2')
+            wait(lambda: 'Processes' in capture(), 'Processes view')
+            tm('send-keys', '-t', sidebar, 'Tab')
+            wait(lambda: 'Tree · All' in capture(), 'Tab returns Processes to Tree')
+            tm('send-keys', '-t', sidebar, '/')
+            wait(lambda: 'search ›' in capture(), 'search input shown')
+            tm('send-keys', '-t', sidebar, '-l', 'preview')
+            wait(lambda: probe().rstrip('\n').endswith('|preview'), 'search query entered')
+            tm('send-keys', '-t', sidebar, 'Tab')
+            time.sleep(.15)
+            assert probe().rstrip('\n').endswith('|preview'), 'Tab during search must leave query intact'
+            tm('send-keys', '-t', sidebar, 'Escape')
+            # Let fzf's Escape/Alt timeout expire before sending the Alt-z probe.
+            time.sleep(.6)
+            wait(lambda: probe().rstrip('\n').endswith('|'), 'Escape clears search query without leaving dock')
+            assert display(sidebar, '#{pane_active}') == '1'
+
+            # Outside search, Esc cancels a pending move/delete first, then
+            # returns focus to the content pane without closing the dock.
+            tm('send-keys', '-t', sidebar, 'M-t')
+            wait(lambda: probe().startswith('P:' + pane + '|'), 'pane row selected before move')
+            tm('send-keys', '-t', sidebar, 'm')
+            wait(lambda: '⇢' in capture(), 'move armed')
+            tm('send-keys', '-t', sidebar, 'Escape')
+            time.sleep(.6)
+            wait(lambda: '⇢' not in capture(), 'Escape cancels pending move')
+            assert display(sidebar, '#{pane_active}') == '1', 'canceling move keeps dock focused'
+            tm('send-keys', '-t', sidebar, 'Escape')
+            wait(lambda: display(sidebar, '#{pane_active}') == '0', 'Escape returns focus to content pane')
+            assert {pid for pid, command in descendants() if command == 'fzf'} == fzf_pids
+            print('ok - Tab toggles Tree/Agents and Esc leaves search, cancels pending ops, then returns focus')
         finally:
             sp.run([executable, '-L', socket, 'kill-server'], env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
             if client_process:

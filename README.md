@@ -60,8 +60,8 @@ Use keys without a prefix inside Canopy. Press `?` for help with the current vie
 | `prefix + T` | Open or close Canopy |
 | `prefix + Alt-t` | Switch focus between the dock and your content pane |
 | `prefix + Alt-s` | Switch to this client's previous session, even with the dock closed |
-| `1` / `2` / `3` / `4` | Show Tree, Processes, Buffers, or Agents (when enabled) |
-| `/`, then `Esc` | Start a search, then leave it. Tree and Agents filters stay active. |
+| `1` / `2` / `3` / `4` | Show Tree, Processes, Buffers, or Agents (when enabled); `Tab` toggles Tree and Agents |
+| `/`, then `Esc` | Start a search, then leave it. Outside search, `Esc` cancels a pending move/delete or returns focus to your content pane (closes in popup mode). |
 | `Ctrl-g` | Search all panes, including folded branches. Up to five recent sessions appear first. |
 | `F` | Filter the Tree or Agents view |
 | `h` / `l` | Fold or expand a branch. Use `H` / `L` for all branches. |

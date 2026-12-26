@@ -61,6 +61,11 @@ set_view() {
   canopy_state_replace "$state_file" VIEW "$1"
 }
 
+emit_reload() {
+  # shellcheck disable=SC2016 # Expands in fzf's action shell, not here.
+  printf 'reload-sync("$TMUX_CANOPY_ROOT/scripts/sidebar-source" --stable)\n'
+}
+
 # Process rows (X:pid:pane) and Agents rows (Q:pane) act on their owning pane
 # when they delegate to tree-action.
 delegate_tree() {
@@ -120,6 +125,26 @@ case "$action" in
         'tmux-canopy: agent mode is off; press A to enable it' 2>/dev/null || true
     fi
     ;;
+  view-toggle)
+    [[ -z "$state_file" || ! -f "$state_file.search" ]] || exit 0
+    current_view='tree'
+    if [[ -n "$state_file" ]] && canopy_state_get "$state_file" VIEW && [[ -n "$CANOPY_STATE_REPLY" ]]; then
+      current_view=$CANOPY_STATE_REPLY
+    fi
+    if [[ "$current_view" == tree ]]; then
+      if canopy_agents_enabled; then
+        set_view agents
+        emit_reload
+      else
+        client="$(canopy_agents_client)"
+        [[ -z "$client" ]] || tmux display-message -c "$client" -d 3000 \
+          'tmux-canopy: agent mode is off; press A to enable it' 2>/dev/null || true
+      fi
+    else
+      set_view tree
+      emit_reload
+    fi
+    ;;
   toggle-footer)
     # Per sidebar, in its private state; the renderer reads it on every refresh.
     footer=''
@@ -145,20 +170,66 @@ case "$action" in
     ;;
 
   esc-action)
-    search_keys=$CANOPY_SEARCH_UNBIND
-    if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
-      search_keys+=',q'
-      if [[ -z "$state_file" || ! -f "$state_file.search" ]]; then
-        printf 'abort\n'
+    if [[ -n "$state_file" && -f "$state_file.search" ]]; then
+      footer=''
+      rm -f "$state_file.search"
+      [[ ! -r "$state_file.footer" ]] || IFS= read -r footer < "$state_file.footer"
+      printf 'change-footer:%s' "$footer"
+      exit 0
+    fi
+    # Cancel an in-progress move, link, or armed delete before leaving.
+    if [[ -n "$state_file" && -r "$state_file" ]]; then
+      printf -v now '%(%s)T' -1
+      pending=0
+      while IFS=$'\t' read -r kind _ stamp _; do
+        case "$kind" in
+          MOVE|LINK) pending=1; break ;;
+          DELETE)
+            if [[ "$stamp" =~ ^[0-9]+$ ]] && ((now - stamp <= 5)); then
+              pending=1; break
+            fi
+            ;;
+        esac
+      done < "$state_file"
+      if ((pending)); then
+        canopy_state_unset "$state_file" MOVE
+        canopy_state_unset "$state_file" LINK
+        canopy_state_unset "$state_file" DELETE
+        emit_reload
         exit 0
       fi
     fi
-    footer=''
-    if [[ -n "$state_file" ]]; then
-      rm -f "$state_file.search"
-      [[ ! -r "$state_file.footer" ]] || IFS= read -r footer < "$state_file.footer"
+    if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
+      printf 'abort\n'
+      exit 0
     fi
-    printf 'disable-search+clear-query+hide-input+search()+rebind(%s)+change-footer:%s\n' "$search_keys" "$footer"
+    if [[ "$sidebar" =~ ^%[0-9]+$ ]]; then
+      snapshot="$(tmux display-message -p -t "$sidebar" '#{pane_active}|#{@tmux_canopy_target}' \; \
+        list-panes -t "$sidebar" -f '#{&&:#{!=:#{@tmux_canopy},1},#{!=:#{@tmux_canopy_slot},1}}' \
+        -F '#{pane_id}|#{pane_last}' 2>/dev/null || true)"
+      if [[ -n "$snapshot" ]]; then
+        sidebar_active='' remembered='' destination='' fallback='' remembered_live=''
+        first_line=1
+        while IFS='|' read -r f1 f2; do
+          if ((first_line)); then
+            sidebar_active=$f1 remembered=$f2 first_line=0
+            [[ "$sidebar_active" == 1 ]] || break
+            continue
+          fi
+          [[ "$f1" =~ ^%[0-9]+$ ]] || continue
+          [[ -n "$fallback" ]] || fallback=$f1
+          [[ "$f1" != "$remembered" ]] || remembered_live=$f1
+          if [[ "$f2" == 1 ]]; then
+            destination=$f1
+            break
+          fi
+        done <<< "$snapshot"
+        [[ -n "$destination" ]] || destination=${remembered_live:-$fallback}
+        if [[ "$sidebar_active" == 1 && "$destination" =~ ^%[0-9]+$ ]]; then
+          tmux select-pane -t "$destination" 2>/dev/null || true
+        fi
+      fi
+    fi
     ;;
 
   popup-focus)

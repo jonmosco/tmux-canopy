@@ -8,4 +8,5 @@ node_modules/
 /docs/assets/*.cast
 /docs/assets/canopy-demo-captures.json
 .superpowers/
+.claude/settings.local.json
 /docs/research/

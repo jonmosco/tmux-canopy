@@ -43,6 +43,7 @@ The highlight follows the row you're browsing. The green marker stays on your ac
 |---|---|
 | `1` / `2` / `3` | Switch to Tree, Processes, or Buffers view |
 | `4` | Agents view: only panes with an agent (agent mode on; with it off, a message points to `A`) |
+| `Tab` | Toggle between Tree and Agents view (or return to Tree from Processes or Buffers) |
 | `j` / `k` or arrows | Move selection |
 | `h` / Left | Collapse the selected node or pane's window |
 | `l` / Right | Expand the selected session or window |
@@ -77,7 +78,7 @@ The highlight follows the row you're browsing. The green marker stays on your ac
 | `F` / `Ctrl-f` | Open filters for Tree or Agents; Ctrl-f also works while searching |
 | `Ctrl-g` | Open the global quick switcher, including collapsed panes |
 | `Ctrl-o` | Return the selection pointer to the current pane or its visible parent |
-| `Esc` | Leave fuzzy search; keep Tree and Agent filters |
+| `Esc` | Leave fuzzy search (keeping Tree and Agent filters), cancel a pending move/link/delete, or return focus to the content pane from a dock |
 | `Ctrl-r` | Refresh |
 | `Ctrl-h` / `Ctrl-l` | Focus the pane to the left / right from a dock; Ctrl-h remains Backspace while searching |
 | `Ctrl-j` / `Ctrl-k` | Move selection down / up |
@@ -773,7 +774,7 @@ equivalents. Colored application icons apply in the quiet and folders appearance
 
 Preview may be `off`, `on`, or `auto`. It starts hidden. `p` toggles the drawer in navigation mode without closing the sidebar. `auto` shows it only when the sidebar is at least 28 rows tall. While editing a search query, `p`/`P` remain text input, like the other letter shortcuts.
 
-The drawer keeps a consistent configured height (25% by default) while browsing. Output is **clipped, not wrapped**: a source terminal row remains one preview row, with terminal-cell/ANSI handling delegated to fzf rather than byte truncation. Pane previews have a compact two-line heading and use `FZF_PREVIEW_LINES`/`FZF_PREVIEW_COLUMNS` to fit the available drawer. Shell/log snapshots show recent physical rows through the cursor, rather than a fixed 80-line dump or mostly empty screen bottom. Alternate-screen TUIs and common full-screen commands show a cursor-centered slice of the current screen, without shell scrollback. `[recent crop]` or `[screen crop]` identifies a cropped snapshot.
+The drawer keeps a consistent configured height (25% by default) while browsing. Output is **clipped, not wrapped**: a source terminal row remains one preview row, with terminal-cell/ANSI handling delegated to fzf rather than byte truncation. Pane previews have a compact two-line heading and use `FZF_PREVIEW_LINES`/`FZF_PREVIEW_COLUMNS` to fit the available drawer; window and session rows list their summary above a live terminal snapshot of their active content pane when rows remain (including compact single-pane windows). Shell/log snapshots show recent physical rows through the cursor, rather than a fixed 80-line dump or mostly empty screen bottom. Alternate-screen TUIs and common full-screen commands show a cursor-centered slice of the current screen, without shell scrollback. `[recent crop]` or `[screen crop]` identifies a cropped snapshot.
 
 `Shift-p` opens an 85%-wide, 80%-high native tmux popup for the selected object. It uses `less -R -S` in secure mode: arrows scroll vertically/horizontally and `q` closes it. TUI snapshots include the whole current screen; shell snapshots include up to 300 recent physical rows. Popup sizing uses its own PTY dimensions, not the narrow drawer's inherited dimensions. Buffers and session/window/process metadata can also be inspected there.
 

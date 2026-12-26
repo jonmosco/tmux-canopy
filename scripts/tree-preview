@@ -8,6 +8,10 @@ esac
 
 token="${1:-}"
 [[ -n "$token" ]] || exit 0
+rows="${FZF_PREVIEW_LINES:-12}"
+[[ "$rows" =~ ^[1-9][0-9]{0,4}$ ]] || rows=12
+expanded="${TMUX_CANOPY_PREVIEW_EXPANDED:-0}"
+sep=$'\037'
 clean=$'s/[\001-\037\177]/ /'
 
 # Include all provider types in previews; the compact tree shows one badge.
@@ -16,33 +20,142 @@ notice_format() {
   present="#{||:#{${prefix}activity},#{||:#{${prefix}bell},#{${prefix}silence}}}"
   printf '%s' "#{?#{==:#{@tmux_canopy_notifications},none},,#{?$present, · unread:,}#{?#{${prefix}activity}, activity,}#{?#{${prefix}bell}, bell,}#{?#{${prefix}silence}, silence,}}"
 }
+
+# Capture the active screen or recent scrollback within the remaining row
+# budget, matching pane-preview's TUI and alternate-screen handling.
+capture_pane_budget() {
+  local pane="$1" budget="$2" height="$3" cursor="$4" history="$5" alternate="$6" command="$7"
+  local mode=recent start=0 end=0
+  [[ "$pane" =~ ^%[0-9]+$ && "$height" =~ ^[1-9][0-9]*$ && "$cursor" =~ ^[0-9]+$ && "$history" =~ ^[0-9]+$ ]] || return 0
+  if [[ "$expanded" != 1 ]] && ((budget <= 0)); then return 0; fi
+  case "${command##*/}" in
+    nvim|vim|vi|top|htop|btop|k9s|less|more|lazygit) mode=screen ;;
+  esac
+  [[ "$alternate" == 1 ]] && mode=screen
+  if [[ "$mode" == screen ]]; then
+    if [[ "$expanded" == 1 ]]; then
+      end=$((height - 1))
+    else
+      start=$((cursor - budget / 2))
+      ((start + budget <= height)) || start=$((height - budget))
+      ((start >= 0)) || start=0
+      end=$((start + budget - 1))
+      ((end < height)) || end=$((height - 1))
+    fi
+  else
+    end="$cursor"
+    if [[ "$expanded" == 1 ]]; then
+      start=$((end - 299))
+    else
+      start=$((end - budget + 1))
+    fi
+    ((start >= -history)) || start=$((-history))
+  fi
+  tmux capture-pane -ep -t "$pane" -S "$start" -E "$end" 2>/dev/null || printf 'Pane exited during capture.\n'
+}
+
 window_notices="$(notice_format @tmux_canopy_notice_)"
 pane_notices="$(notice_format @tmux_canopy_notice_pane_)"
 
 case "$token" in
   S:*)
     target="${token#S:}"
-    tmux display-message -p -t "$target" \
-      "Session: #{${clean}:session_name} · #{session_windows}w · #{session_attached} clients"$'\nWindows' 2>/dev/null
-    tmux list-windows -t "$target" -F \
-      "#{?window_active,●,○} #{window_index}:#{${clean}:window_name}  #{window_panes} panes#{?window_zoomed_flag, [Z],}$window_notices" 2>/dev/null
+    snapshot="$(tmux display-message -p -t "$target" \
+      "HDR${sep}Session: #{${clean}:session_name} · #{session_windows}w · #{session_attached} clients" \; \
+      list-windows -t "$target" -F \
+      "WIN${sep}#{?window_active,●,○} #{window_index}:#{${clean}:window_name}  #{window_panes} panes#{?window_zoomed_flag, [Z],}$window_notices" \; \
+      list-panes -t "$target" \
+      -f '#{&&:#{!=:#{@tmux_canopy},1},#{!=:#{@tmux_canopy_slot},1}}' -F \
+      "PANE${sep}#{pane_id}${sep}#{pane_active}${sep}#{pane_last}${sep}#{pane_height}${sep}#{cursor_y}${sep}#{history_size}${sep}#{alternate_on}${sep}#{${clean}:pane_current_command}" 2>/dev/null)" || exit 0
+    [[ -n "$snapshot" ]] || exit 0
+    hdr=''
+    win_lines=()
+    best_pane='' best_rank=4 best_height='' best_cursor='' best_history='' best_alt='' best_cmd=''
+    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8; do
+      case "$tag" in
+        HDR) hdr=$f1 ;;
+        WIN) win_lines+=("$f1") ;;
+        PANE)
+          rank=3
+          if [[ "$f2" == 1 ]]; then rank=1
+          elif [[ "$f3" == 1 ]]; then rank=2
+          fi
+          if ((rank < best_rank)); then
+            best_rank=$rank best_pane=$f1 best_height=$f4 best_cursor=$f5
+            best_history=$f6 best_alt=$f7 best_cmd=$f8
+          fi
+          ;;
+      esac
+    done <<< "$snapshot"
+    [[ -n "$hdr" ]] || exit 0
+    used=0
+    printf '%s\n' "$hdr"
+    ((used += 1))
+    [[ "$expanded" == 1 || "$used" -lt "$rows" ]] || exit 0
+    printf 'Windows\n'
+    ((used += 1))
+    for line in "${win_lines[@]}"; do
+      [[ "$expanded" == 1 || "$used" -lt "$rows" ]] || exit 0
+      printf '%s\n' "$line"
+      ((used += 1))
+    done
+    if [[ -n "$best_pane" ]] && { [[ "$expanded" == 1 ]] || ((rows - used >= 2)); }; then
+      printf 'Pane: %s · %s\n' "$best_pane" "$best_cmd"
+      ((used += 1))
+      capture_pane_budget "$best_pane" "$((rows - used))" "$best_height" "$best_cursor" "$best_history" "$best_alt" "$best_cmd"
+    fi
     ;;
 
   W:*)
     window_body="${token#W:}"
     target="${window_body%%:*}"
     [[ "$window_body" != *:* ]] || target="${window_body#*:}:$target"
-    tmux display-message -p -t "$target" \
-      "Window: #{${clean}:session_name}:#{window_index} #{${clean}:window_name}"$'\n'"#{window_width}x#{window_height} · #{window_panes} panes · #{window_linked_sessions} links#{?window_zoomed_flag, · zoomed,}$window_notices" 2>/dev/null
+    snapshot="$(tmux display-message -p -t "$target" \
+      "HDR${sep}Window: #{${clean}:session_name}:#{window_index} #{${clean}:window_name}${sep}#{window_width}x#{window_height} · #{window_panes} panes · #{window_linked_sessions} links#{?window_zoomed_flag, · zoomed,}$window_notices" \; \
+      list-panes -t "$target" \
+      -f '#{&&:#{!=:#{@tmux_canopy},1},#{!=:#{@tmux_canopy_slot},1}}' -F \
+      "PANE${sep}#{pane_id}${sep}#{pane_active}${sep}#{pane_last}${sep}#{pane_height}${sep}#{cursor_y}${sep}#{history_size}${sep}#{alternate_on}${sep}#{${clean}:pane_current_command}${sep}#{${clean}:pane_current_path}${sep}#{?#{&&:#{window_zoomed_flag},#{pane_active}}, [Z],}$pane_notices" 2>/dev/null)" || exit 0
+    [[ -n "$snapshot" ]] || exit 0
+    hdr1='' hdr2=''
+    p_ids=() p_cmds=() p_dirs=() p_extras=()
+    best_pane='' best_rank=4 best_height='' best_cursor='' best_history='' best_alt='' best_cmd=''
+    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8 f9 f10; do
+      case "$tag" in
+        HDR) hdr1=$f1 hdr2=$f2 ;;
+        PANE)
+          p_ids+=("$f1"); p_cmds+=("$f8"); p_dirs+=("$f9"); p_extras+=("$f10")
+          rank=3
+          if [[ "$f2" == 1 ]]; then rank=1
+          elif [[ "$f3" == 1 ]]; then rank=2
+          fi
+          if ((rank < best_rank)); then
+            best_rank=$rank best_pane=$f1 best_height=$f4 best_cursor=$f5
+            best_history=$f6 best_alt=$f7 best_cmd=$f8
+          fi
+          ;;
+      esac
+    done <<< "$snapshot"
+    [[ -n "$hdr1" ]] || exit 0
+    used=0
+    printf '%s\n' "$hdr1"
+    ((used += 1))
+    [[ "$expanded" == 1 || "$used" -lt "$rows" ]] || exit 0
+    printf '%s\n' "$hdr2"
+    ((used += 1))
     # shellcheck disable=SC1091
     source "$SCRIPT_DIR/path-lib.sh"
-    # The directory comes last, after a separator, so ~ replaces only it.
-    while IFS=$'\037' read -r pane_row directory; do
+    for ((i = 0; i < ${#p_ids[@]}; i++)); do
+      [[ "$expanded" == 1 || "$used" -lt "$rows" ]] || exit 0
+      directory=${p_dirs[i]}
       canopy_home_path directory
-      printf '%s  %s\n' "$pane_row" "$directory"
-    done < <(tmux list-panes -t "$target" \
-      -f '#{&&:#{!=:#{@tmux_canopy},1},#{!=:#{@tmux_canopy_slot},1}}' -F \
-      "#{?pane_active,●,·} #{pane_id}  #{${clean}:pane_current_command}#{?#{&&:#{window_zoomed_flag},#{pane_active}}, [Z],}$pane_notices"$'\037'"#{${clean}:pane_current_path}" 2>/dev/null)
+      mark='·'
+      [[ "${p_ids[i]}" != "$best_pane" ]] || mark='●'
+      printf '%s %s  %s%s  %s\n' "$mark" "${p_ids[i]}" "${p_cmds[i]}" "${p_extras[i]}" "$directory"
+      ((used += 1))
+    done
+    if [[ -n "$best_pane" ]]; then
+      capture_pane_budget "$best_pane" "$((rows - used))" "$best_height" "$best_cursor" "$best_history" "$best_alt" "$best_cmd"
+    fi
     ;;
 
   P:*|DIR:*)

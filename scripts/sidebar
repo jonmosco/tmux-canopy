@@ -32,11 +32,14 @@ STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/tmux-canopy.XXXXXX" 2>/dev/null)" || {
 export TMUX_CANOPY_STATE="$STATE_FILE"
 
 POPUP_CACHE=''
+POPUP_OWNER=''
 if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
   set_popup_active "$owner"
   canopy_client_key "$owner"
   # shellcheck disable=SC2153 # CANOPY_KEY is set by canopy_client_key
   POPUP_CACHE="${TMPDIR:-/tmp}/tmux-canopy-popup-${CANOPY_KEY}"
+  POPUP_OWNER="${TMPDIR:-/tmp}/.tmux-canopy-popup-owner-${CANOPY_KEY}"
+  ( umask 077; printf '%s\n' "$$" > "$POPUP_OWNER" ) 2>/dev/null || true
   if [[ -f "$POPUP_CACHE" ]]; then
     cat "$POPUP_CACHE" >> "$STATE_FILE" 2>/dev/null || true
   fi
@@ -44,12 +47,29 @@ fi
 
 # shellcheck disable=SC2317,SC2329 # Invoked by EXIT, including signal-driven exits.
 cleanup() {
+  trap '' INT TERM HUP
   if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
-    clear_popup_active "$owner"
-    if [[ -n "$POPUP_CACHE" && -f "$STATE_FILE" ]]; then
-      # Keep the view, footer, filters, and folds (S:, W:, DIR: tokens).
-      ( umask 077; grep -E '^(VIEW|FOOTER|FILTER|S:|W:|DIR:)' "$STATE_FILE" > "$POPUP_CACHE" ) 2>/dev/null || true
-      chmod 600 "$POPUP_CACHE" 2>/dev/null || true
+    local live_owner=''
+    [[ ! -r "$POPUP_OWNER" ]] || IFS= read -r live_owner < "$POPUP_OWNER"
+    if [[ -z "$live_owner" || "$live_owner" == "$$" ]]; then
+      rm -f -- "$POPUP_OWNER"
+      clear_popup_active "$owner"
+      if [[ -n "$POPUP_CACHE" && -f "$STATE_FILE" ]]; then
+        # Keep the view, footer, filters, and folds (S:, W:, DIR: tokens).
+        local line kept=()
+        while IFS= read -r line; do
+          case "$line" in
+            VIEW*|FOOTER*|FILTER*|S:*|W:*|DIR:*) kept+=("$line") ;;
+          esac
+        done < "$STATE_FILE"
+        umask 077
+        if ((${#kept[@]})); then
+          printf '%s\n' "${kept[@]}" > "$POPUP_CACHE" 2>/dev/null || true
+        else
+          : > "$POPUP_CACHE" 2>/dev/null || true
+        fi
+        chmod 600 "$POPUP_CACHE" 2>/dev/null || true
+      fi
     fi
   fi
   rm -f -- "${STATE_FILE}"*

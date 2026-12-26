@@ -113,13 +113,12 @@ sidebar_ui_options() {
   # Footer text is generated actions; the header may contain a user path, so
   # emit it last with fzf's literal, rest-of-action delimiter.
   local load_cmd="$footer_read"'; h=; [ ! -r "$TMUX_CANOPY_STATE.header" ] || IFS= read -r h < "$TMUX_CANOPY_STATE.header"; printf "change-footer(%s)+change-header:%s" "$f" "$h"'
-  local esc_cmd='execute-silent(rm -f "$TMUX_CANOPY_STATE.search")+disable-search+clear-query+hide-input+search()+rebind('"$search_unbind"')'"+transform($footer_cmd)"
   if [[ "${TMUX_CANOPY_POPUP:-0}" == 1 ]]; then
     activate_suffix='+accept'
     jump_agent_bind="n:execute-silent($jump_agent_cmd)+accept"
     search_unbind+=',q'
-    esc_cmd="transform($action_cmd esc-action)"
   fi
+  local esc_cmd="disable-search+clear-query+hide-input+search()+rebind($search_unbind)+transform($action_cmd esc-action)"
   # shellcheck disable=SC2034 # Output array consumed by sidebar/preflight.
   SIDEBAR_FZF_ARGS=(
     --ansi --read0 --multi-line --no-wrap --no-hscroll --gap=0 --highlight-line
@@ -154,6 +153,7 @@ sidebar_ui_options() {
     --bind="2:execute-silent(rm -f \"\$TMUX_CANOPY_STATE.search\"; $action_cmd view-processes)+reload-sync($source_cmd --stable)"
     --bind="3:execute-silent(rm -f \"\$TMUX_CANOPY_STATE.search\"; $action_cmd view-buffers)+reload-sync($source_cmd --stable)"
     --bind="4:execute-silent(rm -f \"\$TMUX_CANOPY_STATE.search\"; $action_cmd view-agents)+reload-sync($source_cmd --stable)"
+    --bind="tab:transform($action_cmd view-toggle)"
     --bind="A:execute-silent($action_cmd toggle-agents)+transform($mode_cmd --label)+reload-sync($source_cmd --stable)+refresh-preview"
     --bind="f:execute-silent($action_cmd toggle-footer)+reload-sync($source_cmd --stable)"
     --bind="$jump_agent_bind"

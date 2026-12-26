@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Popup mode keeps collapsed branches when reopened. `scripts/sidebar` cached keys named `FOLD`, but folds are stored under their session, window, and directory tokens, so every popup reopened with the tree fully expanded. The cache now keeps those tokens and is written with private permissions; `tests/popup.py` covers the fold cache and mode.
+- Popup mode keeps collapsed branches when reopened. `scripts/sidebar` cached keys named `FOLD`, but folds are stored under their session, window, and directory tokens, so every popup reopened with the tree fully expanded. The cache now keeps those tokens, writes them in-shell with private permissions, and guards ownership so a prior popup dismissed with `display-popup -C` cannot overwrite a newer popup's cache on late exit; `tests/popup.py` covers the fold cache and mode.
 - Pressing `4` while agent mode is off now says that `A` enables it instead of leaving the view unchanged with no feedback. `tests/view_headers.py` covers the message.
 - Record session visits on tmux 3.7c so previous-session navigation and recent sessions work for each attached client.
 - The information popup (`a`, then `i`) renders one field per line. `scripts/info` passed `\n` inside single-quoted tmux formats, which tmux does not expand, so the whole card appeared as one line with literal `\n` sequences. The formats now use `$'...'` quoting, and `tests/info.py` covers the session, window, and pane cards.
@@ -36,6 +36,8 @@
 
 ### Added
 
+- Window and session terminal previews now include a live ANSI screen capture of their active content pane beneath the summary lines (including compact single-pane windows in the default `quiet` appearance), using one batched tmux metadata query plus `capture-pane`.
+- `Esc` in dock mode cancels an active move, link, or armed delete when not searching, and otherwise returns focus to the window's previous content pane without closing the sidebar. `Tab` toggles between Tree and Agents view (and returns to Tree from Processes or Buffers).
 - Name a verified agent task with `r` on a pane or `a`, then `T` on a pane or compact window. Names follow the agent session across turns and resumes on the same tmux server. `Ctrl-g` searches both manual aliases and reported session titles.
 
 ## 0.9.0 - 2026-12-15

@@ -139,11 +139,20 @@ def main():
             wait_closed(popup, 'popup closed by re-toggle')
             print('ok - re-toggle closes active popup via display-popup -C')
 
-            # 3. Pressing 'q' inside popup closes it cleanly
+            # 3. Pressing 'q' or 'Esc' inside popup closes it cleanly; 'Esc' during search leaves search open
             popup = open_popup('popup opened again')
+            os.write(master, b'/test')
+            wait(lambda: any(temp.glob('tmux-canopy.*.search')), 'popup search entered')
+            os.write(master, b'\x1b')
+            wait(lambda: not any(temp.glob('tmux-canopy.*.search')), 'Esc leaves popup search without closing')
+            assert is_popup_active(), 'popup remains open after Esc clears search'
+            time.sleep(.6)
+            os.write(master, b'\x1b')
+            wait_closed(popup, 'popup closed via Esc outside search')
+            popup = open_popup('popup opened for q close')
             os.write(master, b'q')
             wait_closed(popup, 'popup closed via q')
-            print('ok - pressing q inside popup exits and closes the popup')
+            print('ok - pressing Esc leaves search then closes popup, and q exits cleanly')
 
             # 4. Collapsed branches survive reopening the popup.
             popup = open_popup('popup opened for fold cache')
