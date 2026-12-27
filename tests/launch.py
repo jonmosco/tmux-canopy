@@ -6,12 +6,15 @@ from pathlib import Path
 import pty
 import shlex
 import shutil
+import signal
 import subprocess as sp
 import struct
 import tempfile
 import termios
 import threading
 import time
+
+from support import TerminalAnswers
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -120,7 +123,7 @@ exec REAL --bind BINDING --bind LOAD "$@" 2>>/tmp/canopy-fzf-err
             return result
 
         def wait(predicate, message):
-            deadline = time.monotonic() + 7
+            deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 if predicate():
                     return
@@ -140,13 +143,28 @@ exec REAL --bind BINDING --bind LOAD "$@" 2>>/tmp/canopy-fzf-err
         def sidebars():
             return tm('list-panes', '-a', '-f', '#{==:#{@tmux_canopy},1}', '-F', '#{pane_id}').splitlines()
 
+        def ready_file_exists():
+            return any(tmpdir.glob('tmux-canopy.*.ready'))
+
+        def clear_ready_files():
+            for old_ready in tmpdir.glob('tmux-canopy.*.ready'):
+                old_ready.unlink(missing_ok=True)
+
+        def sidebar_ready(side):
+            return (loads.stat().st_size >= 1
+                    and ready_file_exists()
+                    and 'Tree · All' in tm('capture-pane', '-p', '-t', side)
+                    and bool(display(side, '#{@tmux_canopy_focus_location}'))
+                    and not display(side, '#{@tmux_canopy_focus_pending}'))
+
         def open_sidebar():
             loads.write_text('')
+            clear_ready_files()
             run('toggle', client, pane, '42', 'global', 'T', 'Tab', 'slot')
             wait(lambda: len(sidebars()) == 1, 'sidebar creation')
             side = sidebars()[0]
             script_env['TMUX_PANE'] = side
-            wait(lambda: loads.stat().st_size >= 1 or 'Tree · All' in tm('capture-pane', '-p', '-t', side), 'initial UI load')
+            wait(lambda: sidebar_ready(side), 'initial UI load')
             assert display(side, '#{pane_in_mode}') == '0'
             return side
 
@@ -201,9 +219,11 @@ exec REAL --bind BINDING --bind LOAD "$@" 2>>/tmp/canopy-fzf-err
                                 stdout=slave, stderr=slave, env=env, start_new_session=True)
             os.close(slave)
             terminal_output = bytearray()
+            answers = TerminalAnswers(master)
             def drain():
                 try:
                     while chunk := os.read(master, 65536):
+                        answers.feed(chunk)
                         terminal_output.extend(chunk)
                         del terminal_output[:-8192]
                 except OSError:
@@ -408,8 +428,9 @@ exec REAL --bind BINDING --bind LOAD "$@" 2>>/tmp/canopy-fzf-err
 
             mode.write_text('ok')
             loads.write_text('')
+            clear_ready_files()
             os.write(master, b'\x02T')
-            wait(lambda: len(sidebars()) == 1 and (loads.stat().st_size >= 1 or 'Tree · All' in tm('capture-pane', '-p', '-t', sidebars()[0])), 'native toggle binding')
+            wait(lambda: len(sidebars()) == 1 and sidebar_ready(sidebars()[0]), 'native toggle binding')
             sidebar = sidebars()[0]
             assert display(sidebar, '#{pane_in_mode}') == '0'
             os.write(master, b'\x02T')
@@ -464,6 +485,13 @@ exec REAL --bind BINDING --bind LOAD "$@" 2>>/tmp/canopy-fzf-err
             assert '@tmux_canopy_rename_' not in tm('show-options', '-t', session)
             print('ok - native rename prompts preserve quotes, commas, dollar signs and literal formats without command injection; cancellation cleans temporary state')
         finally:
+            try:
+                for side in sidebars():
+                    pid = display(side, '#{pane_pid}')
+                    if pid.isdigit():
+                        os.killpg(int(pid), signal.SIGTERM)
+            except Exception:
+                pass
             sp.run([tmux, '-L', socket, 'kill-server'], env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
             if attached:
                 attached.wait(timeout=5)
