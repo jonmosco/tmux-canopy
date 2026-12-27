@@ -36,6 +36,7 @@
 
 ### Added
 
+- Active `ssh`, `slogin`, `autossh`, and `mosh-client` panes now display their remote connection target (`⇄ host` or `⇄ user@host`, plus the remote folder when the remote shell reports `[user@]host:path` in `#{pane_title}`) in place of the frozen pre-SSH local directory and local Git branch across `quiet` (including session and window rollups), `folders`, `classic`, `places` labels, `Ctrl-g` quick switching, and previews. Detection runs only when an SSH pane is present and caches live SSH PIDs so steady-state refreshes add no process forks.
 - Window and session terminal previews now include a live ANSI screen capture of their active content pane beneath the summary lines (including compact single-pane windows in the default `quiet` appearance), using one batched tmux metadata query plus `capture-pane`.
 - `Esc` in dock mode cancels an active move, link, or armed delete when not searching, and otherwise returns focus to the window's previous content pane without closing the sidebar. `Tab` toggles between Tree and Agents view (and returns to Tree from Processes or Buffers).
 - Name a verified agent task with `r` on a pane or `a`, then `T` on a pane or compact window. Names follow the agent session across turns and resumes on the same tmux server. `Ctrl-g` searches both manual aliases and reported session titles.

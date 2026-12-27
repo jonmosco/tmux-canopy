@@ -92,6 +92,7 @@ $1 == "P" {
 $1 == "A" { agent_kind[$2]=$3; any_agent=1 }
 $1 == "R" { agent_repo[$2]=$3 }
 $1 == "G" { git_branch[$2]=$3 }
+$1 == "H" { ssh_target[$2]=$3; ssh_path[$2]=$4 }
 $1 == "V" { verified[$2]=1 }
 agent_view && $0 ~ /^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]+/ {
     process_line=$0; sub(/^[[:space:]]+/,"",process_line)
@@ -157,7 +158,7 @@ function agent_filter_label(short,    label) {
 }
 # Build visibility before folding. Counts and compact eligibility still use the
 # full content inventory; text constraints are literal, case-insensitive substrings.
-function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,label,window_needle,title_needle) {
+function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,previous,eff,label,window_needle,title_needle) {
     if (filter != "session" && filter != "unread") filter="all"
     window_needle=tolower(window_filter); title_needle=tolower(title_filter)
     filtered=(!switcher && (agent_view || filter != "all" || window_filter != "" || title_filter != ""))
@@ -201,11 +202,12 @@ function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,label,window_ne
                 for (ppos=1;ppos<=np[w];ppos++) {
                     p=panes[w,ppos]
                     if (!visible_p[p]) continue
-                    if (path[p] != "" && path[p] == previous) {
+                    eff=effective_place(p)
+                    if (eff != "" && eff == previous) {
                         group_count[first]++
                         group_member[p]=1
                     } else {
-                        first=p; group_count[p]=1; previous=path[p]
+                        first=p; group_count[p]=1; previous=eff
                     }
                 }
                 # Retain a window-only alert when its original reporting pane
@@ -825,12 +827,74 @@ function place_name(value,    n,parts) {
     n=split(value, parts, "/")
     return parts[n] == "" ? value : parts[n]
 }
+function ssh_place_key(p) {
+    return ssh_target[p] == "" ? "" : "ssh\034" ssh_target[p] "\034" ssh_path[p]
+}
+function is_ssh_place(place) {
+    return index(place, "ssh\034") == 1
+}
+function effective_place(p) {
+    return ssh_target[p] != "" ? ssh_place_key(p) : path[p]
+}
+function ssh_mark_glyph(    g) {
+    if (icons == "ascii") return ""
+    g=appicon("ssh")
+    return (g == "" || g == " ") ? "⇄" : g
+}
+function ssh_dir_text(rpath, full,    clean,n,parts) {
+    if (rpath == "") return ""
+    if (full || density == "detailed") return rpath
+    if (rpath == "~") return ""
+    if (rpath == "/") return "/"
+    clean=rpath; sub(/\/+$/, "", clean)
+    if (clean == "" || clean == "~") return clean == "" ? "/" : ""
+    n=split(clean, parts, "/")
+    return parts[n]
+}
+function ssh_inline_label(p, budget, full,    target,host_only,rdir,lmark,rmark,cand) {
+    if (ssh_target[p] == "") return ""
+    target=ssh_target[p]
+    host_only=(index(target, "@") > 0 ? substr(target, index(target, "@")+1) : target)
+    rdir=(details_directory == "off" && !full ? "" : ssh_dir_text(ssh_path[p], full))
+    lmark=(icons == "ascii" ? "[ssh:" : ssh_mark_glyph() " ")
+    rmark=(icons == "ascii" ? "]" : "")
+    cand=lmark target (rdir != "" ? ":" rdir : "") rmark
+    if (budget <= 0 || text_width(cand) <= budget) return cand
+    if (rdir != "" && host_only != target) {
+        cand=lmark host_only ":" rdir rmark
+        if (text_width(cand) <= budget) return cand
+    }
+    cand=lmark target rmark
+    if (text_width(cand) <= budget) return cand
+    return lmark host_only rmark
+}
+function quiet_edge_ssh(value, p, edge, budget,    plain,room,target,host_only,rdir,lmark,rmark,more,keep,detail) {
+    if (p == "" || ssh_target[p] == "") return edge
+    plain=value edge; gsub(/\033\[[0-9;]*m/,"",plain)
+    room=budget-text_width(plain)-2-(edge == "" ? 0 : 2)
+    target=ssh_target[p]
+    host_only=(index(target, "@") > 0 ? substr(target, index(target, "@")+1) : target)
+    rdir=(details_directory == "off" ? "" : ssh_dir_text(ssh_path[p], 0))
+    lmark=(icons == "ascii" ? "[ssh:" : ssh_mark_glyph() " ")
+    rmark=(icons == "ascii" ? "]" : "")
+    more=(icons == "ascii" ? "." : "…")
+    if (rdir != "" && text_width(lmark target ":" rdir rmark) <= room) detail=lmark target ":" rdir rmark
+    else if (rdir != "" && host_only != target && text_width(lmark host_only ":" rdir rmark) <= room) detail=lmark host_only ":" rdir rmark
+    else if (text_width(lmark target rmark) <= room) detail=lmark target rmark
+    else if (host_only != target && text_width(lmark host_only rmark) <= room) detail=lmark host_only rmark
+    else {
+        keep=room-text_width(lmark rmark)-text_width(more)
+        if (keep >= 4) detail=lmark quiet_clip(host_only, keep) dim more rmark
+        else return edge
+    }
+    return dim detail reset (edge == "" ? "" : "  " edge)
+}
 # Every scalar and scratch array is local: the caller's loop variables
 # (w, p, key, ...) must survive this call.
 # quiet has no folder rows, so a directory and its branch become a detail on
 # the highest row whose panes all share them: the session heading, else each
 # window, else each pane. Nothing mixed claims one directory or branch.
-function quiet_home_place(s,    wpos,w,ppos,p) {
+function quiet_home_place(s,    wpos,w,ppos,p,eff) {
     quiet_place[s]=""; quiet_place_pane[s]=""
     for (wpos=1; wpos<=nw[s]; wpos++) {
         w=windows[s,wpos]
@@ -838,28 +902,31 @@ function quiet_home_place(s,    wpos,w,ppos,p) {
         for (ppos=1; ppos<=np[w]; ppos++) {
             p=panes[w,ppos]
             if (!visible_p[p]) continue
-            if (quiet_place_pane[s] == "") { quiet_place[s]=path[p]; quiet_place_pane[s]=p }
-            else if (path[p] != quiet_place[s]) { quiet_place[s]=""; quiet_place_pane[s]=""; return }
+            eff=effective_place(p)
+            if (quiet_place_pane[s] == "") { quiet_place[s]=eff; quiet_place_pane[s]=p }
+            else if (eff != quiet_place[s]) { quiet_place[s]=""; quiet_place_pane[s]=""; return }
         }
     }
 }
 # The directory every visible pane of a window shares, or "" when they differ.
-function shared_place(w,    ppos,p,place) {
+function shared_place(w,    ppos,p,place,eff) {
     if (w in shared_place_memo) return shared_place_memo[w]
     place=""
     for (ppos=1; ppos<=np[w]; ppos++) {
         p=panes[w,ppos]
         if (!visible_p[p]) continue
-        if (place == "") place=path[p]
-        else if (path[p] != place) return (shared_place_memo[w]="")
+        eff=effective_place(p)
+        if (place == "") place=eff
+        else if (eff != place) return (shared_place_memo[w]="")
     }
     return (shared_place_memo[w]=place)
 }
-# The right-hand edge: pane p's directory and branch, then the row's marks.
-# On a narrow row the detail gives way in steps (a shortened branch, then the
-# directory alone, then nothing), never the name or a mark.
+# The right-hand edge: pane p's directory and branch (or SSH connection), then
+# the row's marks. On a narrow row the detail gives way in steps, never the
+# name or a mark.
 function quiet_edge(value, p, edge, budget) {
     if (p == "") return edge
+    if (ssh_target[p] != "") return quiet_edge_ssh(value, p, edge, budget)
     return quiet_edge_path(value, path[p], git_branch[p], edge, budget)
 }
 function quiet_edge_path(value, place, branch, edge, budget, omit_name,    plain,room,name,opening,closing,detail) {
@@ -906,7 +973,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
     # window's label. Every pane keeps an icon slot, blank or not, so pane
     # names line up with each other and start right of their window's name.
     pane_indent=sprintf("%*s", text_width(branch_mid " " fold_open) - text_width(stem_mid), "")
-    current_place=path[current_p]; if (current_place == "") current_place="(no directory)"
+    current_place=effective_place(current_p); if (current_place == "") current_place="(no directory)"
     # quiet follows tmux's own order: one group, so each window appears once,
     # in index order, whatever directories its panes are in.
     if (appearance == "quiet") current_place="(tmux order)"
@@ -916,7 +983,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
         for (ppos=1; ppos<=np[w]; ppos++) {
             p=panes[w,ppos]
             if (!visible_p[p]) continue
-            place=(appearance == "quiet" ? "(tmux order)" : path[p]); if (place == "") place="(no directory)"
+            place=(appearance == "quiet" ? "(tmux order)" : effective_place(p)); if (place == "") place="(no directory)"
             id=s SUBSEP place
             if (!(id in place_seen)) { place_seen[id]=1; place_order[s, ++n]=place; place_count[id]=0 }
             idx=++place_count[id]
@@ -925,13 +992,19 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
             place_wname[id, idx]=wn[key]
         }
     }
-    for (i=1; i<=n; i++) bases[place_name(place_order[s, i])]++
+    for (i=1; i<=n; i++) if (!is_ssh_place(place_order[s, i])) bases[place_name(place_order[s, i])]++
     for (i=1; i<=n; i++) {
         place=place_order[s, i]; id=s SUBSEP place; cnt=place_count[id]
-        label=place_name(place)
-        if (bases[label] > 1 && place != home && place != "(no directory)") {
-            pn=split(place, parts, "/")
-            if (pn >= 2 && parts[pn-1] != "") label=parts[pn-1] "/" label
+        if (is_ssh_place(place)) {
+            label=ssh_target[place_pane[id, 1]]
+            if (details_directory != "off" && ssh_dir_text(ssh_path[place_pane[id, 1]], 0) != "")
+                label=label ":" ssh_dir_text(ssh_path[place_pane[id, 1]], 0)
+        } else {
+            label=place_name(place)
+            if (bases[label] > 1 && place != home && place != "(no directory)") {
+                pn=split(place, parts, "/")
+                if (pn >= 2 && parts[pn-1] != "") label=parts[pn-1] "/" label
+            }
         }
         dir_last=(i == n)
         dir_branch=(dir_last ? branch_end : branch_mid)
@@ -941,11 +1014,16 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
         if (appearance != "quiet") {
             dir_key="DIR:" place_pane[id, 1]
             dir_open=!(dir_key in collapsed)
-            if (icons == "nerdfont") folder=(dir_open ? "󰝰" : "󰉋")
-            else if (icons == "unicode") folder="▤"
-            else if (icons == "ascii") folder="/"
-            else folder="▤"
-            folder_line=guide_color dir_branch reset " " (dir_open ? fold_open : fold_closed) folder_color folder reset " " label
+            if (is_ssh_place(place)) {
+                folder=(icons == "ascii" ? "" : ssh_mark_glyph())
+                folder_line=guide_color dir_branch reset " " (dir_open ? fold_open : fold_closed) (icons == "ascii" ? "[ssh:" label "]" : icon_cyan folder reset " " label)
+            } else {
+                if (icons == "nerdfont") folder=(dir_open ? "󰝰" : "󰉋")
+                else if (icons == "unicode") folder="▤"
+                else if (icons == "ascii") folder="/"
+                else folder="▤"
+                folder_line=guide_color dir_branch reset " " (dir_open ? fold_open : fold_closed) folder_color folder reset " " label
+            }
             row(dir_key, git_line(folder_line,place_pane[id,1],width-5), dir_key ":" s)
             if (!dir_open) continue
         }
@@ -981,7 +1059,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 } else {
                     line=(w == current_w && s == current_s ? bold : "") name_disp reset
                     line=quiet_pane_line(prefix, line, cmd_disp (w_zoomed[w] ? " " dim "[Z]" reset : "") subagent_count(p),
-                        quiet_edge(prefix line cmd_disp, path[p] != quiet_place[s] ? p : "", quiet_pane_edge(p), width-3), width-3)
+                        quiet_edge(prefix line cmd_disp, effective_place(p) != quiet_place[s] ? p : "", quiet_pane_edge(p), width-3), width-3)
                 }
                 continuation=prefix; gsub(/\033\[[0-9;]*m/,"",continuation)
                 row(wt, line subagent_lines(p, sprintf("%*s", text_width(continuation), "")), wt, p == current_p && s == current_s)
@@ -1014,7 +1092,7 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                         line=label_line(prefix dim pi[p] ":" reset, label_pane(p, w, s), (pane_zoomed[p] ? " " dim "[Z]" reset : "") subagent_count(p), quiet_pane_edge(p))
                     else
                         line=quiet_pane_line(prefix dim pi[p] ":" reset,cmd_disp,(pane_zoomed[p] ? " " dim "[Z]" reset : "") subagent_count(p),
-                            quiet_edge(prefix pi[p] ":" cmd_disp, shared_place(w) == "" && path[p] != quiet_place[s] ? p : "", quiet_pane_edge(p), width-3), width-3)
+                            quiet_edge(prefix pi[p] ":" cmd_disp, shared_place(w) == "" && effective_place(p) != quiet_place[s] ? p : "", quiet_pane_edge(p), width-3), width-3)
                     edge=""
                 } else {
                     line=lazy_prefix(win_stem, pane_last ? branch_end : branch_mid, pm, icon_style(cmd, p, s), icon) " " dim pi[p] ":" reset cmd_disp (pane_zoomed[p] ? " " dim "[Z]" reset : "") hook_glyph(p) subagent_count(p)
@@ -1121,6 +1199,7 @@ function path_suffix(p,w,    value,parts,n,depth,candidate,q,other,matches,other
     return suffix_memo[p,w]=candidate
 }
 function pathlabel(p,w,budget,    value,parts,n,depth,candidate,need) {
+    if (ssh_target[p] != "") return ssh_inline_label(p,budget,density == "detailed")
     value=path[p]
     if (value == "") return "(directory unavailable)"
     if (density == "detailed" || density == "compact") return shortpath(value,budget)
@@ -1157,6 +1236,7 @@ function title_detail(p,    value,limit,label) {
 function useful_title(p, value) {
     value=title[p]
     if (value == host || index(value,host ".") == 1 || value == command[p]) return ""
+    if (ssh_target[p] != "" && ssh_path[p] != "") return ""
     return value
 }
 # Standard terminal palette, independent of glyph theme. Green remains the
@@ -1458,7 +1538,7 @@ END {
                 for (ppos=1;ppos<=np[w];ppos++) {
                     p=panes[w,ppos]; pt="P:" p
                     names=(task[p] == "" ? "" : "  " task[p] (task_title[p] != "" && task_title[p] != task[p] ? "  " task_title[p] : ""))
-                    row(pt,git_line("Pane     " context "." pi[p] "  " icon_style(command[p], p, s) appicon(command[p]) reset " " command[p] names (pane_zoomed[p] ? " [Z]" : "") " " useful_title(p) "  " path[p] (dead[p] == 1 ? " [exited]" : ""),p,0),pt ":" s)
+                    row(pt,git_line("Pane     " context "." pi[p] "  " icon_style(command[p], p, s) appicon(command[p]) reset " " command[p] names (pane_zoomed[p] ? " [Z]" : "") " " useful_title(p) "  " (ssh_target[p] != "" ? ssh_inline_label(p,0,1) : path[p]) (dead[p] == 1 ? " [exited]" : ""),p,0),pt ":" s)
                 }
             }
         }
@@ -1502,11 +1582,14 @@ END {
             gsub(/\033\[[0-9;]*m/,"",card_lead)
             card_indent=text_width(card_lead)
         }
-        if (place_labels()) {
-            # The session's own directory heads it; rows then say only where
-            # they differ from it. A session named after its directory shows
-            # only a branch detail, never the same name twice.
-            if (session_anchor(s) != home && !(place_name(session_anchor(s)) == sname[s] && git_branch[s] == "")) {
+        if (appearance == "quiet" && is_ssh_place(quiet_place[s])) {
+            if (card_ok) card_line=quiet_edge_ssh("", quiet_place_pane[s], "", width-3-card_indent)
+            if (card_line == "") session_mark=quiet_edge_ssh(session_body, quiet_place_pane[s], session_mark, width-3)
+        } else if (place_labels()) {
+            # The session's own directory heads it when at least one pane is local;
+            # rows then say only where they differ from it. A session named after
+            # its directory shows only a branch detail, never the same name twice.
+            if (session_has_local_pane(s) && session_anchor(s) != home && !(place_name(session_anchor(s)) == sname[s] && git_branch[s] == "")) {
                 quiet_omit=(place_name(session_anchor(s)) == sname[s])
                 if (card_ok) card_line=quiet_edge_path("", session_anchor(s), git_branch[s], "", width-3-card_indent, quiet_omit)
                 if (card_line == "") session_mark=quiet_edge_path(session_body, session_anchor(s), git_branch[s], session_mark, width-3, quiet_omit)
@@ -1543,7 +1626,7 @@ END {
                 badge=(pa[p] || pb[p] || pz[p] ? notice(pa[p],pb[p],pz[p]) : notice(vwa[w],vwb[w],vwz[w]))
                 # Retain the window identity/actions when switching presentation.
                 # Its active content target is necessarily this sole pane.
-                compact_path=(density == "minimal" || width<56 ? "" : " " pathlabel(p,w,width-24))
+                compact_path=(density == "minimal" || (width<56 && (ssh_target[p] == "" || width<38)) ? "" : " " pathlabel(p,w,width-24))
                 if (p == current_p && s == current_s && wm == " ") wm="●"
                 compact_label=agent_label(p)
                 compact_duration=(appearance == "pills" ? pill_word(p) : appearance == "lazygit" ? quiet_mark(compact_label) : compact_label != "" && compact_label != "stale" ? agent_duration_text(p) : "")
@@ -1554,7 +1637,7 @@ END {
                 continue
             }
             grouped=(nul && density == "normal" && width>=56 && shown_p[w]>1 &&
-                group_count[first_p[w]] == shown_p[w] && path[first_p[w]] != "" && !collapsed[wt])
+                group_count[first_p[w]] == shown_p[w] && effective_place(first_p[w]) != "" && !collapsed[wt])
             w_name=(unnamed_w[key] ? dim wn[key] reset : wn[key])
             window_text=dim branch reset " " (collapsed[wt] ? fold_closed : fold_open) (wm != " " && wm != "●" ? mark(wm) " " : "") window_glyph window_style (appearance == "pills" || appearance == "lazygit" ? w_name : wi[key] ":" w_name) reset (collapsed[wt] || !shown_unread[w] ? notice(vwa[w],vwb[w],vwz[w],shown_unread[w]) : "") (appearance == "lazygit" ? "" : (collapsed[wt] || !w_agent_shown[w] ? agent_summary(w_need[w],w_err[w],w_work[w],w_done[w]) : "")) dim meta reset
             window_edge=(appearance == "lazygit" && collapsed[wt] ? (w_need[w] > 0 ? "!" : w_err[w] > 0 ? agent_err_badge : w_work[w] > 0 ? quiet_mark("working") : collapsed_count) : collapsed_count)
@@ -1626,6 +1709,7 @@ function session_anchor(s) {
 # a folder for a subfolder of it, and a different mark for anywhere else. A
 # session started in your home directory has no subfolders worth naming.
 function label_place(p, s,    anchor, branch, mark, ending) {
+    if (ssh_target[p] != "") return ssh_inline_label(p, 0, 0)
     anchor=session_anchor(s); branch=git_branch[p]
     if (path[p] == anchor) return ""
     if (anchor != "" && anchor != "/" && anchor != home && index(path[p], anchor "/") == 1) {
@@ -1635,13 +1719,31 @@ function label_place(p, s,    anchor, branch, mark, ending) {
     mark=(icons == "nerdfont" ? " " : icons == "ascii" ? "[" : "↗ "); ending=(icons == "ascii" ? "]" : "")
     return mark place_name(path[p]) ending (branch == "" ? "" : label_branch(branch))
 }
+function session_has_local_pane(s,    wpos,w,ppos,p) {
+    for (wpos=1; wpos<=nw[s]; wpos++) {
+        w=windows[s,wpos]
+        if (!visible_w[s SUBSEP w]) continue
+        for (ppos=1; ppos<=np[w]; ppos++) {
+            p=panes[w,ppos]
+            if (visible_p[p] && ssh_target[p] == "") return 1
+        }
+    }
+    return 0
+}
 function label_branch(branch) { return " " dim (icons == "ascii" ? "@" : "⎇ ") branch reset }
 function label_row(p, s, wname, named,    place, idle) {
     idle=label_shell(command[p])
     label_program=(idle ? "" : command[p])
-    if (named && wname != "") { if (wname == label_program) label_program=""; return wname }
+    if (named && wname != "") {
+        if (ssh_target[p] != "") label_program=ssh_inline_label(p, 0, 0)
+        else if (wname == label_program) label_program=""
+        return wname
+    }
     place=label_place(p, s)
-    if (place != "") return idle ? dim place reset : place
+    if (place != "") {
+        if (ssh_target[p] != "") label_program=""
+        return idle ? dim place reset : place
+    }
     if (idle) return dim place_name(path[p]) reset
     label_program=""
     return command[p]
@@ -1656,11 +1758,14 @@ function label_window(w, s, wname, named,    ppos, p, first, others, place, prog
         p=panes[w,ppos]
         if (!visible_p[p]) continue
         if (first == "") first=p
-        else if (path[p] != path[first]) others++
-        if (program == "" && path[p] == path[first] && !label_shell(command[p])) program=command[p]
+        else if (effective_place(p) != effective_place(first)) others++
+        if (program == "" && effective_place(p) == effective_place(first) && !label_shell(command[p])) program=command[p]
     }
-    label_home[w]=(first == "" ? "" : path[first])
-    if (named && wname != "") return wname
+    if (named && wname != "") {
+        label_home[w]=session_anchor(s)
+        return wname
+    }
+    label_home[w]=(first == "" ? "" : effective_place(first))
     if (first == "") return wname
     place=label_place(first, s)
     if (place == "") place=(program != "" ? program : dim place_name(path[first]) reset)
@@ -1671,12 +1776,13 @@ function label_window(w, s, wname, named,    ppos, p, first, others, place, prog
 function label_pane(p, w, s,    place, idle) {
     idle=label_shell(command[p])
     label_program=(idle ? "" : command[p])
-    if (path[p] == label_home[w]) {
+    if (effective_place(p) == label_home[w]) {
         if (idle) return dim "shell" reset
         label_program=""
         return command[p]
     }
     place=label_place(p, s)
+    if (ssh_target[p] != "" && command[p] == "ssh") label_program=""
     if (place == "") place=place_name(path[p])
     return idle ? dim place reset : place
 }

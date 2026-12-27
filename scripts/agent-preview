@@ -306,10 +306,10 @@ fi
 sep=$'\037'
 clean=$'s/[\001-\037\177]/ /'
 format="#{pane_id}$sep#{pane_pid}$sep#{${clean}:pane_current_command}$sep#{${clean}:pane_current_path}$sep#{${clean}:session_name}$sep#{window_index}$sep#{${clean}:window_name}$sep#{@tmux_canopy}$sep#{@tmux_canopy_slot}$sep#{@tmux-canopy-theme}$sep#{@tmux_canopy_icon_theme}$sep#{@tmux-canopy-git-context}$sep#{@tmux_canopy_agent_source}$sep#{@tmux_canopy_agent_pane_pid}$sep#{@tmux_canopy_agent_session}$sep#{@tmux_canopy_agent_updated}$sep#{@tmux_canopy_agent_process_pid}$sep#{@tmux_canopy_agent_process_birth}$sep#{@tmux_canopy_agent_status}$sep#{@tmux_canopy_agent_summary}$sep#{@tmux_canopy_agent_command}$sep#{${clean}:@tmux_canopy_agent_tool}"
-format+="${sep}#{${clean}:@tmux_canopy_agent_alias}${sep}#{${clean}:@tmux_canopy_agent_title}"
+format+="${sep}#{${clean}:@tmux_canopy_agent_alias}${sep}#{${clean}:@tmux_canopy_agent_title}${sep}#{${clean}:pane_title}${sep}#{${clean}:host}"
 metadata="$(tmux display-message -p -t "$pane" "$format" 2>/dev/null)" || metadata=''
 if [[ -z "$metadata" ]]; then printf 'Pane %s is no longer available.\n' "$pane"; exit 0; fi
-IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool task_alias task_title <<< "$metadata"
+IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool task_alias task_title pane_title local_host <<< "$metadata"
 if [[ "$actual" != "$pane" ]]; then
   printf 'Pane %s is no longer available.\n' "$pane"; exit 0
 fi
@@ -385,8 +385,18 @@ if ((verified_hook)); then
     trust="stale lifecycle hook · ${age}s"
   fi
 fi
+ssh_location=''
+case "${command##*/}" in
+  ssh|slogin|autossh|mosh-client)
+    # shellcheck disable=SC1091
+    source "$SCRIPT_DIR/ssh-lib.sh"
+    if canopy_pane_ssh "$pid" "$command" "$pane_title" "$local_host"; then
+      ssh_location="SSH: ${CANOPY_SSH_TARGET}${CANOPY_SSH_PATH:+:${CANOPY_SSH_PATH}}"
+    fi
+    ;;
+esac
 git_line=''
-if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
+if [[ -z "$ssh_location" && "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
   # shellcheck disable=SC1091
   source "$SCRIPT_DIR/git-lib.sh"
   if canopy_git_root "$directory" && canopy_git_branch "$CANOPY_GIT_ROOT"; then
@@ -402,9 +412,13 @@ if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
     fi
   fi
 fi
-# shellcheck disable=SC1091
-source "$SCRIPT_DIR/path-lib.sh"
-canopy_home_path directory
+if [[ -n "$ssh_location" ]]; then
+  directory=$ssh_location
+else
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/path-lib.sh"
+  canopy_home_path directory
+fi
 place="$session:$index $window"
 active_here=0
 if [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]]; then

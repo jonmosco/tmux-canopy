@@ -19,6 +19,9 @@ git	git	Git	-	◇	󰊢	red	0	-
 lazygit	git	Git	-	◇	󰊢	red	0	-
 hunk	git	Git	-	◇	󰊢	red	0	-
 ssh	ssh	SSH	-	⇄	󰢹	cyan	0	-
+slogin	ssh	SSH	-	⇄	󰢹	cyan	0	-
+autossh	ssh	SSH	-	⇄	󰢹	cyan	0	-
+mosh-client	ssh	SSH	-	⇄	󰢹	cyan	0	-
 kubectl	kubectl	Kubectl	-	⎈	󱃾	blue	0	-
 k9s	kubectl	Kubectl	-	⎈	󱃾	blue	0	-
 oc	kubectl	Kubectl	-	⎈	󱃾	red	0	-

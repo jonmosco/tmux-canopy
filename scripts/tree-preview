@@ -111,19 +111,19 @@ case "$token" in
     target="${window_body%%:*}"
     [[ "$window_body" != *:* ]] || target="${window_body#*:}:$target"
     snapshot="$(tmux display-message -p -t "$target" \
-      "HDR${sep}Window: #{${clean}:session_name}:#{window_index} #{${clean}:window_name}${sep}#{window_width}x#{window_height} · #{window_panes} panes · #{window_linked_sessions} links#{?window_zoomed_flag, · zoomed,}$window_notices" \; \
+      "HDR${sep}Window: #{${clean}:session_name}:#{window_index} #{${clean}:window_name}${sep}#{window_width}x#{window_height} · #{window_panes} panes · #{window_linked_sessions} links#{?window_zoomed_flag, · zoomed,}$window_notices${sep}#{${clean}:host}" \; \
       list-panes -t "$target" \
       -f '#{&&:#{!=:#{@tmux_canopy},1},#{!=:#{@tmux_canopy_slot},1}}' -F \
-      "PANE${sep}#{pane_id}${sep}#{pane_active}${sep}#{pane_last}${sep}#{pane_height}${sep}#{cursor_y}${sep}#{history_size}${sep}#{alternate_on}${sep}#{${clean}:pane_current_command}${sep}#{${clean}:pane_current_path}${sep}#{?#{&&:#{window_zoomed_flag},#{pane_active}}, [Z],}$pane_notices" 2>/dev/null)" || exit 0
+      "PANE${sep}#{pane_id}${sep}#{pane_active}${sep}#{pane_last}${sep}#{pane_height}${sep}#{cursor_y}${sep}#{history_size}${sep}#{alternate_on}${sep}#{${clean}:pane_current_command}${sep}#{${clean}:pane_current_path}${sep}#{?#{&&:#{window_zoomed_flag},#{pane_active}}, [Z],}$pane_notices${sep}#{pane_pid}${sep}#{${clean}:pane_title}" 2>/dev/null)" || exit 0
     [[ -n "$snapshot" ]] || exit 0
-    hdr1='' hdr2=''
-    p_ids=() p_cmds=() p_dirs=() p_extras=()
+    hdr1='' hdr2='' local_host=''
+    p_ids=() p_cmds=() p_dirs=() p_extras=() p_pids=() p_titles=()
     best_pane='' best_rank=4 best_height='' best_cursor='' best_history='' best_alt='' best_cmd=''
-    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8 f9 f10; do
+    while IFS="$sep" read -r tag f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12; do
       case "$tag" in
-        HDR) hdr1=$f1 hdr2=$f2 ;;
+        HDR) hdr1=$f1 hdr2=$f2 local_host=$f3 ;;
         PANE)
-          p_ids+=("$f1"); p_cmds+=("$f8"); p_dirs+=("$f9"); p_extras+=("$f10")
+          p_ids+=("$f1"); p_cmds+=("$f8"); p_dirs+=("$f9"); p_extras+=("$f10"); p_pids+=("$f11"); p_titles+=("$f12")
           rank=3
           if [[ "$f2" == 1 ]]; then rank=1
           elif [[ "$f3" == 1 ]]; then rank=2
@@ -144,10 +144,27 @@ case "$token" in
     ((used += 1))
     # shellcheck disable=SC1091
     source "$SCRIPT_DIR/path-lib.sh"
+    ssh_lib_loaded=0
     for ((i = 0; i < ${#p_ids[@]}; i++)); do
       [[ "$expanded" == 1 || "$used" -lt "$rows" ]] || exit 0
       directory=${p_dirs[i]}
-      canopy_home_path directory
+      case "${p_cmds[i]##*/}" in
+        ssh|slogin|autossh|mosh-client)
+          if ((!ssh_lib_loaded)); then
+            # shellcheck disable=SC1091
+            source "$SCRIPT_DIR/ssh-lib.sh"
+            ssh_lib_loaded=1
+          fi
+          if canopy_pane_ssh "${p_pids[i]:-}" "${p_cmds[i]}" "${p_titles[i]:-}" "$local_host"; then
+            directory="SSH: ${CANOPY_SSH_TARGET}${CANOPY_SSH_PATH:+:${CANOPY_SSH_PATH}}"
+          else
+            canopy_home_path directory
+          fi
+          ;;
+        *)
+          canopy_home_path directory
+          ;;
+      esac
       mark='·'
       [[ "${p_ids[i]}" != "$best_pane" ]] || mark='●'
       printf '%s %s  %s%s  %s\n' "$mark" "${p_ids[i]}" "${p_cmds[i]}" "${p_extras[i]}" "$directory"

@@ -200,6 +200,55 @@ if [[ "$agent_view" == 1 && -z "$TMUX_CANOPY_NEEDS_INPUT" ]]; then
   done <<< "$snapshot"
   snapshot+=$repo_rows
 fi
+# Active SSH client panes report their remote destination instead of the frozen
+# local directory they were started from. A live ssh PID keeps the same target
+# for its lifetime, so steady-state refreshes reuse the cache with zero forks.
+ssh_cmd="(ssh|slogin|autossh|mosh-client)"
+ssh_row="(^|"$'\n'")P${sep}${field}${field}${field}${ssh_cmd}${sep}"
+declare -A ssh_panes=()
+if [[ "$snapshot" =~ $ssh_row ]]; then
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/ssh-lib.sh"
+  IFS="$sep" read -ra d_fields <<< "$config_row"
+  local_host=${d_fields[12]:-}
+  ssh_cache="${state_file}.ssh"
+  declare -A ssh_cached_pid=() ssh_cached_target=()
+  if [[ -r "$ssh_cache" ]]; then
+    while IFS="$sep" read -r cpane croot cpid ctarget; do
+      [[ -n "$cpane" && -n "$ctarget" ]] || continue
+      ssh_cached_pid["$cpane|$croot"]=$cpid
+      ssh_cached_target["$cpane|$croot"]=$ctarget
+    done < "$ssh_cache"
+  fi
+  ssh_rows=''
+  ssh_cache_entries=''
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line == P$sep* ]] || continue
+    IFS="$sep" read -ra fields <<< "$line"
+    [[ "${fields[7]:-}" != 1 && "${fields[8]:-}" != 1 && "${fields[9]:-}" != 1 ]] || continue
+    if canopy_is_ssh_command "${fields[4]:-}"; then
+      cache_key="${fields[1]}|${fields[16]:-}"
+      cpid=${ssh_cached_pid[$cache_key]:-}
+      ctarget=${ssh_cached_target[$cache_key]:-}
+      if [[ -n "$ctarget" && "$cpid" =~ ^[1-9][0-9]*$ ]] &&
+         { [[ -n "${CANOPY_PROC_ROOT:-}" && -d "${CANOPY_PROC_ROOT}/$cpid" ]] ||
+           { [[ -z "${CANOPY_PROC_ROOT:-}" ]] && kill -0 "$cpid" 2>/dev/null; }; }; then
+        CANOPY_SSH_PID=$cpid
+        CANOPY_SSH_TARGET=$ctarget
+      else
+        canopy_find_pane_ssh "${fields[16]:-}" || continue
+      fi
+      ssh_panes[${fields[1]}]=1
+      canopy_ssh_remote_path "${fields[5]:-}" "$local_host" "$CANOPY_SSH_TARGET" || true
+      ssh_rows+=$'\n'"H${sep}${fields[1]}${sep}${CANOPY_SSH_TARGET}${sep}${CANOPY_SSH_PATH}"
+      ssh_cache_entries+="${fields[1]}${sep}${fields[16]:-}${sep}${CANOPY_SSH_PID}${sep}${CANOPY_SSH_TARGET}"$'\n'
+    fi
+  done <<< "$snapshot"
+  [[ -z "$ssh_rows" ]] || snapshot+=$ssh_rows
+  if [[ -n "$ssh_cache_entries" ]]; then
+    printf '%s' "$ssh_cache_entries" > "$ssh_cache" 2>/dev/null || true
+  fi
+fi
 # Git is strictly opt-in. Find roots with shell builtins and ask git once per
 # distinct repository; no process is started for unrelated directories.
 if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
@@ -214,7 +263,7 @@ if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
       directory=${fields[4]:-}
     elif [[ "$line" == P$sep* ]]; then
       IFS="$sep" read -ra fields <<< "$line"
-      [[ "${fields[7]:-}" != 1 && "${fields[8]:-}" != 1 && "${fields[9]:-}" != 1 ]] || continue
+      [[ "${fields[7]:-}" != 1 && "${fields[8]:-}" != 1 && "${fields[9]:-}" != 1 && -z "${ssh_panes[${fields[1]}]:-}" ]] || continue
       directory=${fields[6]:-}
     else
       continue

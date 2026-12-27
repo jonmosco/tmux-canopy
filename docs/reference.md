@@ -745,6 +745,10 @@ In the directory-grouped appearances, the label appears on the directory row (`�
 
 Changing this option or switching branches takes effect on the next Tree reload; press `Ctrl-r` if nothing else triggers one. A directory-only change can likewise require `Ctrl-r` (see [directory-refresh.md](directory-refresh.md)). A directory whose control bytes have been replaced in the tmux snapshot may not resolve reliably and is unsupported for Git context. This setting does not install Git or add worktree actions.
 
+#### SSH connection context
+
+When a pane's foreground command is `ssh`, `slogin`, `autossh`, or `mosh-client`, Canopy shows the remote destination (`⇄ host` or `⇄ user@host`, `[ssh:...]` in ASCII) in place of the frozen local directory and local Git branch. If the remote shell reports `[user@]host:path` in `#{pane_title}` (and the host is not a stale local title), the remote folder appears alongside the target (`⇄ user@host:dir` in normal/compact density, or the full remote path in `detailed` density and previews). In `quiet`, shared SSH targets roll up to the window row or session heading rule just like shared directories; in `folders`, panes group under `⇄ target`; and `Ctrl-g` quick switching and pane/window/inspector previews include the SSH destination. Detection runs only when an SSH pane is present in the snapshot (walking `/proc` on Linux or caching the live `ssh` PID on macOS/BSD so steady-state refreshes start no extra processes).
+
 Paths use the terminal's default foreground with dim styling rather than a
 fixed light text color. Lines do not wrap or horizontally scroll on selection.
 fzf handles final ANSI/Unicode cell clipping. To change density at runtime, set
@@ -1092,6 +1096,7 @@ When smooth navigation is enabled, the plugin wraps `prefix + n`, `prefix + p`, 
 | `scripts/notify` | Validate/deduplicate events, batch unread clears, and coalesce refresh workers |
 | `scripts/notification-lib.sh` | Native hook predicates and expiring clear claims |
 | `scripts/details` | Toggle or set Git branch and directory detail visibility at runtime (`canopy-branch` / `canopy-directory`) |
+| `scripts/ssh-lib.sh` | Cached SSH destination and remote title-path resolution for active SSH client panes |
 | `scripts/directory-prompt.sh` | Opt-in Bash `PROMPT_COMMAND` notifier for directory changes |
 | `scripts/directory-refresh` | Debounced sidebar refresh helper for directory changes |
 | `scripts/tree-filter` | Tree filter menu, literal text prompts, and per-sidebar overrides |
