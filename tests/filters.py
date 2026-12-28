@@ -37,6 +37,7 @@ def snapshots():
                 ['P', '%3', '@2', '0', 'bash', 'clean', '/other', '0', '', '', '', '', '', '', '', ''],
                 ['P', '%90', '@0', '2', 'fzf', 'Orch:hidden', '/work/repo', '0', '1', '', '1', '', '', '', '', ''],
                 ['P', '%91', '@0', '3', '', 'Orch:slot', '/work/repo', '0', '', '1', '1', '', '', '', '', ''],
+                ['H', '%2', 'deploy@prod-api', '/srv/app'],
                 ['C', 'owner', '$1', '@0', '%0'], ['C', 'other', '$0', '@0', '%0'],
             ]
             raw = sp.check_output(['awk', '-v', 'stable=1', '-v', 'nul=1', '-v', 'header=1',
@@ -62,6 +63,10 @@ def snapshots():
         current = ids(render('FILTER\tsession\n'))
         assert 'S:$0' not in current and 'P:%1:$1' in current
         assert 'S:$1' not in ids(render('FILTER\tsession\n', owner='other'))
+        ssh_only = render('FILTER\tssh\n')
+        assert ids(ssh_only) == ['H:tree', 'S:$0', 'W:@1:$0'], ssh_only
+        assert 'Tree | SSH' in ssh_only[0][1], ssh_only[0]
+        assert ids(render(default='ssh')) == ['H:tree', 'S:$0', 'W:@1:$0']
         unread = render('FILTER\tunread\n')
         assert [r[0] for r in unread if r[0].startswith('P:')] == ['P:%1', 'P:%1']
         assert 'W:@2:$1' in ids(unread) and 'P:%3:$1' not in ids(unread)

@@ -120,6 +120,7 @@ Press **F** (or **Ctrl-f**, including while searching) to choose:
   Window-only alerts remain visible if the reporting pane has gone away. Focusing
   a window clears its terminal notifications, so it can disappear from this view.
   These notifications do not establish whether an agent needs input.
+- **SSH sessions** - live `ssh`, `slogin`, `autossh`, and `mosh-client` panes and their parent windows/sessions.
 - **Window contains / Pane title contains** - optional, case-insensitive literal
   substrings. Both rules combine with the selected view; an empty response clears
   that rule. Punctuation is literal, with no glob or regular-expression syntax.
@@ -127,9 +128,9 @@ Press **F** (or **Ctrl-f**, including while searching) to choose:
 - **Clear all filters** - show everything, including clearing both text rules.
 - **Use configured defaults** - discard temporary overrides and read the options below.
 
-The Tree header shows **All**, **Session**, or **Unread**. **+W** and **+T** indicate
+The Tree header shows **All**, **Session**, **Unread**, or **SSH**. **+W** and **+T** indicate
 active window-name and pane-title rules; open the filter menu to inspect or edit
-those values. Very narrow sidebars abbreviate the scope to A/S/U. No matches shows
+those values. Very narrow sidebars abbreviate Session/Unread to S/U. No matches shows
 an explicit hint to reopen the filter menu. Counts show matching/total objects.
 
 Outside Agents view, selecting a filter returns to Tree view. Filters survive window changes and view
@@ -147,7 +148,7 @@ window into a compact single-pane row merely because only one pane matches.
 Optional startup/configuration defaults:
 
 ```tmux
-set -g @tmux-canopy-filter 'all' # all, session, unread
+set -g @tmux-canopy-filter 'all' # all, session, unread, ssh
 set -g @tmux-canopy-filter-window '' # e.g. Orchestrator
 set -g @tmux-canopy-filter-title '' # e.g. orch:
 ```
@@ -406,7 +407,7 @@ dies; the pane publishes its ownership even if the opener dies after splitting.
 
 In popup mode:
 - The popup is ephemeral: it exits when closed without leaving any background daemon or process running.
-- State is preserved: active view (Tree, Processes, Buffers, Agents), footer visibility, Tree filters (All/Session/Unread, window-name, and pane-title rules), Agent filters (status and repository root), and collapsed branches are cached per client across popup invocations.
+- State is preserved: active view (Tree, Processes, Buffers, Agents), footer visibility, Tree filters (All/Session/Unread/SSH, window-name, and pane-title rules), Agent filters (status and repository root), and collapsed branches are cached per client across popup invocations.
 - Closing: press `q` or `Esc` (when not actively editing search input), re-press the toggle key (`prefix + T`), or press `Enter` to focus the selected session, window, or pane.
 - Responsive preview: on terminals with 100 or more columns, the preview drawer appears on the right (`right,45%`); on narrower displays, it sits below the list.
 - Sizing is configured with `@tmux-canopy-popup-width` (default `85%`) and `@tmux-canopy-popup-height` (default `80%`). Both percentages and column/row counts are supported.
@@ -767,7 +768,7 @@ unchanged, `reverse` uses reverse video, and `solid` fills the row with the acce
 Monochrome mode overrides these colors and uses fzf's monochrome selection. The header
 names only the open view (`Tree`, `Agents`, `Processes`, or `Buffers`) rather than
 spending space on a permanent tab strip. Tree includes its filter (`· All`,
-`· Session`, or `· Unread`; `|` with ASCII icons), Agents includes its status filter and `+R` when a repository rule is active, with a state summary on the right when space permits. Processes and Buffers put their row counts on the right. Labels and summaries shorten
+`· Session`, `· Unread`, or `· SSH`; `|` with ASCII icons), Agents includes its status filter and `+R` when a repository rule is active, with a state summary on the right when space permits. Processes and Buffers put their row counts on the right. Labels and summaries shorten
 when space is tight; all view shortcuts remain in help.
 Pending `MOVE`, `LINK`, or `DELETE` operations remain visible. The search input appears
 only after `/` and disappears on `Esc`; fzf counters and the top separator are
@@ -784,17 +785,18 @@ The drawer keeps a consistent configured height (25% by default) while browsing.
 
 #### Choosing a drawer mode
 
-With agent mode on, press `i` in the dock to open the drawer and cycle through three modes. Press `p` to hide or show it without changing modes.
+Press `i` in the dock to open the drawer and cycle through the available modes (with agent mode on, `Terminal preview` -> `Agent inspector` -> `Agent list`, plus `SSH list` whenever at least one SSH pane is open; with agent mode off, `i` toggles `Terminal preview` and `SSH list` when an SSH pane is open). Press `p` to hide or show the drawer without changing modes.
 
 | Mode | What it shows |
 |---|---|
 | Terminal preview | A snapshot of the selected pane or details about the selected object |
 | Agent inspector | The selected pane's status, task, and pending request. A single-pane window selects its pane. |
 | Agent list | Counts and agents across all sessions, ordered by waiting or interrupted, working, unread activity, then idle or detected |
+| SSH list | Active SSH panes across all sessions grouped by destination host, showing `session:window[.pane]`, window name, remote folder, active `●`, and unread badges |
 
-The agent list shows each pane's location (`session:window.pane`), agent name, status or question, and unread badge. An overflow count indicates more agents than fit.
+The agent list shows each pane's location (`session:window.pane`), agent name, status or question, and unread badge. The SSH list groups open connections under their `⇄ user@host` target, prioritizing hosts with unread notices or the active pane when space is short. An overflow count indicates more rows than fit.
 
-The dock remembers the mode until it closes. Turning agent mode off temporarily switches to Terminal preview. Popup mode always uses Terminal preview, on the right at 100 columns or wider and below otherwise. `Shift-p` always opens the enlarged terminal preview.
+The dock remembers the mode until it closes. Turning agent mode off keeps `SSH list` if selected and otherwise returns to Terminal preview. Popup mode always uses Terminal preview, on the right at 100 columns or wider and below otherwise. `Shift-p` always opens the enlarged terminal preview.
 
 #### Reading the inspector
 
@@ -1110,9 +1112,10 @@ When smooth navigation is enabled, the plugin wraps `prefix + n`, `prefix + p`, 
 | `scripts/ui-options.sh` | Shared preflight and runtime fzf options/bindings |
 | `scripts/doctor` | CLI and contextual-popup diagnostics |
 | `scripts/sidebar-action` | Dispatch view-specific focus, buffer, process, and action-menu operations |
-| `scripts/preview-mode` | Cycle docked preview drawer mode (`Terminal preview`, `Agent inspector`, `Agent list`) |
+| `scripts/preview-mode` | Cycle docked preview drawer mode (`Terminal preview`, `Agent inspector`, `Agent list`, and conditional `SSH list`) |
 | `scripts/sidebar-preview` | Dispatch and row-budget object, process, pane, and buffer previews |
 | `scripts/agent-preview` (`scripts/codex-preview`) | Render the Agent inspector card and Agent list drawer |
+| `scripts/ssh-preview` | Render the host-grouped SSH list drawer across all sessions |
 | `scripts/pane-preview` | Capture recent shell rows or the active TUI screen without resizing |
 | `scripts/preview-popup` | Open an owner-targeted enlarged read-only snapshot |
 | `scripts/content-layout` | Cycle/apply content-only layouts with native fallback |

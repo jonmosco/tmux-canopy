@@ -159,7 +159,7 @@ function agent_filter_label(short,    label) {
 # Build visibility before folding. Counts and compact eligibility still use the
 # full content inventory; text constraints are literal, case-insensitive substrings.
 function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,previous,eff,label,window_needle,title_needle) {
-    if (filter != "session" && filter != "unread") filter="all"
+    if (filter != "session" && filter != "unread" && filter != "ssh") filter="all"
     window_needle=tolower(window_filter); title_needle=tolower(title_filter)
     filtered=(!switcher && (agent_view || filter != "all" || window_filter != "" || title_filter != ""))
     for (si=1;si<=ns;si++) {
@@ -175,6 +175,7 @@ function prepare_filter( si,s,wpos,w,key,ppos,p,keep,alert,first,previous,eff,la
                     p=panes[w,ppos]
                     keep=(agent_view ? agent_matches(p) : !filtered ||
                         ((title_filter == "" || index(tolower(title[p]),title_needle)) &&
+                        (filter != "ssh" || ssh_target[p] != "") &&
                         (filter != "unread" || (notices != "none" && (pa[p] || pb[p] || pz[p])))))
                     if (!keep) continue
                     visible_p[p]=1; shown_p[w]++
@@ -1500,7 +1501,7 @@ END {
         mode_color=(del != "" && move == "" && link == "" ? attention : accent)
         # Reserve fzf's pointer gutter and keep operation warnings visible.
         available=width-2
-        filter_label=(filter == "session" ? "Session" : filter == "unread" ? "Unread" : "All")
+        filter_label=(filter == "session" ? "Session" : filter == "unread" ? "Unread" : filter == "ssh" ? "SSH" : "All")
         if (window_filter != "") filter_label=filter_label "+W"
         if (title_filter != "") filter_label=filter_label "+T"
         if (appearance == "quiet") {

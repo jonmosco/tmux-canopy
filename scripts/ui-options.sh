@@ -36,7 +36,9 @@ sidebar_ui_options() {
     tmux display-message -p "${pane_flag[@]}" \
       "#{@tmux-canopy-preview}|#{@tmux-canopy-preview-height}|#{@tmux-canopy-selection-style}|#{pane_height}|#{@tmux_canopy_appearance}|#{@tmux_canopy_preview_mode}|$agents_format|#{@tmux_canopy_icon_theme}" 2>/dev/null || true
   )
-  if [[ "$agents_enabled" == on ]]; then
+  if canopy_preview_is_ssh_list "$inspector_mode"; then
+    preview_label=' SSH list '
+  elif [[ "$agents_enabled" == on ]]; then
     if canopy_preview_is_inspector "$inspector_mode"; then
       preview_label=' Agent inspector '
     elif canopy_preview_is_agent_list "$inspector_mode"; then

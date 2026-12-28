@@ -28,7 +28,10 @@ render() {
     agents_state=on
   fi
   if [[ "${TMUX_CANOPY_PREVIEW_EXPANDED:-0}" != 1 ]]; then
-    if [[ "$agents_state" == on ]] && canopy_preview_is_inspector "$mode"; then
+    if canopy_preview_is_ssh_list "$mode"; then
+      "$SCRIPT_DIR/ssh-preview" "$token"
+      return
+    elif [[ "$agents_state" == on ]] && canopy_preview_is_inspector "$mode"; then
       case "$token" in P:*|Q:*|X:*|W:*) "$SCRIPT_DIR/agent-preview" "$token"; return ;; esac
     elif [[ "$agents_state" == on ]] && canopy_preview_is_agent_list "$mode"; then
       "$SCRIPT_DIR/agent-preview" --list "$token"

@@ -337,6 +337,100 @@ def test_live_tmux(bash_bin):
             reconnected = rows()
             assert '⇄ prod-replica' in reconnected[f'P:{ssh_mixed}'] and 'staging-db' not in reconnected[f'P:{ssh_mixed}']
             print('ok - SSH target refreshes when a pane reconnects to another host')
+
+            # 7. Tree SSH filter (F -> ssh / @tmux-canopy-filter ssh) keeps only SSH panes and parents.
+            local_only = tm('new-session', '-d', '-s', 'docs', '-n', 'notes',
+                            '-x', '120', '-y', '35', '-c', str(repo),
+                            '-P', '-F', '#{pane_id}', 'sleep 600')
+            docs_sess = sess_key(local_only)
+            assert docs_sess in rows()
+            run('tree-filter', 'ssh')
+            filtered = rows(TMUX_CANOPY_HEADER='1')
+            assert 'Tree · SSH' in filtered['H:'], filtered
+            assert docs_sess not in filtered, filtered
+            assert f'P:{local_mixed}' not in filtered and f'P:{ssh_mixed}' in filtered, filtered
+            assert api_win in filtered and web_win in filtered, filtered
+            mixed_sid = tm('display-message', '-p', '-t', ssh_mixed, '#{session_id}')
+            assert run('tree-source', '--focus-target', mixed_win) == f'P:{ssh_mixed}\t{mixed_sid}\n'
+            assert run('tree-source', '--focus-target', docs_sess) == ''
+            run('tree-filter', 'clear')
+            assert docs_sess in rows()
+            print('ok - SSH tree filter isolates active SSH panes and resolves parent focus targets')
+
+            # 8. Host-grouped SSH list drawer and conditional preview-mode (i) cycling.
+            sidebar = tm('split-window', '-d', '-h', '-b', '-l', '42', '-t', api,
+                         '-P', '-F', '#{pane_id}', 'sleep 600')
+            tm('set-option', '-p', '-t', sidebar, '@tmux_canopy', '1')
+            tm('set-option', '-p', '-t', sidebar, '@tmux_canopy_target', api)
+            tm('set-option', '-p', '-t', ssh_mixed, '@tmux_canopy_notice_pane_bell', '1')
+            sidebar_env = {'TMUX_PANE': sidebar}
+
+            # With agent mode off and SSH panes open, i toggles Terminal preview <-> SSH list.
+            tm('set-option', '-g', '@tmux-canopy-agents', 'off')
+            fzf_action = run('preview-mode', '--fzf', **sidebar_env)
+            assert 'change-preview-label( SSH list )' in fzf_action, fzf_action
+            assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == 'ssh'
+
+            ps_log.write_text('')
+            drawer = strip_ansi(run('sidebar-preview', f'P:{api}',
+                                    FZF_PREVIEW_LINES='12', FZF_PREVIEW_COLUMNS='60', **sidebar_env))
+            assert ps_log.read_text() == '', f'expected zero ps forks on warm SSH drawer, got {ps_log.read_text()!r}'
+            d_lines = drawer.splitlines()
+            assert '3 SSH panes · 2 hosts · 1 unread' in d_lines[0], d_lines
+            # Unread bell host sorts ahead of active host; deploy@prod-api groups both ops windows.
+            prod_rep_idx = next(i for i, line in enumerate(d_lines) if '⇄ prod-replica' in line)
+            prod_api_idx = next(i for i, line in enumerate(d_lines) if '⇄ deploy@prod-api (2)' in line)
+            assert prod_rep_idx < prod_api_idx, d_lines
+            assert any('mixed:0.0 work' in line and line.rstrip().endswith('⍾') for line in d_lines), d_lines
+            assert any('● ops:0 api  /srv/payments' in line for line in d_lines), d_lines
+            assert any('  ops:1 web  ~' in line for line in d_lines), d_lines
+
+            # Row and column budgets hold across tiny heights, overflow, and ASCII icons.
+            for height in (1, 2, 4, 5, 12):
+                clipped = strip_ansi(run('sidebar-preview', f'P:{api}',
+                                         FZF_PREVIEW_LINES=str(height), FZF_PREVIEW_COLUMNS='26',
+                                         **sidebar_env)).splitlines()
+                assert 0 < len(clipped) <= height, (height, clipped)
+                assert all(len(line) <= 26 for line in clipped), (height, clipped)
+            short_drawer = strip_ansi(run('sidebar-preview', f'P:{api}',
+                                          FZF_PREVIEW_LINES='4', FZF_PREVIEW_COLUMNS='60',
+                                          **sidebar_env)).splitlines()
+            assert len(short_drawer) == 4 and short_drawer[-1].strip() == '… +2 more', short_drawer
+
+            tm('set-option', '-g', '@tmux_canopy_icon_theme', 'ascii')
+            ascii_drawer = strip_ansi(run('sidebar-preview', f'P:{api}',
+                                          FZF_PREVIEW_LINES='12', FZF_PREVIEW_COLUMNS='60', **sidebar_env))
+            assert '[ssh:deploy@prod-api] (2)' in ascii_drawer and '> ops:0 api' in ascii_drawer, ascii_drawer
+            tm('set-option', '-g', '@tmux_canopy_icon_theme', 'unicode')
+
+            # Second press with agent mode off returns to Terminal preview.
+            fzf_back = run('preview-mode', '--fzf', **sidebar_env)
+            assert 'change-preview-label( Terminal preview )' in fzf_back, fzf_back
+            assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == 'terminal'
+
+            # With agent mode on and SSH panes open, i cycles terminal -> agent -> agents -> ssh -> terminal.
+            tm('set-option', '-g', '@tmux-canopy-agents', 'on')
+            expected_cycle = ('agent', 'agents', 'ssh', 'terminal')
+            for expected_mode in expected_cycle:
+                run('preview-mode', **sidebar_env)
+                assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == expected_mode
+
+            # Once all SSH panes exit, SSH list reports empty cleanly and leaves the i cycle.
+            tm('set-option', '-pq', '-t', sidebar, '@tmux_canopy_preview_mode', 'ssh')
+            for ssh_pane in (api, web, ssh_mixed):
+                tm('respawn-pane', '-k', '-t', ssh_pane, 'sleep 600')
+            empty_drawer = strip_ansi(run('sidebar-preview', f'P:{api}',
+                                          FZF_PREVIEW_LINES='6', FZF_PREVIEW_COLUMNS='60', **sidebar_env))
+            assert 'No active SSH sessions across panes.' in empty_drawer, empty_drawer
+            run('preview-mode', **sidebar_env)
+            assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == 'terminal'
+            for expected_mode in ('agent', 'agents', 'terminal'):
+                run('preview-mode', **sidebar_env)
+                assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == expected_mode
+            tm('set-option', '-g', '@tmux-canopy-agents', 'off')
+            run('preview-mode', **sidebar_env)
+            assert tm('show-option', '-pqv', '-t', sidebar, '@tmux_canopy_preview_mode') == 'terminal'
+            print('ok - host-grouped SSH list drawer and conditional i cycling work with and without agent mode')
         finally:
             sp.run([tmux, '-L', socket, 'kill-server'], env=env, capture_output=True)
 

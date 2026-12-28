@@ -101,9 +101,14 @@ case "$action" in
     mode="$(field_value FILTER @tmux-canopy-filter)"
     window="$(field_value FILTER_WINDOW @tmux-canopy-filter-window)"
     title="$(field_value FILTER_TITLE @tmux-canopy-filter-title)"
-    [[ "$mode" == session || "$mode" == unread ]] || mode=all
-    all_label='All sessions'; session_label='Current session'; unread_label='Unread'
-    case "$mode" in all) all_label="* $all_label" ;; session) session_label="* $session_label" ;; unread) unread_label="* $unread_label" ;; esac
+    [[ "$mode" == session || "$mode" == unread || "$mode" == ssh ]] || mode=all
+    all_label='All sessions'; session_label='Current session'; unread_label='Unread'; ssh_label='SSH sessions'
+    case "$mode" in
+      all) all_label="* $all_label" ;;
+      session) session_label="* $session_label" ;;
+      unread) unread_label="* $unread_label" ;;
+      ssh) ssh_label="* $ssh_label" ;;
+    esac
     window="${window//[[:cntrl:]]/ }"; title="${title//[[:cntrl:]]/ }"
     window="${window:0:50}"; title="${title:0:50}"
     # Menu labels are tmux formats: escape user-supplied # before display.
@@ -112,6 +117,7 @@ case "$action" in
       "$all_label" a "$(menu_command all)" \
       "$session_label" s "$(menu_command session)" \
       "$unread_label" u "$(menu_command unread)" \
+      "$ssh_label" h "$(menu_command ssh)" \
       "Window contains: ${window:-any}" w "$(menu_command window)" \
       "Pane title contains: ${title:-any}" t "$(menu_command title)" \
       'Clear all filters' c "$(menu_command clear)" \
@@ -119,7 +125,7 @@ case "$action" in
       'Cancel' q ''
     exit 0
     ;;
-  all|session|unread) set_field FILTER "$action" || exit 1 ;;
+  all|session|unread|ssh) set_field FILTER "$action" || exit 1 ;;
   window) prompt_field FILTER_WINDOW @tmux-canopy-filter-window 'Window name contains (empty clears):' ;;
   title) prompt_field FILTER_TITLE @tmux-canopy-filter-title 'Pane title contains (empty clears):' ;;
   set-window) set_field FILTER_WINDOW "${2:-}" || exit 1 ;;

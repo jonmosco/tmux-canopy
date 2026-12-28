@@ -58,7 +58,7 @@ context_help_records() {
       key 'Enter' 'Focus the selected agent pane'
       key 'n' 'Jump to the longest-waiting agent needing input'
       key '>' 'Reply or send a line to the selected pane'
-      key 'i' 'Cycle drawer: Terminal preview, Agent inspector, or Agent list'
+      key 'i' 'Cycle drawer: Terminal preview, Agent inspector, Agent list (and SSH list when SSH panes are open)'
       key 'F / Ctrl-f' 'Filter agents by status and repository'
       key 'a' 'Open pane actions'
       ;;
@@ -130,7 +130,7 @@ help_records() {
   note 'Use / to filter this view or Ctrl-g to search every session, window, and pane. Press ? for help or g for the legend; q/Esc closes either overlay.'
 
   note 'Text-filter prompts use tmux prompt keys; Ctrl-c cancels.'
-  note 'Tree filters combine with search and preserve folds. +W/+T in the header means a window-name/pane-title rule; F shows the values. Clear all filters restores everything. Ctrl-g always searches all targets.'
+  note 'Tree filters (F: All, Current session, Unread, or SSH sessions) combine with search and preserve folds. +W/+T in the header means a window-name/pane-title rule; F shows the values. Clear all filters restores everything. Ctrl-g always searches all targets.'
 
   section 'Views and previews'
   key '1' 'Tree: sessions, windows and panes'
@@ -143,7 +143,11 @@ help_records() {
   key 'Ctrl-o' 'Move selection back to the current pane or visible parent'
   [[ "$agents_enabled" != on ]] || key 'n' 'Jump to the longest-waiting agent needing input, across all sessions and windows'
   key 'p' 'Show or hide the preview drawer'
-  [[ "$agents_enabled" != on ]] || key 'i' 'Cycle Terminal preview / Agent inspector / Agent list; the drawer border names the mode'
+  if [[ "$agents_enabled" == on ]]; then
+    key 'i' 'Cycle Terminal preview / Agent inspector / Agent list (and SSH list when SSH panes are open)'
+  else
+    key 'i' 'Toggle drawer between Terminal preview and SSH list when SSH panes are open'
+  fi
   key 'Shift-p' 'Open a larger preview; q closes, arrows scroll'
   note 'p changes only drawer visibility, not its mode. Close and reopen the sidebar after upgrading to activate new bindings.'
   note 'All drawer modes share a native sharp frame and fixed geometry, with a scrollbar but no scroll-position counter covering the heading.'
