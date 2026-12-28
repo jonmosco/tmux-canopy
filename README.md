@@ -47,7 +47,7 @@ Reload that file with `tmux source-file` followed by its path, then press `prefi
 
 ### First steps
 
-Move the highlight with `j` / `k` or the arrow keys. The green dot stays on your active pane while you browse. Press `p` to preview the highlighted pane, `Enter` to focus it, and `prefix + Alt-t` to return to the sidebar.
+Move the highlight with `j` / `k` or the arrow keys. The green dot marks your active pane, and the highlight follows it until you browse away. Press `p` to preview the highlighted pane, `Enter` to focus it, and `prefix + Alt-t` to return to the sidebar.
 
 If Canopy doesn't open, run `~/.tmux/plugins/tmux-canopy/canopy doctor` to check dependencies, bindings, and hooks. [Troubleshooting](docs/reference.md#failure-diagnostics-and-launch-behavior)
 

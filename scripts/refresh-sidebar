@@ -23,12 +23,12 @@ key=$CANOPY_KEY
 guard="@tmux_canopy_transition_$key"
 
 snapshot() {
-  local kind a b c d e f g h j
+  local kind a b c d e f g h j k
   sidebar='' current='' session='' window='' location='' target='' valid='' guarded=''
-  returned=''
+  returned='' stored='' state_path=''
   local saved='' saved_session='' last=''
   local -A windows=() internal=() last_panes=()
-  while IFS='|' read -r kind a b c d e f g h j; do
+  while IFS='|' read -r kind a b c d e f g h j k; do
     case "$kind" in
       C)
         if [[ "$a" == "$client" ]]; then
@@ -42,12 +42,12 @@ snapshot() {
         if [[ "$c" != 1 && "$d" != 1 && "$f" == 1 ]]; then last_panes["$b"]="$a"; fi
         if [[ "$c" == 1 && "$e" == "$client" ]]; then
           sidebar="$a"; saved="$g"; saved_session="$h"
-          pending="$j"
+          pending="$j"; state_path="$k"
         fi
         ;;
     esac
   done < <(tmux list-clients -F "C|#{client_tty}|#{session_id}|#{window_id}|#{pane_id}|#{$guard}" \; \
-    list-panes -a -F 'P|#{pane_id}|#{window_id}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_client}|#{pane_last}|#{@tmux_canopy_target}|#{@tmux_canopy_target_session}|#{@tmux_canopy_focus_pending}' 2>/dev/null)
+    list-panes -a -F 'P|#{pane_id}|#{window_id}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_client}|#{pane_last}|#{@tmux_canopy_target}|#{@tmux_canopy_target_session}|#{@tmux_canopy_focus_pending}|#{@tmux_canopy_state}' 2>/dev/null)
   _snapshot_resolve
 }
 
@@ -78,18 +78,19 @@ _snapshot_resolve() {
 
 worker_snapshot() {
   sidebar='' current='' session='' window='' location='' target='' valid='' guarded=''
-  returned=''
-  local kind a b c d e f
+  returned='' stored='' state_path=''
+  local kind a b c d e f g
   local p_canopy='' p_slot=''
-  while IFS='|' read -r kind a b c d e f; do
+  while IFS='|' read -r kind a b c d e f g; do
     case "$kind" in
       C) session="$a"; window="$b"; current="$c"; guarded="$d" ;;
       S) [[ "$a" == "$expected_sidebar" && "$b" == 1 && "$c" == "$client" ]] || return 1
-         sidebar="$expected_sidebar"; saved="$d"; saved_session="$e"; pending="$f" ;;
+         sidebar="$expected_sidebar"; saved="$d"; saved_session="$e"; pending="$f"
+         state_path="$g" ;;
       P) p_canopy="$a"; p_slot="$b" ;;
     esac
   done < <(tmux display-message -c "$client" -p "C|#{session_id}|#{window_id}|#{pane_id}|#{$guard}" \; \
-    display-message -p -t "$expected_sidebar" "S|#{pane_id}|#{@tmux_canopy}|#{@tmux_canopy_client}|#{@tmux_canopy_target}|#{@tmux_canopy_target_session}|#{@tmux_canopy_focus_pending}" \; \
+    display-message -p -t "$expected_sidebar" "S|#{pane_id}|#{@tmux_canopy}|#{@tmux_canopy_client}|#{@tmux_canopy_target}|#{@tmux_canopy_target_session}|#{@tmux_canopy_focus_pending}|#{@tmux_canopy_state}" \; \
     display-message -c "$client" -p "P|#{@tmux_canopy}|#{@tmux_canopy_slot}" 2>/dev/null)
   [[ -n "$sidebar" && -n "$current" ]] || return 1
   if [[ "$current" == "$sidebar" ]]; then
@@ -120,6 +121,15 @@ release() {
     "set-option -pu -t $expected_sidebar @tmux_canopy_focus_pending ; set-option -pu -t $expected_sidebar @tmux_canopy_focus_deadline" 2>/dev/null || true
 }
 
+# The sidebar's fzf focus binding records 1 while the selected row is the live
+# content row it last rendered, and 0 once the user browses elsewhere.
+pointer_follows() {
+  local follow=''
+  [[ -n "$state_path" && -r "${state_path}.pointer" ]] || return 1
+  IFS= read -r follow < "${state_path}.pointer" || true
+  [[ "$follow" == 1 ]]
+}
+
 if [[ "$mode" == worker ]]; then
   [[ "$expected_sidebar" =~ ^%[0-9]+$ && "$token" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
   trap release EXIT
@@ -136,13 +146,13 @@ if [[ "$mode" == worker ]]; then
       previous="$location"
       continue
     fi
-    # Pane focus moves the green ● (target + reload) but not the browse
-    # pointer or inspector once a location has been published: those follow
-    # sidebar selection until Ctrl-o or a deliberate return to the sidebar.
-    # The first publish (empty focus_location) still jumps with C-o so a
-    # freshly opened sidebar lands on the live content row.
+    # Move the pointer with the green ● while it still marks the previous live
+    # row; deliberate browsing elsewhere keeps the pointer and inspector put
+    # until Ctrl-o or a return to the sidebar. The first publish (empty
+    # focus_location) jumps with C-o so a freshly opened sidebar lands on the
+    # live content row.
     stored="$(tmux show-option -pqv -t "$sidebar" @tmux_canopy_focus_location 2>/dev/null || true)"
-    if [[ -z $stored ]]; then
+    if [[ -z $stored ]] || pointer_follows; then
       jump=C-o
     else
       jump=C-r
@@ -215,7 +225,8 @@ worker="run-shell -b $(tmux_quote "$(tmux_shell "$SCRIPT_DIR/refresh-sidebar" wo
 # the worker: navigation sends its own C-o, and a C-r here would start a newer
 # render that discards that jump. A first publish matches nothing, for the same
 # reason.
-leading="set-option -p -t $sidebar @tmux_canopy_focus_location '$location' ; send-keys -t $sidebar C-r"
+if pointer_follows; then leading_jump=C-o; else leading_jump=C-r; fi
+leading="set-option -p -t $sidebar @tmux_canopy_focus_location '$location' ; send-keys -t $sidebar $leading_jump"
 claim="set-option -p -t $sidebar @tmux_canopy_focus_pending '$token' ; set-option -p -t $sidebar @tmux_canopy_focus_deadline '$((now+3))' ; if-shell -F -t $sidebar '#{m:$session|$window|*,#{@tmux_canopy_focus_location}}' $(tmux_quote "$leading") ; $worker"
 commands+="if-shell -F -t $sidebar '#{&&:$changed,$expired}' $(tmux_quote "$claim")"
 commit "#{!=:#{$guard},1}" "$commands"

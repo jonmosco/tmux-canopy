@@ -125,7 +125,7 @@ help_records() {
   key 'Ctrl-r' 'Refresh; retry if data is unavailable'
   key 'Ctrl-h / Ctrl-l' 'In a dock, focus the left / right pane; Ctrl-h is Backspace while searching'
   key 'Ctrl-j / Ctrl-k' 'Move the selection down / up'
-  note 'The green dot shows the active location. The highlighted row is your selection; pane focus alone does not move it (Ctrl-o or returning to the sidebar does).'
+  note 'The green dot shows the active location. The highlighted row follows focus until you browse away; Ctrl-o or returning to the sidebar moves it back and resumes following.'
   note 'First time here? j/k browses; Enter focuses the selected pane. prefix + Alt-t returns to the sidebar or previous pane; prefix + T closes the sidebar. The focus key is configurable.'
   note 'Use / to filter this view or Ctrl-g to search every session, window, and pane. Press ? for help or g for the legend; q/Esc closes either overlay.'
 
@@ -225,7 +225,7 @@ help_records() {
   note 'Toggle branch labels or quiet directory details anywhere with prefix-: canopy-branch or canopy-directory.'
   note 'Set @tmux-canopy-compact-single-panes on to combine each single-pane window into one row. Window actions stay available; Enter focuses its sole content pane. On by default in quiet; set off to keep pane rows.'
   note 'Press Shift-a to show or hide agent mode. @tmux-canopy-agents on is only the default for clients that have not chosen. Integrations stay installed either way.'
-  note 'One green dot marks the active pane; bold parents show its session and window. The selected row has its own highlight and drives the inspector. Switching panes updates the dot without moving that selection.'
+  note 'One green dot marks the active pane; bold parents show its session and window. The selected row has its own highlight and drives the inspector. Switching panes moves that selection while it is on the live row; after you browse elsewhere, the dot moves alone.'
   note 'Set @tmux-canopy-theme to ansi (inherits tmux styles), a built-in preset (catppuccin-mocha, catppuccin-latte, tokyo-night, dracula, nord, gruvbox-dark, github-dark, rose-pine, ...), fixed, or mono. Override individual roles and components with @tmux-canopy-color-<role> (accent, active, attention, error, muted, fg, border, selection, sidebar/header/footer/preview backgrounds, path, guide, folder, session, icon-*), or @tmux-canopy-selection-background; reopen after changing theme options.'
   note 'When the last content pane exits, tmux chooses the next window. Retained dead panes still count as content.'
 }

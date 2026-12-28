@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The selection pointer now follows native tmux pane, window, and session switches while it is on the previously live row, matching the green `●`. The sidebar's fzf tracks whether the selected row is the live row from the last render, and the debounced refresh jumps with `Ctrl-o` only in that state; browsing another row still leaves the pointer and inspector put until you press `Ctrl-o` or return to the sidebar. `tests/focus.py` covers native pane and window switches while following and while browsed away.
 - Popup mode keeps collapsed branches when reopened. `scripts/sidebar` cached keys named `FOLD`, but folds are stored under their session, window, and directory tokens, so every popup reopened with the tree fully expanded. The cache now keeps those tokens, writes them in-shell with private permissions, and guards ownership so a prior popup dismissed with `display-popup -C` cannot overwrite a newer popup's cache on late exit; `tests/popup.py` covers the fold cache and mode.
 - Pressing `4` while agent mode is off now says that `A` enables it instead of leaving the view unchanged with no feedback. `tests/view_headers.py` covers the message.
 - Record session visits on tmux 3.7c so previous-session navigation and recent sessions work for each attached client.

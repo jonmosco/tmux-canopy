@@ -249,10 +249,13 @@ function row(token, value, identity, active_row) {
         row_count++
         if (identity == ("P:" current_p ":" current_s) || active_row) {
             focus_target = row_count
+            focus_identity = identity
         } else if (!focus_target && (identity == ("W:" current_w ":" current_s))) {
             focus_window_target = row_count
+            focus_window_identity = identity
         } else if (!focus_target && !focus_window_target && (identity == ("S:" current_s))) {
             focus_session_target = row_count
+            focus_session_identity = identity
         }
     }
     if (stable) printf "%s\t%s\t%s", token, value, identity
@@ -1685,11 +1688,22 @@ END {
         }
     }
     best_focus = (focus_target ? focus_target : (focus_window_target ? focus_window_target : focus_session_target))
+    best_identity = (focus_target ? focus_identity : (focus_window_target ? focus_window_identity : focus_session_identity))
     state_file = ENVIRON["TMUX_CANOPY_STATE"]
-    if (state_file != "" && state_file != "/dev/null" && best_focus > 0) {
-        pos_file = state_file ".pos"
-        print best_focus > pos_file
-        close(pos_file)
+    if (state_file != "" && state_file != "/dev/null") {
+        if (best_focus > 0) {
+            pos_file = state_file ".pos"
+            print best_focus > pos_file
+            close(pos_file)
+        }
+        # The live row identity decides whether a focus change should carry the
+        # pointer: it may be W/S for compact single-pane or folded rows.
+        if (!switcher) {
+            focus_file = state_file ".focus"
+            if (best_focus > 0) print best_identity > focus_file
+            else print "" > focus_file
+            close(focus_file)
+        }
     }
 }
 

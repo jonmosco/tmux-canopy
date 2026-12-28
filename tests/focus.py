@@ -237,6 +237,36 @@ def main():
             assert probe(sidebar) == browsed, 'a pane burst must not move the browse pointer'
             print('ok - rapid real pane switches repaint at most twice, keep the browse pointer and end on the settled target')
 
+            # Once the pointer is back on the live row, native pane and window
+            # switches carry it along with ●. Browsing away stops following.
+            tm('send-keys', '-t', sidebar, 'C-o')
+            wait(lambda: probe(sidebar).startswith('P:' + pane_a + '|'), 'pointer returns to live row')
+            os.write(master, b'\x1b[17~')
+            wait(lambda: location(sidebar) == f'{session}|{wa}|{peer}', 'native pane focus before follow')
+            wait(lambda: probe(sidebar).startswith('P:' + peer + '|'), 'pointer follows native pane switch')
+            os.write(master, b'\x1b[15~')
+            wait(lambda: location(sidebar) == f'{session}|{wa}|{pane_a}', 'native pane return before window follow')
+            wait(lambda: probe(sidebar).startswith('P:' + pane_a + '|'), 'pointer follows native pane return')
+            os.write(master, b'\x1b[18~')
+            wait(lambda: location(sidebar) == f'{session}|{wb}|{pane_b}', 'native window focus before follow')
+            wait(lambda: probe(sidebar).startswith('P:' + pane_b + '|'), 'pointer follows native window switch')
+            os.write(master, b'\x1b[19~')
+            wait(lambda: location(sidebar) == f'{session}|{wa}|{pane_a}', 'native window return before follow')
+            wait(lambda: probe(sidebar).startswith('P:' + pane_a + '|'), 'pointer follows native window return')
+            print('ok - native pane and window switches move a following pointer')
+            tm('send-keys', '-t', sidebar, 'M-a')
+            wait(lambda: probe(sidebar).startswith('P:' + last + '|'), 'browse away before window switch')
+            browsed = probe(sidebar)
+            os.write(master, b'\x1b[18~')
+            wait(lambda: location(sidebar) == f'{session}|{wb}|{pane_b}', 'native window focus with browsed pointer')
+            time.sleep(.3)
+            assert probe(sidebar) == browsed, 'window focus must keep a browsed pointer'
+            os.write(master, b'\x1b[19~')
+            wait(lambda: location(sidebar) == f'{session}|{wa}|{pane_a}', 'native window return with browsed pointer')
+            time.sleep(.2)
+            assert probe(sidebar) == browsed, 'window focus must keep a browsed pointer'
+            print('ok - native window switches keep a deliberately browsed pointer')
+
             # Collapse the active window in the *actual* UI state file.
             # Use the existing window row and h, not a filesystem side channel.
             tm('send-keys', '-t', sidebar, 'Home')

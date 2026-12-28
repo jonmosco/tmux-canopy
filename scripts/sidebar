@@ -30,6 +30,10 @@ STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/tmux-canopy.XXXXXX" 2>/dev/null)" || {
   exit 1
 }
 export TMUX_CANOPY_STATE="$STATE_FILE"
+# Let the focus refresh read the pointer-follow flag written by this fzf.
+if [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]]; then
+  tmux set-option -p -t "$TMUX_PANE" @tmux_canopy_state "$STATE_FILE" 2>/dev/null || true
+fi
 
 POPUP_CACHE=''
 POPUP_OWNER=''
@@ -73,6 +77,9 @@ cleanup() {
     fi
   fi
   rm -f -- "${STATE_FILE}"*
+  if [[ "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]]; then
+    tmux set-option -pu -t "$TMUX_PANE" @tmux_canopy_state 2>/dev/null || true
+  fi
   clear_sidebar_cache "$owner"
   if [[ "${TMUX_CANOPY_TRANSITION:-move}" == slot && "${TMUX_CANOPY_POPUP:-0}" != 1 ]]; then
     cleanup_slots_if_no_sidebars "${TMUX_PANE:-}"

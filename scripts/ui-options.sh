@@ -109,6 +109,9 @@ sidebar_ui_options() {
   # The footer sidebar-source stored for this load, or a search hint while
   # searching, so a refresh during a search keeps the hint.
   local footer_read='[ -n "$TMUX_CANOPY_STATE" ] || exit 0; f=; if [ -e "$TMUX_CANOPY_STATE.search" ]; then f="Esc clear   Enter focus"; elif [ -r "$TMUX_CANOPY_STATE.footer" ]; then IFS= read -r f < "$TMUX_CANOPY_STATE.footer"; fi'
+  # Remember whether the selected row is the live content row. A focus change
+  # jumps the pointer only while this stays 1; browsing elsewhere sets it to 0.
+  local pointer_state='[ -n "$TMUX_CANOPY_STATE" ] || exit 0; p={3}; l=""; [ ! -r "$TMUX_CANOPY_STATE.focus" ] || IFS= read -r l < "$TMUX_CANOPY_STATE.focus"; if [ -n "$p" ] && [ "$p" = "$l" ]; then printf 1 > "$TMUX_CANOPY_STATE.pointer"; else printf 0 > "$TMUX_CANOPY_STATE.pointer"; fi'
   local footer_cmd="$footer_read"'; printf "change-footer:%s" "$f"'
   # Footer text is generated actions; the header may contain a user path, so
   # emit it last with fzf's literal, rest-of-action delimiter.
@@ -138,6 +141,7 @@ sidebar_ui_options() {
     --bind='scroll-up:offset-up,scroll-down:offset-down' --scroll-off=1
     --bind="ctrl-g:execute-silent($switcher_cmd $detach)"
     --bind="ctrl-o:bg-transform($jump_cmd)"
+    --bind="focus:transform($pointer_state)"
     --bind="F:execute-silent($filter_cmd $detach)"
     --bind="ctrl-f:execute-silent($filter_cmd $detach)"
     # Explicit header text avoids reload-sync's stale input-header state and
