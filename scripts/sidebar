@@ -8,6 +8,7 @@ case "${BASH_SOURCE[0]}" in
 esac
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib.sh"
+canopy_sidebar_terminal
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/ui-options.sh"
 
@@ -93,7 +94,6 @@ rm -f -- "${STATE_FILE}.ready" "${STATE_FILE}.search"
 if ! grep -q '^FOOTER' "$STATE_FILE" 2>/dev/null; then
   [[ "$(tmux show-option -gqv @tmux-canopy-footer 2>/dev/null)" != off ]] || printf 'FOOTER\toff\n' >> "$STATE_FILE"
 fi
-stty -echo -icanon -ixon min 1 time 0 status undef discard undef 2>/dev/null || stty -echo -icanon -ixon min 1 time 0 2>/dev/null || true
 # Sample tmux styles once for this fzf lifetime; Ctrl-r keeps the same palette.
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/theme-lib.sh"

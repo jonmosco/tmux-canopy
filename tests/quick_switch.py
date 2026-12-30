@@ -11,7 +11,7 @@ import tempfile
 import termios
 import threading
 import time
-from support import install_fzf_probe
+from support import TerminalAnswers, install_fzf_probe
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,10 +98,12 @@ def main():
                                stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
             os.close(slave)
 
+            answers = TerminalAnswers(master)
+
             def drain():
                 try:
-                    while os.read(master, 65536):
-                        pass
+                    while data := os.read(master, 65536):
+                        answers.feed(data)
                 except OSError:
                     pass
             threading.Thread(target=drain, daemon=True).start()
@@ -189,6 +191,10 @@ def main():
             tm('rename-session', '-t', sid, 'renamed')
             wait(lambda: display(sidebar, '#{@tmux_canopy_focus_location}').startswith(third + '|')
                  and not display(sidebar, '#{@tmux_canopy_focus_pending}'), 'dock follows native session switch')
+            # Publishing focus queues a reload. Wait for the renamed row to
+            # reach fzf before sending Ctrl-g, which a reload can swallow.
+            wait(lambda: 'renamed' in tm('capture-pane', '-p', '-t', sidebar),
+                 'renamed session rendered')
             probe()
             open_switch()
             assert probe(True)[0] == f'S:{first_sid}', 'previous session first'

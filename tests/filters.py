@@ -117,9 +117,9 @@ def agent_snapshots():
             if index==6: pane[21]='1' # stale
             data.extend([pane,['A',f'%{index}','claude'],['R',f'%{index}','/work/Canopy' if index<3 else '/other/project']])
             if index!=5: data.append(['V',f'%{index}'])
-        def render(saved='',agents=True,needs=False,target=''):
+        def render(saved='',agents=True,needs=False,target='',layout='tree'):
             state.write_text(saved)
-            raw=sp.check_output(['awk','-v',f'agent_view={int(agents)}','-v','stable=1','-v','nul=1','-v','header=1','-v','now=1000','-f',str(ROOT/'lib/tree-render.awk'),str(state),'-'],
+            raw=sp.check_output(['awk','-v',f'agent_view={int(agents)}','-v',f'agent_layout={layout}','-v','stable=1','-v','nul=1','-v','header=1','-v','now=1000','-f',str(ROOT/'lib/tree-render.awk'),str(state),'-'],
                 input='\n'.join('\x1f'.join(row) for row in data)+'\n',text=True,
                 env=os.environ|{'TMUX_CANOPY_NEEDS_INPUT':'1' if needs else '', 'TMUX_CANOPY_FILTER_TARGET':target})
             return raw
@@ -129,6 +129,19 @@ def agent_snapshots():
             result=render(f'FILTER_AGENT_STATUS\t{mode}\n')
             assert panes(result)==['P:'+expected]*2,(mode,result)
         assert len(panes(render()))==14
+        for row in data:
+            if row[0]=='P':
+                row.extend(['']*(31-len(row)))
+                row[30]='1'
+        cards=render(layout='cards')
+        rows={r.split('\t')[2]:r.split('\t')[1] for r in cards.split('\0') if r.startswith('P:')}
+        assert len(rows)==14 and rows['P:%0:$0'].startswith('| ! >'), rows
+        assert rows['P:%1:$1'].splitlines()[0].endswith('16m'), rows
+        assert '[process]' in rows['P:%5:$0'] and '16m' not in rows['P:%5:$0']
+        assert 'stale' in rows['P:%6:$0'] and '16m' not in rows['P:%6:$0']
+        folded=render('W:@0:$0\n',layout='cards')
+        assert 'W:@0:$0' in folded and len(panes(folded))==7
+        assert panes(render('FILTER_AGENT_STATUS\tworking\n',layout='cards'))==['P:%1']*2
         assert render('FILTER_AGENT_STATUS\tworking\nW:@0:$0\n',target='W:@0:$0')=='P:%1\t$0\n'
         data[0][2]='none'
         assert not panes(render('FILTER_AGENT_STATUS\tcompleted\n'))
@@ -332,6 +345,21 @@ def live():
             menu('C-f',title=b'Agent filters');os.write(master,b'c')
             wait(lambda:'Claude Code' in screen() and '+R' not in screen(),'clear agent filters')
             assert tree_saved==[line for line in state.read_text().splitlines() if line.startswith(('FILTER\t','FILTER_WINDOW\t','FILTER_TITLE\t'))]
+            second=tm('new-window','-d','-t','two:','-P','-F','#{pane_id}',str(temp/'claude')+' 600')
+            wait(lambda:display(second,'#{pane_current_command}')=='claude','second agent running')
+            tm('set','-g','@tmux-canopy-agent-layout','cards')
+            tm('send-keys','-t',sidebar,'C-r')
+            wait(lambda:screen().count('Claude Code')==2 and '▌' in screen(),'two multiline cards')
+            for _ in range(3):
+                if probe()[0]=='P:'+second: break
+                tm('send-keys','-t',sidebar,'j')
+            picked=probe()
+            assert picked[0]=='P:'+second, (picked,screen())
+            tm('send-keys','-t',sidebar,'k')
+            assert probe()[0]=='P:'+other, screen()
+            tm('send-keys','-t',sidebar,'j','C-r')
+            assert probe()[0]=='P:'+second, screen()
+            print('ok - attached fzf moves by whole cards and preserves selection on refresh')
             tm('send-keys','-t',sidebar,'1')
             wait(lambda:'Tree' in screen(),'return to tree')
             print('ok - attached Agents filters, empty recovery, repository prompt/root matching and independent Tree state')

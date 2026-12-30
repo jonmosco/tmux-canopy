@@ -48,8 +48,10 @@ try:
         state = temp / 'state'
         state.touch()
         install_agent_fixture(temp / 'claude')
+        repo = temp / 'project'
+        repo.mkdir()
         agent = tm('-f', '/dev/null', 'new-session', '-d', '-s', 'work', '-n', 'agent', '-x', '120', '-y', '30',
-                   '-P', '-F', '#{pane_id}', str(temp / 'claude') + ' 600')
+                   '-c', str(repo), '-P', '-F', '#{pane_id}', str(temp / 'claude') + ' 600')
         tm('set-option', '-g', '@tmux-canopy-agents', 'on')
         tm('set-option', '-g', '@tmux_canopy_appearance', 'quiet')
         # A pane that records each line typed into it.
@@ -92,6 +94,34 @@ try:
         tm('set-option', '-g', '@tmux_canopy_appearance', 'quiet')
         assert len(lines(nul=False)) == 1, 'single-line rows carry no request line'
         print('ok - an agent waiting on you shows its command and request beneath its pane')
+
+        tm('set', '-g', '@tmux-canopy-agent-layout', 'cards')
+        tm('set', '-p', '-t', agent, '@tmux_canopy_agent_since', str(int(time.time()) - 185))
+        card = lines('--agents')
+        assert 'Claude Code' in card[0] and card[0].endswith('3m'), card
+        assert card[0].startswith('▌') and 'make test' in card[1], card
+        assert all(len(line) <= 39 for line in card), card
+        assert '▌' not in lines()[0] and len(lines('--agents', nul=False)) == 1
+        if shutil.which('git'):
+            def git(*args):
+                sp.run(['git', '-C', str(repo), *args], check=True, capture_output=True)
+            git('init', '-q')
+            git('symbolic-ref', 'HEAD', 'refs/heads/main')
+            (repo / 'demo').write_text('old\n')
+            git('add', 'demo')
+            git('-c', 'user.name=Canopy', '-c', 'user.email=test@example.org', 'commit', '--no-gpg-sign', '-qm', 'base')
+            (repo / 'demo').write_text('new\nline\n')
+            tm('set', '-g', '@tmux-canopy-git-context', 'branch')
+            card = lines('--agents')
+            assert 'main' in card[-1] and card[-1].endswith('+2 -1'), card
+            tm('set', '-gu', '@tmux-canopy-git-context')
+        tm('resize-pane', '-t', sidebar, '-x', '26')
+        narrow = lines('--agents')
+        assert len(narrow) == 2 and narrow[0].endswith('3m') and 'make test' in narrow[1], narrow
+        assert all(len(line) <= 23 for line in narrow), narrow
+        tm('resize-pane', '-t', sidebar, '-x', '42')
+        tm('set', '-gu', '@tmux-canopy-agent-layout')
+        print('ok - cards keep requests and state duration on one selectable pane in Agents only')
 
         # A generic summary adds nothing to the waiting glyph: the command alone.
         event(session | {'hook_event_name': 'PostToolUse', 'tool_name': 'Bash',
@@ -195,7 +225,7 @@ try:
         for view in ((), ('--agents',), ('--switcher',)):
             assert alias in lines(*view)[0], (view, lines(*view))
         assert 'Original title' in lines('--switcher')[0]
-        second_agent = tm('new-window', '-d', '-t', 'work:', '-n', 'peer', '-P', '-F', '#{pane_id}',
+        second_agent = tm('new-window', '-d', '-t', 'work:', '-n', 'peer', '-c', str(repo), '-P', '-F', '#{pane_id}',
                           str(temp / 'claude') + ' 600')
         event({'hook_event_name': 'SessionStart', 'session_id': 'peer', 'session_name': 'Fix layout'}, second_agent)
         assert tm('display-message', '-p', '-t', second_agent, '#{pane_current_path}') == tm(

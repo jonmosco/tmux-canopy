@@ -156,6 +156,22 @@ set -g @tmux-canopy-filter-title '' # e.g. orch:
 Reload configuration and press Ctrl-r to read changed defaults. A menu choice
 keeps precedence until **Use configured defaults** or the sidebar is reopened.
 
+### Agent cards
+
+The default Agents layout (`tree`) follows your tree appearance. To switch just Agents to cards, add these settings to your tmux configuration:
+
+```tmux
+set -g @tmux-canopy-agent-layout 'cards'
+# Optional branch and tracked line counts
+set -g @tmux-canopy-git-context 'branch'
+```
+
+After loading the settings, enable agent monitoring with `A` if needed and press `4`. Use `Ctrl-r` to refresh an open view. Session headings show the number of matching panes. Expanded windows give way to cards in tmux order. Each card, including its request and subagents, is one selectable pane. Press `j` or `k` to move, `Enter` to focus, `>` to reply, or `i` to inspect. Press `h` on a card to fold its window and `l` on the folded window to reopen it.
+
+The stripe and symbol show the agent state. The right edge shows elapsed time since the last verified state change, calculated on refresh. Stale and process-only entries have no timer. A task name takes precedence over the window name. A pending request is shown even when space is tight.
+
+At 30 columns or wider, the last detail line shows the tmux window and pane indexes, project or directory, and optional Git branch. Compact density skips this line. With Git context enabled, Canopy runs one read-only `git diff --numstat HEAD` per distinct worktree with hook reports per card refresh. The `+added -deleted` totals cover tracked changes against HEAD across that worktree, including staged edits. They exclude untracked files and cannot attribute changes to a particular agent. Clean worktrees omit the counts.
+
 ### Agent filters
 
 In Agents view (`4`), **F / Ctrl-f** opens a separate menu:

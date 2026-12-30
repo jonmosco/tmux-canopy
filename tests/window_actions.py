@@ -170,6 +170,32 @@ def main():
                  'edge claim released')
             assert tm('display-message', '-p', '-t', dock, '#{pane_width}') == '52'
             print('ok - a resize burst runs one claim-gated worker and settles on the final width')
+            # Deliver the last column after the worker sampled a stable
+            # width, while its claim still gates the after-resize hook.
+            wrapper = Path(directory) / 'tmux'
+            wrapper.write_text("""#!/bin/bash
+if [[ $1 == display-message && $* == *'#{pane_width}|#{@tmux_canopy_sync_pending}'* ]]; then
+    snapshot=$("$REAL_TMUX" "$@") || exit 1
+    if [[ -e "$SAMPLED" ]]; then
+        "$REAL_TMUX" resize-pane -t "$DOCK" -x 54 || exit 1
+    else
+        touch "$SAMPLED"
+    fi
+    printf '%s\\n' "$snapshot"
+    exit
+fi
+exec "$REAL_TMUX" "$@"
+""")
+            wrapper.chmod(0o755)
+            tm('set', '-p', '-t', dock, '@tmux_canopy_sync_pending', '12345')
+            tm('set', '-p', '-t', dock, '@tmux_canopy_sync_deadline', str(int(time.time()) + 30))
+            sp.run([str(ROOT / 'scripts/sync-width'), dock], check=True, timeout=10,
+                   env=script_env | {'PATH': directory + ':' + env['PATH'], 'DOCK': dock,
+                                     'REAL_TMUX': executable, 'SAMPLED': str(Path(directory) / 'sampled')})
+            assert tm('show-option', '-gqv', '@tmux_canopy_runtime_width') == '54'
+            assert not tm('show-option', '-pqv', '-t', dock, '@tmux_canopy_sync_pending')
+            print('ok - resize between the last sample and release is committed')
+
             marker = Path(directory) / 'launch result'
             tm('set', '-g', '@tmux-canopy-launcher-3', f"Test|pwd | cat > '{marker}'; sleep 30")
             script_env.update(TMUX_PANE=dock, TMUX_CANOPY_CLIENT=client)

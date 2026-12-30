@@ -13,6 +13,8 @@ import termios
 import threading
 import time
 
+from support import TerminalAnswers
+
 ROOT = Path(__file__).resolve().parents[1]
 GIT = shutil.which('git')
 
@@ -199,10 +201,12 @@ def main():
                                       env=client_env, start_new_session=True)
             os.close(slave)
 
+            answers = TerminalAnswers(master)
+
             def drain():
                 try:
-                    while os.read(master, 65536):
-                        pass
+                    while data := os.read(master, 65536):
+                        answers.feed(data)
                 except OSError:
                     pass
             threading.Thread(target=drain, daemon=True).start()

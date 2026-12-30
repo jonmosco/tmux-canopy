@@ -35,7 +35,7 @@ fi
 sessions="S${sep}#{session_id}${sep}${text_format}session_name}${sep}#{session_attached}${sep}${text_format}session_path}"
 windows="W${sep}#{session_id}${sep}#{window_id}${sep}#{window_index}${sep}${text_format}window_name}${sep}#{window_linked_sessions}${sep}#{synchronize-panes}${sep}#{@tmux_canopy_notice_activity}${sep}#{@tmux_canopy_notice_bell}${sep}#{@tmux_canopy_notice_silence}${sep}#{window_zoomed_flag}${sep}#{automatic-rename}"
 panes="P${sep}#{pane_id}${sep}#{window_id}${sep}#{pane_index}${sep}${text_format}pane_current_command}${sep}${text_format}pane_title}${sep}${text_format}pane_current_path}${sep}#{pane_dead}${sep}#{@tmux_canopy}${sep}#{@tmux_canopy_slot}${sep}#{@tmux_canopy_notice_pane_activity}${sep}#{@tmux_canopy_notice_pane_bell}${sep}#{@tmux_canopy_notice_pane_silence}${sep}#{@tmux_canopy_target}${sep}#{@tmux_canopy_target_session}${sep}#{pane_last}${sep}#{pane_pid}${sep}#{@tmux_canopy_agent_source}${sep}${text_format}@tmux_canopy_agent_session}${sep}#{@tmux_canopy_agent_pane_pid}${sep}#{@tmux_canopy_agent_status}${sep}#{@tmux_canopy_agent_updated}${sep}#{@tmux_canopy_agent_process_pid}${sep}${text_format}@tmux_canopy_agent_process_birth}${sep}${text_format}@tmux_canopy_agent_subagents}${sep}#{?window_zoomed_flag,#{pane_active},0}${sep}${text_format}@tmux_canopy_agent_summary}${sep}${text_format}@tmux_canopy_agent_command}"
-panes+="${sep}${text_format}@tmux_canopy_agent_alias}${sep}${text_format}@tmux_canopy_agent_title}"
+panes+="${sep}${text_format}@tmux_canopy_agent_alias}${sep}${text_format}@tmux_canopy_agent_title}${sep}#{@tmux_canopy_agent_since}"
 clients="C${sep}#{client_tty}${sep}#{session_id}${sep}#{window_id}${sep}#{pane_id}"
 if ! printf -v now '%(%s)T' -1 2>/dev/null || [[ -z "$now" ]]; then
   now="$(date +%s)"
@@ -45,12 +45,12 @@ fi
 snapshot="$(tmux display-message -p -t "${TMUX_PANE:-}" "$config" \; \
   list-sessions -F "$sessions" \; list-windows -a -F "$windows" \; \
   list-panes -a -F "$panes" \; list-clients -F "$clients" \; \
-  display-message -p -t "${TMUX_PANE:-}" "X${sep}#{@tmux-canopy-directory}${sep}#{@tmux-canopy-labels}${sep}#{automatic-rename-format}" 2>/dev/null)" || exit 1
+  display-message -p -t "${TMUX_PANE:-}" "X${sep}#{@tmux-canopy-directory}${sep}#{@tmux-canopy-labels}${sep}#{@tmux-canopy-agent-layout}${sep}#{automatic-rename-format}" 2>/dev/null)" || exit 1
 # The directory-details and labels settings ride along as a last line rather
 # than D fields, so the renderer's fixed D layout stays put.
-details_directory=on labels=tmux tmux_names=0
+details_directory=on labels=tmux tmux_names=0 agent_layout=tree
 if [[ "$snapshot" == *$'\n'"X${sep}"* ]]; then
-  IFS="$sep" read -r directory_setting labels_setting rename_format <<< "${snapshot##*$'\n'"X${sep}"}"
+  IFS="$sep" read -r directory_setting labels_setting agent_layout rename_format <<< "${snapshot##*$'\n'"X${sep}"}"
   [[ "$directory_setting" != off ]] || details_directory=off
   [[ "$labels_setting" != places ]] || labels=places
   # A changed automatic-rename-format means you chose how tmux names windows;
@@ -254,7 +254,14 @@ fi
 if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
   # shellcheck disable=SC1091
   source "$SCRIPT_DIR/git-lib.sh"
-  declare -A git_paths=() git_branches=()
+  declare -A git_paths=() git_branches=() git_stats=()
+  card_stats=0
+  if [[ $agent_view == 1 && $agent_layout == cards && ${TMUX_CANOPY_NUL:-0} == 1 && -z $TMUX_CANOPY_NEEDS_INPUT ]]; then
+    IFS="$sep" read -ra d_fields <<< "$config_row"
+    if [[ ${d_fields[4]} != compact && ${d_fields[11]} =~ ^[0-9]+$ ]] && ((d_fields[11] >= 30)); then
+      card_stats=1
+    fi
+  fi
   git_rows=''
   while IFS= read -r line; do
     if [[ "$line" == S$sep* && "$labels" == places ]]; then
@@ -280,7 +287,22 @@ if [[ "$git_mode" == branch ]] && command -v git >/dev/null 2>&1; then
       git_branches[x$root]=$CANOPY_GIT_BRANCH
     fi
     branch=${git_branches[x$root]}
-    [[ -z "$branch" ]] || git_rows+=$'\n'"G${sep}${fields[1]}${sep}${branch}"
+    # Only reported agents in multiline cards need line counts. Share one
+    # diff across panes in a worktree and never invoke external diff tools.
+    stats=''
+    if [[ $card_stats == 1 && ${fields[17]:-} == *-hook && -n $branch ]]; then
+      if [[ -z ${git_stats[x$root]+set} ]]; then
+        added=0 deleted=0
+        while IFS=$'\t' read -r plus minus _; do
+          [[ $plus =~ ^[0-9]+$ && $minus =~ ^[0-9]+$ ]] || continue
+          ((added += plus, deleted += minus)) || true
+        done < <(unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+                 exec git --no-optional-locks -C "$root" diff --no-ext-diff --no-textconv --numstat HEAD -- 2>/dev/null)
+        git_stats[x$root]="$added$sep$deleted"
+      fi
+      stats=${git_stats[x$root]}
+    fi
+    [[ -z "$branch" ]] || git_rows+=$'\n'"G${sep}${fields[1]}${sep}${branch}${sep}${stats}"
   done <<< "$snapshot"
   snapshot+=$git_rows
 fi
@@ -327,6 +349,6 @@ fi
 # the user's character set kept (LC_ALL would override both, so clear it).
 ctype="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
 LC_ALL='' LC_CTYPE="$ctype" LC_COLLATE=C awk -v switcher="$switcher" -v agent_view="$agent_view" -v now="$now" -v stable="${TMUX_CANOPY_STABLE:-0}" \
-  -v details_directory="$details_directory" -v labels="$labels" -v tmux_names="$tmux_names" \
+  -v agent_layout="$agent_layout" -v details_directory="$details_directory" -v labels="$labels" -v tmux_names="$tmux_names" \
   -v apps_file="$CANOPY_APPS_FILE" -v nul="${TMUX_CANOPY_NUL:-0}" -v header="${TMUX_CANOPY_HEADER:-0}" \
   -f "$SCRIPT_DIR/../lib/tree-render.awk" "$state_file" - <<< "$snapshot"

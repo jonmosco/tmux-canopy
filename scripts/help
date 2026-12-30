@@ -60,6 +60,7 @@ context_help_records() {
       key '>' 'Reply or send a line to the selected pane'
       key 'i' 'Cycle drawer: Terminal preview, Agent inspector, Agent list (and SSH list when SSH panes are open)'
       key 'F / Ctrl-f' 'Filter agents by status and repository'
+      note 'Set @tmux-canopy-agent-layout cards for one selectable card per agent. The timer updates on refresh.'
       key 'a' 'Open pane actions'
       ;;
     *)
@@ -304,6 +305,7 @@ legend_records() {
   legend_item 'SYNC' 'Synchronized input is on for this window.' dim
   legend_item '[Z]' 'Window is in zoom mode, or pane is zoomed to full size.' dim
   if [[ "$agents_enabled" == on ]]; then
+    legend_item '▌ ▷ 3m' 'Agent card: status stripe, working symbol and time in state. Git + / - counts cover the whole worktree.' dim
     legend_item '[2 agents]' 'Two detected agent panes in this window, shown in Agents view.' dim
     note 'Agent icons, unread badges, and [process] do not establish whether an agent is working or waiting. Press i for the Agent inspector.'
   fi

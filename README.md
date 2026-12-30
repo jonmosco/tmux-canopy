@@ -90,6 +90,8 @@ Use keys without a prefix inside Canopy. Press `?` for help with the current vie
 
 Choose your agents or enter `detected` to install all detected integrations. Restart the agents inside tmux. In Codex, review and trust the hooks with `/hooks`. If you still see only a process name, run `~/.tmux/plugins/tmux-canopy/canopy doctor`.
 
+**Agent cards:** Set `@tmux-canopy-agent-layout 'cards'` in tmux and press `4`. Each agent gets one selectable card with a status stripe, state duration when available, and task or request. Use `j` and `k` to move between cards. [Card layout and optional Git counts](docs/reference.md#agent-cards)
+
 Press `i` in the dock to inspect how long the agent has been in its current state. To include Claude Code and Codex prompt and reply excerpts, set `@tmux-canopy-inspector-exchange on`. This stores conversation text in tmux pane options visible to other clients on the server. It defaults to off.
 
 ### What agent mode adds

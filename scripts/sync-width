@@ -17,10 +17,11 @@ pane="${1:-}"
 [[ "$pane" =~ ^%[0-9]+$ ]] || exit 0
 token="$(tmux show-option -pqv -t "$pane" @tmux_canopy_sync_pending 2>/dev/null)" || exit 0
 [[ "$token" =~ ^[0-9]+$ ]] || exit 0
+owned="#{==:#{@tmux_canopy_sync_pending},$token}"
+release_body="set-option -pu -t $pane @tmux_canopy_sync_pending ; set-option -pu -t $pane @tmux_canopy_sync_deadline"
 # shellcheck disable=SC2317,SC2329 # Invoked by the EXIT trap below.
 release() {
-  tmux if-shell -F -t "$pane" "#{==:#{@tmux_canopy_sync_pending},$token}" \
-    "set-option -pu -t $pane @tmux_canopy_sync_pending ; set-option -pu -t $pane @tmux_canopy_sync_deadline" 2>/dev/null || true
+  tmux if-shell -F -t "$pane" "$owned" "$release_body" 2>/dev/null || true
 }
 trap release EXIT
 trap 'exit 130' INT
@@ -36,7 +37,6 @@ for ((attempt = 0; attempt < 30; attempt++)); do
   [[ "$pending" == "$token" && "$canopy" == 1 && "$drag_native" != 1 ]] || exit 0
   : "${minimum:=24}" "${maximum:=0}" "${min_content:=40}"
   if [[ "$width" != "$last" ]]; then
-    last="$width"
     clamped="$(clamp_sidebar_width_for_total "$total" "$width" "$minimum" "$maximum" "$min_content")" || continue
     nonce="sync-${token}-${attempt}"
     # Recheck in tmux's queue: focus/geometry may change after the snapshot,
@@ -44,17 +44,28 @@ for ((attempt = 0; attempt < 30; attempt++)); do
     condition="#{&&:#{==:#{@tmux_canopy},1},#{&&:#{!=:#{@tmux_canopy_drag_native},1},#{==:#{pane_width},$width}}}"
     body="set-option -gq @tmux_canopy_resize_nonce '$nonce' ; set-option -gq @tmux_canopy_runtime_width '$width'"
     [[ "$width" == "$clamped" ]] || body+=" ; resize-pane -t $pane -x $clamped"
-    tmux if-shell -F -t "$pane" "$condition" "$body" 2>/dev/null || true
+    # A skipped commit must not count as a stable sample if the pane
+    # returns to the same width before the next tick.
+    if read -r committed < <(tmux if-shell -F -t "$pane" "#{&&:$owned,$condition}" \
+        "$body ; display-message -p saved" 2>/dev/null) && [[ $committed == saved ]]; then
+      last="$width"
+    else
+      last=''
+    fi
     continue
   fi
   # Settled: only the most recent commit syncs the inactive slot panes. A
   # manual resize (scripts/resize) carries its own nonce and already synced.
   [[ -n "$nonce" ]] || exit 0
+  # A resize between the sample and release cannot start a new worker
+  # while we hold the claim. Recheck and release in the same tmux queue.
   IFS='|' read -r latest drag_native < <(
-    tmux display-message -p -t "$pane" '#{@tmux_canopy_resize_nonce}|#{@tmux_canopy_drag_native}' 2>/dev/null) || exit 0
-  [[ "$latest" == "$nonce" && "$drag_native" != 1 ]] || exit 0
-  release
+    tmux if-shell -F -t "$pane" "#{&&:$owned,#{==:#{pane_width},$last}}" \
+      "display-message -p -t $pane '#{@tmux_canopy_resize_nonce}|#{@tmux_canopy_drag_native}' ; $release_body" \
+      "display-message -p retry" 2>/dev/null) || exit 0
+  [[ "$latest" != retry ]] || continue
   trap - EXIT
+  [[ "$latest" == "$nonce" && "$drag_native" != 1 ]] || exit 0
   sync_sidebar_slots "$last" "$minimum" "$maximum" "$min_content"
   exit 0
 done

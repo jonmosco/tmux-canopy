@@ -276,23 +276,31 @@ def main():
             assert not list(Path(directory).glob('sidebar-state.animate.f.*'))
 
             # A new animator continues from the previous frame instead of 0.
-            frame_file.write_text('17\n')
+            ready_file.unlink()
+            frame_file.write_text('39\n')
             tm('set-option', '-p', '-t', pane, '@tmux_canopy_animate_token', token)
             animator = sp.Popen(
                 ['bash', str(ROOT / 'scripts/agent-animate'), pane, token, str(state_file)],
                 env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL,
             )
             try:
-                # The animator precomputes frames before its first tick; under
-                # load that can outlast a fixed pause, and a concurrent refresh
-                # can momentarily clear the frame file. Wait for a real frame.
-                deadline = time.monotonic() + 3
+                # Wait until this animator has actually loaded the counter.
+                deadline = time.monotonic() + 5
+                while not prefix_file.exists():
+                    assert time.monotonic() < deadline, 'frames not published after restart'
+                    time.sleep(0.02)
+                assert frame_file.read_text().strip() == '39'
+                ready_file.touch()
+                # A reader racing the two-to-one digit rollover must see a
+                # whole number. A busy runner can skip observing frame zero.
                 while True:
                     text = frame_file.read_text().strip()
-                    if text.isdigit() and int(text) >= 17:
+                    assert text.isdigit() and int(text) < 40, repr(text)
+                    if text != '39':
+                        assert len(text) == 1, text
                         break
-                    assert time.monotonic() < deadline, ('no animation frame', repr(text))
-                    time.sleep(0.05)
+                    assert time.monotonic() < deadline, 'no frame rollover'
+                    time.sleep(0.005)
             finally:
                 tm('set-option', '-pu', '-t', pane, '@tmux_canopy_animate_token')
                 animator.wait(timeout=5)

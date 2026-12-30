@@ -58,6 +58,7 @@ $1 == "D" {
     appearance=($40 == "lazygit" || $40 == "pills" || $40 == "places" || $40 == "quiet" ? $40 : "classic")
     # Standalone/legacy snapshots still end with agents at field 41.
     agents_enabled=($42 == "on" || (NF == 41 && $41 == "on"))
+    cards=(agent_view && nul && agent_layout=="cards")
     if (!agents_enabled) agent_view=0
     current_p=$9; current_w=$10; current_s=$11; width=$12; host=$13; compact_single=($14 == "on" || density == "minimal"); quiet_compact=($14 != "off")
     if (!filter_set) filter=$15
@@ -80,7 +81,7 @@ $1 == "P" {
     sidebar[p]=$9; slot[p]=$10; pa[p]=$11+0; pb[p]=$12+0; pz[p]=$13+0; target[p]=$14; target_session[p]=$15
     pane_pid[p]=$17; report_source[p]=$18; report_session[p]=$19; report_pid[p]=$20; report_status[p]=$21; report_updated[p]=$22
     subagent_list[p]=$25; pane_zoomed[p]=($26+0 == 1); request_summary[p]=$27; request_command[p]=$28
-    task_alias[p]=$29; task_title[p]=$30
+    task_alias[p]=$29; task_title[p]=$30; report_since[p]=$31
     if (sidebar[p] != 1 && slot[p] != 1) {
         panes[$3,++np[$3]]=p
         if (pa[p] || pb[p] || pz[p]) unread_panes[$3]++
@@ -91,7 +92,7 @@ $1 == "P" {
 }
 $1 == "A" { agent_kind[$2]=$3; any_agent=1 }
 $1 == "R" { agent_repo[$2]=$3 }
-$1 == "G" { git_branch[$2]=$3 }
+$1 == "G" { git_branch[$2]=$3; git_added[$2]=$4+0; git_deleted[$2]=$5+0 }
 $1 == "H" { ssh_target[$2]=$3; ssh_path[$2]=$4 }
 $1 == "V" { verified[$2]=1 }
 agent_view && $0 ~ /^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]+/ {
@@ -766,9 +767,9 @@ function request_line(p, continuation,    text,generic,plain,more,label) {
 # after the pane's own request line. A subagent line speaks the same status
 # language as its parent row: words in classic and pills, the quiet glyphs
 # (▷ working, ! needs input) in places, and lazygit's edge glyph alone.
-function subagent_lines(p, continuation, n,i,state,style,text,lines,elapsed,glyph,status,guide) {
+function subagent_lines(p, continuation, skip_request, n,i,state,style,text,lines,elapsed,glyph,status,guide) {
     if (!agents_enabled || !subagent_lines_shown()) return ""
-    lines=request_line(p, continuation)
+    lines=(skip_request ? "" : request_line(p, continuation))
     n=load_subagents(p)
     for (i=1;i<=n;i++) {
         state=sub_state[p,i]
@@ -1111,6 +1112,59 @@ function places_panes(s,    wpos,w,key,ppos,p,place,id,idx,n,i,cnt,pn,parts,base
                 else continuation=guide_color win_stem (pane_last ? stem_blank : stem_mid) reset sprintf("%*s", (icon == "" || icon == " " ? 0 : 1+text_width(icon))+length(pi[p])+1, "")
                 row(pt, (appearance == "quiet" ? line : edge_colored(line, edge, width-3)) subagent_lines(p, continuation), pt ":" s)
             }
+        }
+    }
+}
+# Each card is one fzf item. Reserve the right edge before clipping the
+# variable-width text, including when the agent or task name is wide.
+function agent_card_line(prefix,body,suffix,    plain,room) {
+    plain=suffix; gsub(/\033\[[0-9;]*m/,"",plain)
+    room=width-3
+    if (suffix != "" && text_width(plain)+9>room) suffix=""
+    if (suffix != "") room-=text_width(plain)+2
+    return edge_colored(quiet_clip(prefix body,room),suffix,width-3)
+}
+function agent_card(p,s,key,    label,style,glyph,elapsed,stripe,pm,heading,detail,context,lines,request,stats,where,word) {
+    label=agent_label(p)
+    style=(label=="approval" ? attention : label=="interrupted" ? error : label=="working" ? accent : label=="turn ended" || label=="ready" ? green : dim)
+    glyph=quiet_mark(label)
+    if (glyph=="") glyph=(icons=="ascii" ? "o" : "○")
+    stripe=style (icons=="ascii" ? "|" : "▌") reset " "
+    pm=(("P:" p) == del ? "✕" : ("P:" p) == move ? "⇢" : p==current_p && s==current_s ? (icons=="ascii" ? ">" : "●") : "")
+    if (label!="" && label!="stale" && report_since[p] ~ /^[0-9]+$/ && report_since[p]+0<=report_updated[p]+0) {
+        elapsed=now-report_since[p]
+        elapsed=dim (elapsed<60 ? elapsed "s" : elapsed<3600 ? int(elapsed/60) "m" : int(elapsed/3600) "h") reset
+    }
+    word=(label=="" ? "[process]" : label=="stale" ? "stale" : agent_status_word(label,width<36))
+    heading=style glyph reset " " (pm=="" ? "" : (pm==">" ? green pm reset : mark(pm)) " ")
+    heading=heading bold agent_name(agent_kind[p]) reset notice(pa[p],pb[p],pz[p]) subagent_count(p)
+    if (pane_zoomed[p]) heading=heading dim " [Z]" reset
+    lines=agent_card_line(stripe,heading " " style word reset,elapsed)
+    request=request_line(p,stripe "  ")
+    detail=task[p]
+    if (detail=="" && request=="") detail=wn[key]
+    if (detail!="") lines=lines "\n" agent_card_line(stripe,"  " detail,"")
+    lines=lines request
+    where=wi[key] "." pi[p]
+    if (details_directory!="off") where=where "  " place_name(agent_repo[p]!="" ? agent_repo[p] : path[p])
+    context=dim "  " where reset (git_branch[p]=="" ? "" : label_branch(git_branch[p]))
+    if (git_added[p] || git_deleted[p]) stats=green "+" git_added[p] reset " " error "-" git_deleted[p] reset
+    if (width>=30 && density!="compact") lines=lines "\n" agent_card_line(stripe,context,stats)
+    return lines subagent_lines(p,stripe,1)
+}
+function card_session(s,st,sm,    wpos,w,key,wt,ppos,p,pt) {
+    row(st,agent_card_line("",(collapsed[st] ? fold_closed : fold_open) (sm==" " ? "" : mark(sm) " ") bold sname[s] reset,dim shown_agents_s[s] reset),st)
+    if (collapsed[st]) return
+    for (wpos=1;wpos<=nw[s];wpos++) {
+        w=windows[s,wpos]; key=s SUBSEP w; wt="W:" w ":" s
+        if (!visible_w[key]) continue
+        if (collapsed[wt]) {
+            row(wt,agent_card_line(fold_closed,wn[key] agent_summary(w_need[w],w_err[w],w_work[w],w_done[w]),dim shown_p[w] reset),wt)
+            continue
+        }
+        for (ppos=1;ppos<=np[w];ppos++) {
+            p=panes[w,ppos]; pt="P:" p
+            if (visible_p[p]) row(pt,agent_card(p,s,key),pt ":" s)
         }
     }
 }
@@ -1555,6 +1609,10 @@ END {
         if (!visible_s[s]) continue
         sm=(st == del ? "✕" : s == current_s && (collapsed[st] || !visible_w[s,current_w]) ? "●" : " ")
         meta=(agent_view ? " [" shown_agents_s[s] " agent" (shown_agents_s[s]==1 ? "" : "s") "]" : filtered ? " [" shown_w[s] "/" nw[s] "w]" : collapsed[st] ? " [" nw[s] "w]" : "")
+        if (cards) {
+            card_session(s,st,sm)
+            continue
+        }
         if (appearance == "pills") {
             pills_session(s, st)
             continue

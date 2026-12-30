@@ -41,7 +41,27 @@ done
     print('ok - in-shell client keys match cksum on every supported bash')
 
 
+def test_early_focus_key():
+    if os.uname().sysname != 'Darwin':
+        return
+    # Deliver the first focus jump while the tty still interprets Ctrl-O as
+    # VDISCARD. Disabling that character alone leaves output suppressed.
+    master, slave = pty.openpty()
+    try:
+        os.write(master, b'\x0f')
+        assert ' flusho ' in sp.check_output(['stty', '-a'], stdin=slave, text=True)
+        sp.run(['bash', '-c', 'source "$1"; canopy_sidebar_terminal', '_',
+                str(ROOT / 'scripts/launch-lib.sh')], stdin=slave, check=True)
+        flags = sp.check_output(['stty', '-a'], stdin=slave, text=True)
+        assert '-flusho' in flags and 'discard = <undef>' in flags, flags
+    finally:
+        os.close(slave)
+        os.close(master)
+    print('ok - sidebar clears macOS output discard after an early focus jump')
+
+
 def main():
+    test_early_focus_key()
     test_client_key_matches_cksum()
     tmux, fzf = shutil.which('tmux'), shutil.which('fzf')
     socket = f'tree-launch-test-{os.getpid()}'

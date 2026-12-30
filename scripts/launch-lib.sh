@@ -275,3 +275,9 @@ sidebar_preflight() {
   }
   rm -f -- "$scratch"
 }
+
+# An opening focus hook can send Ctrl-O before this pane starts. On macOS
+# that toggles FLUSHO, so disabling discard alone leaves fzf output muted.
+canopy_sidebar_terminal() {
+  stty -echo -icanon -ixon min 1 time 0 status undef discard undef -flusho 2>/dev/null || stty -echo -icanon -ixon min 1 time 0 2>/dev/null || true
+}

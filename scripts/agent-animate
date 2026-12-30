@@ -26,10 +26,12 @@ frame_file="${state_file}.animate.frame"
 FRAMES=40
 # Continue from the previous animator's frame so a refresh does not restart
 # the highlight band.
-frame=0
+frame=''
 [[ -r "$frame_file" ]] && frame="$(<"$frame_file")"
-[[ "$frame" =~ ^[0-9]+$ ]] && ((frame < FRAMES)) || frame=0
-printf '%s\n' "$frame" > "$frame_file"
+if [[ ! "$frame" =~ ^(0|[1-9][0-9]*)$ ]] || ((frame >= FRAMES)); then
+  frame=0
+  printf '0\n' > "$frame_file"
+fi
 
 # Render every frame once so each tick's fzf reload is a plain cat. The
 # token-scoped prefix is published only after the set is complete, and only
@@ -86,6 +88,9 @@ while sleep 0.15; do
     ((++tick % 3 == 0)) || continue
   fi
   frame=$(( (frame + 1) % FRAMES ))
-  printf '%s\n' "$frame" > "$frame_file"
+  # Overwrite without truncation so a concurrent reload never reads an
+  # empty counter. At 39 -> 0 the extra trailing newline is stripped by
+  # command substitution, just like the first one.
+  printf '%s\n' "$frame" 1<> "$frame_file"
   tmux send-keys -t "$sidebar" C-t 2>/dev/null || exit 0
 done
