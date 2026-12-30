@@ -21,7 +21,7 @@ codex_spec.loader.exec_module(codex)
 assert codex.core is core, "all reporters use the shared reporting module"
 
 
-def harness(kind, path="/repo"):
+def harness(kind, path="/repo", exchange="off", alerts=""):
     written = {}
     core.PANE = "%4"
     core.process_identity = lambda root, agent_kind="codex": (str(int(root) + 1), "123") if root in ("4000", "5000") else None
@@ -33,7 +33,7 @@ def harness(kind, path="/repo"):
         output = ""
         if args[:1] == ("display-message",):
             if args[-1].startswith("#{pane_id}|"):
-                output = f"{core.PANE}|4000|0||\n"
+                output = f"{core.PANE}|4000|0|||{alerts}|{exchange}\n"
             else:
                 output = "\x1f".join(written.get(key.strip("{}"), "") for key in args[-1].split("\x1f")) + "\n"
         elif args[:2] == ("list-panes", "-a"):
@@ -60,6 +60,16 @@ def send(kind, event):
 def check(condition, message):
     assert condition, message
 
+
+state = harness("claude", exchange="on")
+send("claude", {"hook_event_name": "UserPromptSubmit", "session_id": "inspect", "prompt": "a" * 400})
+check(state["prompt"] == "a" * 300 + "…", "bounded prompt")
+send("claude", {"hook_event_name": "Stop", "session_id": "inspect", "last_assistant_message": "done\nnow"})
+check(state["reply"] == "done now", "single-line reply")
+send("claude", {"hook_event_name": "UserPromptSubmit", "session_id": "inspect", "prompt": "next"})
+check(state["prompt"] == "next" and not state["reply"], "new prompt clears the prior reply")
+send("claude", {"hook_event_name": "SessionEnd", "session_id": "inspect"})
+check(not state["prompt"] and not state["reply"], "session end clears excerpts")
 
 # Claude's Stop ends the turn, but listed background work keeps it working.
 state = harness("claude")
@@ -490,15 +500,8 @@ print("ok - Gemini, Pi/OMP, OpenCode lifecycle edges and common report contract"
 # and only when @tmux-canopy-alerts covers agents. Its value rides along on the
 # reporter's existing pane check, so it needs no tmux call of its own.
 def alert_harness(kind, mode):
-    state = harness(kind)
-    plain, started = core.tmux, []
-
-    def tmux(*args):
-        result = plain(*args)
-        if args[:1] == ("display-message",) and args[-1].startswith("#{pane_id}|"):
-            return subprocess.CompletedProcess(args, 0, result.stdout.rstrip("\n") + "|" + mode + "\n", "")
-        return result
-    core.tmux = tmux
+    state = harness(kind, alerts=mode)
+    started = []
     # Recorded as (pane, event, kind, summary, mode); the full text is kept too.
     texts.clear()
 

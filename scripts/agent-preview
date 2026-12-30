@@ -307,9 +307,10 @@ sep=$'\037'
 clean=$'s/[\001-\037\177]/ /'
 format="#{pane_id}$sep#{pane_pid}$sep#{${clean}:pane_current_command}$sep#{${clean}:pane_current_path}$sep#{${clean}:session_name}$sep#{window_index}$sep#{${clean}:window_name}$sep#{@tmux_canopy}$sep#{@tmux_canopy_slot}$sep#{@tmux-canopy-theme}$sep#{@tmux_canopy_icon_theme}$sep#{@tmux-canopy-git-context}$sep#{@tmux_canopy_agent_source}$sep#{@tmux_canopy_agent_pane_pid}$sep#{@tmux_canopy_agent_session}$sep#{@tmux_canopy_agent_updated}$sep#{@tmux_canopy_agent_process_pid}$sep#{@tmux_canopy_agent_process_birth}$sep#{@tmux_canopy_agent_status}$sep#{@tmux_canopy_agent_summary}$sep#{@tmux_canopy_agent_command}$sep#{${clean}:@tmux_canopy_agent_tool}"
 format+="${sep}#{${clean}:@tmux_canopy_agent_alias}${sep}#{${clean}:@tmux_canopy_agent_title}${sep}#{${clean}:pane_title}${sep}#{${clean}:host}"
+format+="${sep}#{@tmux_canopy_agent_since}${sep}#{@tmux-canopy-inspector-exchange}${sep}#{${clean}:@tmux_canopy_agent_prompt}${sep}#{${clean}:@tmux_canopy_agent_reply}"
 metadata="$(tmux display-message -p -t "$pane" "$format" 2>/dev/null)" || metadata=''
 if [[ -z "$metadata" ]]; then printf 'Pane %s is no longer available.\n' "$pane"; exit 0; fi
-IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool task_alias task_title pane_title local_host <<< "$metadata"
+IFS="$sep" read -r actual pid command directory session index window sidebar slot theme icons git_mode report_source report_pid report_session report_updated report_process report_birth report_status report_summary report_command report_tool task_alias task_title pane_title local_host since exchange prompt reply <<< "$metadata"
 if [[ "$actual" != "$pane" ]]; then
   printf 'Pane %s is no longer available.\n' "$pane"; exit 0
 fi
@@ -342,6 +343,7 @@ request=''
 request_command=''
 tool_label=''
 task=''
+elapsed=''
 if [[ -z "$agent" ]]; then
   agent='Terminal'
   state='No agent'
@@ -355,6 +357,12 @@ if ((verified_hook)); then
   if [[ "$kind" == opencode ]]; then trust="plugin · ${age}s"; else trust="lifecycle hook · ${age}s"; fi
   infer_request=0
   if ((age >= 0 && age <= 900)); then
+    if [[ $since =~ ^[0-9]{1,12}$ ]] && ((10#$since <= 10#$report_updated)); then
+      seconds=$((now - 10#$since))
+      if ((seconds >= 3600)); then elapsed="$((seconds / 3600))h"
+      elif ((seconds >= 60)); then elapsed="$((seconds / 60))m"
+      else elapsed="${seconds}s"; fi
+    fi
     case "$report_status" in
       ready) state='Ready' ;;
       working) state='Working'; tool_label=$report_tool ;;
@@ -428,9 +436,13 @@ fi
 # Only possible, explicitly unverified request hints need a screen capture.
 # Text travels through the environment: awk -v would interpret backslashes in
 # paths and proposed commands. fzf still owns terminal-cell clipping.
+if [[ $exchange != on || $verified_hook != 1 || $state == 'Stale report' ]]; then
+  prompt='' reply=''
+fi
 if ((infer_request)); then
   tmux capture-pane -p -t "$pane" 2>/dev/null
 fi |
+  CANOPY_PREVIEW_PROMPT="$prompt" CANOPY_PREVIEW_REPLY="$reply" CANOPY_PREVIEW_DURATION="$elapsed" \
   CANOPY_PREVIEW_AGENT="$agent" CANOPY_PREVIEW_STATE="$state" \
   CANOPY_PREVIEW_TOOL="$tool_label" CANOPY_PREVIEW_TASK="$task" \
   CANOPY_PREVIEW_TRUST="$trust" CANOPY_PREVIEW_PROCESS="$command" \
@@ -508,10 +520,16 @@ fi |
     if (identity_budget<0) identity_budget=0
     task=ENVIRON["CANOPY_PREVIEW_TASK"]
     if (identity_budget>0 && task!="") { emit("Task: " task, ""); identity_budget-- }
+    duration=ENVIRON["CANOPY_PREVIEW_DURATION"]
+    if (duration!="") trust="In state " duration " · " trust
     if (identity_budget>0 && trust!="") { emit(trust, dim); identity_budget-- }
     else if (identity_budget>0 && state=="No agent" && process!="") {
       emit(process, dim); identity_budget--
     }
+    prompt=ENVIRON["CANOPY_PREVIEW_PROMPT"]
+    reply=ENVIRON["CANOPY_PREVIEW_REPLY"]
+    if (identity_budget>0 && prompt!="" && (identity_budget>1 || reply=="")) { emit("You: " prompt, ""); identity_budget-- }
+    if (identity_budget>0 && reply!="") { emit("Reply: " reply, ""); identity_budget-- }
     if (identity_budget>0 && directory!="") { emit(directory, dim); identity_budget-- }
     if (identity_budget>0 && git!="") { emit(git, dim); identity_budget-- }
     if (identity_budget>0 && place!="") {

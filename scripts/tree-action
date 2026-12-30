@@ -157,6 +157,29 @@ create_split() {
   [[ -n "$new_pane" ]] && show_target "$new_pane"
 }
 
+# Keep command text out of the menu callback. Only the numeric slot crosses
+# tmux's menu and run-shell parsers.
+launcher_menu() {
+  local target=$1 slot fmt='' template entry label
+  local -a items=() entries
+  for slot in {1..9}; do
+    fmt+="#{@tmux-canopy-launcher-$slot}"$'\037'
+  done
+  IFS=$'\037' read -r -a entries < <(tmux display-message -p -t "$sidebar_pane" "$fmt")
+  template="$(action_menu_command launch "$target" CANOPY_LAUNCH_SLOT)"
+  for slot in {1..9}; do
+    entry=${entries[slot-1]:-}
+    [[ $entry == ?*'|'?* ]] || continue
+    label=${entry%%|*}
+    items+=("${label//#/##}" "$slot" "${template/CANOPY_LAUNCH_SLOT/$slot}")
+  done
+  if (( ! ${#items[@]} )); then
+    sidebar_message 'Set @tmux-canopy-launcher-1 "Label|command" in tmux.conf'
+    return
+  fi
+  sidebar_display_menu "$client" "$sidebar_pane" -x C -y C -T ' Launch in new window ' "${items[@]}" 'Cancel' q ''
+}
+
 create_window() {
   local token="$1" target_pane session_id cwd new_pane
   target_pane="$(pane_for_token "$token")"
@@ -164,7 +187,16 @@ create_window() {
   IFS=$'\037' read -r session_id cwd < <(tmux display-message -p -t "$target_pane" $'#{session_id}\037#{pane_current_path}' 2>/dev/null || true)
   [[ -n "$session_id" ]] || return 0
 
-  new_pane="$(tmux new-window -d -P -F '#{pane_id}' -t "${session_id}:" -c "$cwd")"
+  local -a args=()
+  local entry
+  if [[ $action == launch ]]; then
+    [[ ${2:-} =~ ^[1-9]$ && -n $cwd ]] || return 0
+    entry="$(tmux show-options -gqv "@tmux-canopy-launcher-$2")"
+    [[ $entry == ?*'|'?* ]] || return 0
+    if [[ $token == W:*:* ]]; then session_id=${token##*:}; fi
+    args=(-- "$BASH" -c "${entry#*|}" canopy-launch)
+  fi
+  new_pane="$(tmux new-window -d -P -F '#{pane_id}' -t "${session_id}:" -c "$cwd" "${args[@]}")"
   [[ -n "$new_pane" ]] && show_target "$new_pane"
 }
 
@@ -612,6 +644,7 @@ show_action_menu() {
   case "$target" in
     S:*)
       tmux display-menu "${client_args[@]}" -t "$sidebar_pane" -x C -y C -T ' Session actions ' \
+        'Quick launch…' Q "$(action_menu_command launcher-menu "$target")" \
         'New window' n "$(action_menu_command create-window "$target")" \
         'New session (named)' N "$(action_menu_command create-session-prompt "$target")" \
         'Rename' r "$(action_menu_command rename "$target")" \
@@ -623,6 +656,7 @@ show_action_menu() {
       ;;
     W:*)
       tmux display-menu "${client_args[@]}" -t "$sidebar_pane" -x C -y C -T ' Window actions ' \
+        'Quick launch…' Q "$(action_menu_command launcher-menu "$target")" \
         'Focus' f "$(action_menu_command activate "$target")" \
         'Zoom/unzoom' z "$(action_menu_command zoom "$target")" \
         'Rename' r "$(action_menu_command rename "$target")" \
@@ -643,6 +677,7 @@ show_action_menu() {
       ;;
     P:*)
       tmux display-menu "${client_args[@]}" -t "$sidebar_pane" -x C -y C -T ' Pane actions ' \
+        'Quick launch…' Q "$(action_menu_command launcher-menu "$target")" \
         'Focus' f "$(action_menu_command activate "$target")" \
         'Zoom/unzoom' z "$(action_menu_command zoom "$target")" \
         'Swap up' k "$(action_menu_command pane-up "$target")" \
@@ -823,6 +858,9 @@ case "$action" in
     # A vertical split creates panes beside each other.
     create_split "$token" -h
     ;;
+
+  launcher-menu) launcher_menu "$token" ;;
+  launch) create_window "$token" "${3:-}" ;;
 
   create-window)
     create_window "$token"

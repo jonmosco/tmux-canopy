@@ -68,6 +68,7 @@ Use keys without a prefix inside Canopy. Press `?` for help with the current vie
 | `Ctrl-o` | Return the highlight to the active pane or its visible parent |
 | `p` / `P` | Toggle the preview drawer / open a larger preview in `less` |
 | `a` | Open the selected item's action menu |
+| `a`, then `Q` | [Quick launch](docs/reference.md#quick-launchers) a configured command in a new window in the selected directory |
 | `s` / `v` | Split horizontally / vertically in the selected pane's directory |
 | `t` / `S` / `N` | Create a window, a session named for the repository, or a session you name |
 | `r` | Rename a session or window, or name a verified agent task on a pane row |
@@ -88,6 +89,8 @@ Use keys without a prefix inside Canopy. Press `?` for help with the current vie
 ```
 
 Choose your agents or enter `detected` to install all detected integrations. Restart the agents inside tmux. In Codex, review and trust the hooks with `/hooks`. If you still see only a process name, run `~/.tmux/plugins/tmux-canopy/canopy doctor`.
+
+Press `i` in the dock to inspect how long the agent has been in its current state. To include Claude Code and Codex prompt and reply excerpts, set `@tmux-canopy-inspector-exchange on`. This stores conversation text in tmux pane options visible to other clients on the server. It defaults to off.
 
 ### What agent mode adds
 
@@ -129,6 +132,7 @@ set -g @tmux-canopy-mode 'auto'           # Use a popup below 100 columns
 set -g @tmux-canopy-position 'right'      # Dock on the right
 set -g @tmux-canopy-git-context 'branch'  # Show Git branches
 set -g @tmux-canopy-agents 'on'           # Enable agent detection by default
+set -g @tmux-canopy-launcher-1 'Codex|codex' # a, Q, 1 from a pane, window or session
 set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including over SSH
 ```
 

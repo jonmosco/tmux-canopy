@@ -73,7 +73,11 @@ try:
         hook('SessionStart', 'web-1', 'web', source='startup')
         assert state(web) == 'codex-hook|web-1|ready', state(web)
         assert state(starter) == '||', state(starter)
-        hook('UserPromptSubmit', 'web-1', 'web', turn_id='t1')
+        tm('set', '-g', '@tmux-canopy-inspector-exchange', 'on')
+        hook('UserPromptSubmit', 'web-1', 'web', turn_id='t1', prompt='Build\nproject')
+        tm('set', '-p', '-t', web, '@tmux_canopy_agent_since', '123')
+        hook('PreToolUse', 'web-1', 'web', turn_id='t1', tool_name='Bash')
+        assert tm('display', '-p', '-t', web, '#{@tmux_canopy_agent_since}') == '123'
         assert state(web) == 'codex-hook|web-1|working', state(web)
         hook('SessionStart', 'api-1', 'api', source='startup')
         assert state(starter) == 'codex-hook|api-1|ready', state(starter)
@@ -86,9 +90,15 @@ try:
         hook('Stop', 'web-1', 'web', turn_id='t1', last_assistant_message='done')
         assert state(web) == 'codex-hook|web-1|turn-ended', state(web)
 
+        card = sp.check_output([str(ROOT / 'scripts/agent-preview'), 'P:' + web],
+                               env=daemon_env, text=True)
+        assert 'You: Build project' in card and 'Reply: done' in card and 'In state ' in card, card
+        tm('set', '-g', '@tmux-canopy-inspector-exchange', 'off')
+
         # Subagent hooks routed through app-server reach the parent pane even
         # when the child hook reports its own conversation_id as session_id.
-        hook('UserPromptSubmit', 'web-1', 'web', turn_id='t2')
+        hook('UserPromptSubmit', 'web-1', 'web', turn_id='t2', prompt='private')
+        assert tm('display', '-p', '-t', web, '#{@tmux_canopy_agent_prompt}|#{@tmux_canopy_agent_reply}') == '|'
         hook('SubagentStart', 'web-1', 'web', turn_id='t2', agent_id='web-child-1', agent_type='explorer')
         assert 'web-child-1,explorer,working' in tm('display-message', '-p', '-t', web, '#{@tmux_canopy_agent_subagents}')
         hook('UserPromptSubmit', 'web-child-1', 'web', turn_id='ct1', agent_id='web-child-1', agent_type='explorer')

@@ -353,10 +353,10 @@ def report(kind, event, event_name=None):
             return
         core.PANE = target
     meta = core.tmux('display-message', '-p', '-t', core.PANE,
-                     '#{pane_id}|#{pane_pid}|#{pane_dead}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_agent_alerts}')
+                     '#{pane_id}|#{pane_pid}|#{pane_dead}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_agent_alerts}|#{@tmux-canopy-inspector-exchange}')
     if meta.returncode:
         return
-    pane, pid, dead, sidebar, slot, alerts = (meta.stdout.rstrip('\n').split('|') + [''] * 6)[:6]
+    pane, pid, dead, sidebar, slot, alerts, exchange = (meta.stdout.rstrip('\n').split('|') + [''] * 7)[:7]
     if pane != core.PANE or not pid.isdigit() or dead == '1' or sidebar == '1' or slot == '1':
         return
     identity = core.process_identity(pid, kind)
@@ -496,6 +496,7 @@ def report(kind, event, event_name=None):
         if values['subagents'] == current['subagents'] and values['tool'] == current['tool']:
             return
         values['updated'] = current['updated'] or now
+        core.inspector_fields(current, values, event, exchange if kind == "claude" else "off", agent)
         if core.write(values):
             core.refresh()
         return
@@ -556,6 +557,7 @@ def report(kind, event, event_name=None):
         tool = event_tool(kind, event, name, is_contract) if (state == 'working' and not agent) else ''
         summary = event_error(kind, event) if (state == 'interrupted' and not agent) else ''
         values.update(tool=tool, summary=summary, command='', request='')
+    core.inspector_fields(current, values, event, exchange if kind == "claude" else "off", agent)
     if core.write(values):
         core.schedule_expiry(process_pid, process_birth, current_timer)
         core.alert(alerts, current, values, kind, event.get('last_assistant_message'))

@@ -15,7 +15,7 @@ PANE = os.environ.get("TMUX_PANE", "")
 PREFIX = "@tmux_canopy_agent_"
 FIELDS = ("source", "session", "turn", "pane_pid", "status", "tool",
           "summary", "command", "request", "updated", "process_pid",
-          "process_birth", "request_agent", "subagents", "title")
+          "process_birth", "request_agent", "subagents", "title", "since", "prompt", "reply")
 
 # Tool names that ask the user a question rather than approve an action.
 # Shared so every reporter classifies the same names the same way.
@@ -85,6 +85,21 @@ def read_options(keys):
     values = result.stdout.rstrip("\n").split(SEP)
     values += [""] * (len(keys) - len(values))
     return dict(zip(keys, values))
+
+
+def inspector_fields(current, values, event, enabled, child):
+    if current["status"] != values["status"] or not current["since"]:
+        values["since"] = values["updated"]
+    if enabled != "on" or values["status"] == "session-ended":
+        values.update(prompt="", reply="")
+    elif not child:
+        name = event.get("hook_event_name")
+        if name == "SessionStart":
+            values.update(prompt="", reply="")
+        elif name == "UserPromptSubmit":
+            values.update(prompt=field(event.get("prompt")), reply="")
+        elif name == "Stop":
+            values["reply"] = field(event.get("last_assistant_message"))
 
 
 def write(values):

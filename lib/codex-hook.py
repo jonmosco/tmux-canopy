@@ -173,10 +173,10 @@ def report(event):
     if kind in ("SubagentStart", "SubagentStop") and not agent:
         return
     meta = tmux("display-message", "-p", "-t", core.PANE,
-                "#{pane_id}|#{pane_pid}|#{pane_dead}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_agent_alerts}")
+                "#{pane_id}|#{pane_pid}|#{pane_dead}|#{@tmux_canopy}|#{@tmux_canopy_slot}|#{@tmux_canopy_agent_alerts}|#{@tmux-canopy-inspector-exchange}")
     if meta.returncode:
         return
-    pane, pid, dead, sidebar, slot, alerts = (meta.stdout.rstrip("\n").split("|") + [""] * 6)[:6]
+    pane, pid, dead, sidebar, slot, alerts, exchange = (meta.stdout.rstrip("\n").split("|") + [""] * 7)[:7]
     if pane != core.PANE or not pid.isdigit() or dead == "1" or sidebar == "1" or slot == "1":
         return
     identity = process_identity(pid)
@@ -245,6 +245,7 @@ def report(event):
                           command="", request="", request_agent="")
         if turn and not current["turn"] and session == owner_session:
             values["turn"] = turn
+        core.inspector_fields(current, values, event, exchange, agent)
         if write(values):
             schedule_expiry(process_pid, process_birth, current_timer)
             refresh()
@@ -263,6 +264,7 @@ def report(event):
                 values.update(source="codex-hook", session=owner_session, pane_pid=pid,
                               process_pid=process_pid, process_birth=process_birth,
                               updated=current["updated"] or now)
+                core.inspector_fields(current, values, event, exchange, agent)
                 if write(values):
                     refresh()
             return
@@ -310,6 +312,7 @@ def report(event):
                     (event.get("message") if kind == "Interrupt" and isinstance(event.get("message"), str) else ""))
         summary = field(err_text, 300) if (kind == "Interrupt" and not agent) else ""
         values.update(tool=tool, summary=summary, command="", request="")
+    core.inspector_fields(current, values, event, exchange, agent)
     if write(values):
         schedule_expiry(process_pid, process_birth, current_timer)
         alert(alerts, current, values, "codex", event.get("last_assistant_message"))

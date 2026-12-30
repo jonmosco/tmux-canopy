@@ -108,10 +108,12 @@ def main():
                                stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
             os.close(slave)
 
+            output = bytearray()
+
             def drain():
                 try:
-                    while os.read(master, 65536):
-                        pass
+                    while chunk := os.read(master, 65536):
+                        output.extend(chunk)
                 except OSError:
                     pass
             threading.Thread(target=drain, daemon=True).start()
@@ -168,6 +170,18 @@ def main():
                  'edge claim released')
             assert tm('display-message', '-p', '-t', dock, '#{pane_width}') == '52'
             print('ok - a resize burst runs one claim-gated worker and settles on the final width')
+            marker = Path(directory) / 'launch result'
+            tm('set', '-g', '@tmux-canopy-launcher-3', f"Test|pwd | cat > '{marker}'; sleep 30")
+            script_env.update(TMUX_PANE=dock, TMUX_CANOPY_CLIENT=client)
+            menu = sp.Popen([str(ROOT / 'scripts/tree-action'), 'actions', 'P:' + dest], env=script_env)
+            wait(lambda: b'Quick' in output, 'pane action menu')
+            os.write(master, b'Q')
+            wait(lambda: b'Launch' in output, 'launcher menu')
+            os.write(master, b'3')
+            menu.wait(timeout=5)
+            wait(lambda: marker.exists() and marker.stat().st_size, 'launcher command')
+            assert marker.read_text().strip() == tm('display', '-p', '-t', dest, '#{pane_current_path}')
+            print('ok - launcher menu runs a pipeline in the selected directory')
         finally:
             if master:
                 os.close(master)

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Quick launchers (`a`, then `Q`) run up to nine configured commands in new windows from the selected directory.
+- The agent inspector shows time in the current state separately from report age. Opt in with `@tmux-canopy-inspector-exchange on` to store and show Claude Code and Codex prompt and reply excerpts.
+
 ### Fixed
 
 - The selection pointer now follows native tmux pane, window, and session switches while it is on the previously live row, matching the green `●`. The sidebar's fzf tracks whether the selected row is the live row from the last render, and the debounced refresh jumps with `Ctrl-o` only in that state; browsing another row still leaves the pointer and inspector put until you press `Ctrl-o` or return to the sidebar. `tests/focus.py` covers native pane and window switches while following and while browsed away.
