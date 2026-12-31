@@ -142,3 +142,7 @@ test to load Siderail through TPM. CI builds upstream tmux at `226c9643`
 For a fresh grid capture, run `SIDERAIL_CAPTURE=/tmp/sidebar.txt bash tests/modules.sh`.
 See [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md) for planned
 agent support.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
