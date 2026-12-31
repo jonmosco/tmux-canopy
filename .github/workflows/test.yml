@@ -1,0 +1,44 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  sidebar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tmux/tmux
+          ref: 226c96436a9fb5643011393fcc8a8baa7f2fb451
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tmux-plugins/tpm
+          ref: e261deb1b47614eed3400089ce7197dc68acc4eb
+          path: tpm
+          persist-credentials: false
+      - name: Build tmux with side-status
+        working-directory: upstream
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y automake bison build-essential libevent-dev libncurses-dev pkg-config shellcheck
+          sh autogen.sh
+          ./configure --prefix="$RUNNER_TEMP/local"
+          make -j2
+          make install
+          echo "$RUNNER_TEMP/local/bin" >> "$GITHUB_PATH"
+      - name: Check scripts and native rendering
+        env:
+          TPM_DIR: ${{ github.workspace }}/tpm
+          LC_ALL: C.UTF-8
+        run: |
+          tmux -V
+          shellcheck -x siderail.tmux tests/*.sh examples/*
+          bash tests/smoke.sh
+          bash tests/modules.sh
+          bash tests/scale.sh

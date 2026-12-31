@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Call after a repository-changing command in the pane's shell.
+set -eu
+: "${TMUX_PANE:?Run inside tmux}"
+path=$(pwd -P)
+state=none
+if changes=$(git --no-optional-locks status --porcelain --untracked-files=normal 2>/dev/null); then
+    if [[ -n $changes ]]; then state=dirty; else state=clean; fi
+fi
+if [[ $(tmux show -pqv -t "$TMUX_PANE" @siderail_git_state) != "$state" ||
+      $(tmux show -pqv -t "$TMUX_PANE" @siderail_git_path) != "$path" ]]; then
+    if [[ $path == *';' ]]; then path=${path%?}'\;'; fi
+    tmux set -p -t "$TMUX_PANE" @siderail_git_path "$path" \; \
+        set -p -t "$TMUX_PANE" @siderail_git_state "$state"
+fi

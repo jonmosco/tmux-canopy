@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="378" height="158" viewBox="0 0 378 158" role="img" aria-labelledby="title">
+  <title id="title">Native sidebar grid captured from tmux 3.9-rc</title>
+  <rect width="378" height="158" rx="8" fill="#171822"/>
+  <g xml:space="preserve" font-family="Menlo,DejaVu Sans Mono,monospace" font-size="17" fill="#e4e6f2">
+    <text x="20" y="33">NORMAL                         │</text>
+    <text x="20" y="58">SYNC ! 0:work [2] FAIL*        │</text>
+    <text x="20" y="83">1:docs                         │</text>
+    <text x="20" y="108">footer                         │</text>
+    <text x="20" y="133">                               │</text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Run a foreground task in this pane. The newest invocation owns the result.
+set -eu
+: "${TMUX_PANE:?Run inside tmux}"
+[[ $TMUX_PANE =~ ^%[0-9]+$ ]] || exit 2
+if (( !$# )); then echo 'Usage: task COMMAND [ARG ...]' >&2; exit 2; fi
+token="$$-$RANDOM-$RANDOM"
+tmux set -p -t "$TMUX_PANE" @task_run "$token" \; \
+    set -p -t "$TMUX_PANE" @task_state running
+finish() {
+    local state=failed
+    if [[ $1 == 0 ]]; then state="done"; fi
+    tmux if-shell -t "$TMUX_PANE" -F "#{==:#{@task_run},$token}" \
+        "set -p -t $TMUX_PANE @task_state $state" || :
+}
+trap 'finish "$?"' EXIT
+"$@"
