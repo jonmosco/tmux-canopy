@@ -4,6 +4,8 @@ Add modules to tmux's native `side-status` tree. Siderail uses tmux formats
 for rendering and keeps the existing window and session click targets.
 The sidebar needs no dedicated pane, daemon or fzf.
 
+This project is new and takes some of the lessons learned from the development of tmux-canopy.
+
 Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
 The default is manual pane badges. All other modules are opt-in.
 
