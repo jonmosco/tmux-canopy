@@ -1,0 +1,228 @@
+# shellcheck shell=bash
+# The drawer is a native footer. Only trusted format definitions use E.
+drawer_state='#{?#{!=:#{@siderail_drawer_open},},#{@siderail_drawer_open},#{@siderail_drawer}}'
+
+drawer_config() {
+    local id seen=' '
+    drawer_ids=()
+    if ! read_option @siderail_drawer_modules; then value='pane git preview'; fi
+    while IFS= read -r id; do
+        [[ -n $id ]] || continue
+        if [[ ! $id =~ ^[a-z][a-z0-9_]*$ || $id =~ ^(toggle|next|previous|reset|popup|menu|taller|shorter|click|cycle|choose)$ ]]; then
+            echo 'Siderail: invalid drawer module name.' >&2
+            return 1
+        fi
+        [[ $seen != *" $id "* ]] || continue
+        drawer_ids+=("$id")
+        seen+="$id "
+    done <<< "${value// /$'\n'}"
+    if [[ ${#drawer_ids[@]} == 0 ]]; then
+        echo 'Siderail: configure at least one drawer module.' >&2
+        return 1
+    fi
+    if ! read_option @siderail_drawer_height; then value=7; fi
+    if [[ ! $value =~ ^([3-9]|10)$ ]]; then
+        echo 'Siderail: drawer height must be 3 to 10 rows.' >&2
+        return 1
+    fi
+    drawer_height=$value
+}
+
+# Keep formats native at redraw time. A session override changes the visible
+# row budget without rewriting the shared template for other clients.
+drawer_view() {
+    local id=$1 title icon line i required frame arrows='' row
+    local -a rows
+    case $id in
+        pane)
+            title='PANE  #{pane_id}' icon='▣'
+            rows=('Command   #{q/h:pane_current_command}'
+                  'Folder    #{q/h:#{b:pane_current_path}}'
+                  'Size      #{pane_width} × #{pane_height}'
+                  'Window #I   Pane #P   PID #{pane_pid}'
+                  'History   #{history_size} lines'
+                  'Title     #{q/h:pane_title}')
+            ;;
+        git)
+            title='GIT' icon='⑂'
+            local valid='#{&&:#{==:#{pane_current_path},#{@siderail_git_path}},#{m/r:^(clean|dirty)$,#{@siderail_git_state}}}'
+            rows=("Branch    #{?$valid,#{q/h:@siderail_git_branch},No snapshot}"
+                  "Modified  #{?$valid,#{@siderail_git_modified}#{?@siderail_git_conflicts,  ! #{@siderail_git_conflicts} conflicts,},-}"
+                  "Staged    #{?$valid,#{@siderail_git_staged},-}"
+                  "Untracked #{?$valid,#{@siderail_git_untracked},-}"
+                  "Remote    #{?$valid,#{?#{==:#{@siderail_git_ahead},-},No upstream,↑#{@siderail_git_ahead} ↓#{@siderail_git_behind}},-}"
+                  'Folder    #{q/h:#{b:pane_current_path}}')
+            ;;
+        preview)
+            title='PREVIEW  #{pane_id}' icon='›_'
+            rows=()
+            for ((i=1;i<=9;i++)); do
+                line='#{q/h:@siderail_snapshot_'$i'}'
+                rows+=("#{?#{==:#{pane_id},#{@siderail_snapshot_pane}},$line,}")
+            done
+            rows[0]='#{?#{==:#{pane_id},#{@siderail_snapshot_pane}},#{q/h:@siderail_snapshot_1},Refresh to capture this pane}'
+            ;;
+        *)
+            title=$id icon='◆'
+            rows=('#{E:@siderail_drawer_module_'$id'}')
+            ;;
+    esac
+    frame='#{?#{!=:#{@siderail_drawer_icons},off},'"$icon"' ,}'
+    if [[ $controls == on ]]; then
+        arrows='#[align=right]#[range=control|7] ‹ #[norange]#[range=control|9] › #[norange]#[align=left]'
+    fi
+    view='#[align=left]#[push-default]'$accent'#[bold]#[range=control|8]'$corner$frame$title'  #[norange]'$arrows'#[default]#[pop-default]'
+    for ((i=0;i<${#rows[@]};i++)); do
+        required=$((i+2))
+        row='#[nl]'$edge${rows[i]}
+        if ((required > 3)); then
+            # Reserve a closing line for framed views of at least five rows.
+            if [[ -n $edge ]] && ((required >= 5)); then ((++required)); fi
+            row='#{?#{e|>=:'$size','$required'},'$row',}'
+        fi
+        view+="$row"
+    done
+    if [[ -n $edge ]]; then
+        view+='#{?#{e|>=:'$size',5},#[nl]#[push-default]'$accent'╰#{R:─,#{e|-:#{side-status-width},3}}#[default]#[pop-default],}'
+    fi
+}
+
+compile_drawer() {
+    local i view controls accent edge='' corner='  ' size
+    drawer_config
+    size='#{?@siderail_drawer_size,#{@siderail_drawer_size},'$drawer_height'}'
+    controls=$(tmux show -gqv @siderail_drawer_controls)
+    accent=$(tmux show -gqv @siderail_drawer_color)
+    if [[ -n $accent ]]; then
+        if [[ ! $accent =~ ^(#[0-9a-fA-F]{6}|[a-zA-Z][a-zA-Z0-9]*)$ ]]; then
+            echo 'Siderail: invalid drawer color.' >&2
+            return 1
+        fi
+        accent="#[fg=$accent]"
+    fi
+    if [[ $(tmux show -gqv @siderail_drawer_border) != off ]]; then
+        edge='#[push-default]'$accent'│#[default]#[pop-default]  '
+        corner='╭─ '
+    fi
+    drawer_view "${drawer_ids[0]}"
+    drawer_body=$view
+    for ((i=1;i<${#drawer_ids[@]};i++)); do
+        drawer_view "${drawer_ids[i]}"
+        drawer_body='#{?#{==:#{@siderail_drawer_mode},'"${drawer_ids[i]}"'},'"$view"','"$drawer_body"'}'
+    done
+    drawer_body='#{?#{e|>=:#{client_height},#{e|+:'$size',6}},'"$drawer_body"',}'
+}
+
+drawer_clear() {
+    local i
+    local -a cmd
+    cmd=(set -qu -t "$1" @siderail_snapshot_pane)
+    for ((i=1;i<=9;i++)); do
+        cmd+=(';' set -qu -t "$1" "@siderail_snapshot_$i")
+    done
+    tmux "${cmd[@]}"
+}
+
+drawer_snapshot() {
+    local session=$1 pane=$2 line i=0 text
+    # Plain terminal cells only. Strip controls and trailing blank rows.
+    text=$(tmux capture-pane -p -t "$pane") || return 1
+    while IFS= read -r line; do
+        ((++i))
+        if [[ $line == *';' ]]; then line=${line%?}'\;'; fi
+        tmux set -t "$session" "@siderail_snapshot_$i" "$line"
+    done < <(printf '%s\n' "$text" | LC_ALL=C tr -d '\000-\011\013-\037\177' | tail -n "$((drawer_height-1))")
+    tmux set -t "$session" @siderail_snapshot_pane "$pane"
+}
+
+drawer_popup() {
+    local -a args
+    command -v less >/dev/null || { echo 'Siderail: popup needs less.' >&2; return 1; }
+    args=(display-popup -E -t "$pane" -w 80% -h 75% -T " Preview $pane ")
+    if [[ -n $client ]]; then args+=(-c "$client"); fi
+    tmux "${args[@]}" "tmux capture-pane -p -t $pane | LESSSECURE=1 LESS= less -S -X"
+}
+
+drawer_command() {
+    local op=${1:-toggle} session pane mode i index=0 client=${3:-} token height
+    session=${2:-$(tmux display -p '#{session_id}')}
+    [[ $session =~ ^\$[0-9]+$ ]] || { echo 'Expected a tmux session ID.' >&2; return 2; }
+    if [[ $op == reset ]]; then
+        drawer_clear "$session"
+        tmux set -qu -t "$session" @siderail_drawer_mode \; set -qu -t "$session" @siderail_drawer_open \; \
+            set -qu -t "$session" @siderail_drawer_size \; set -qu -t "$session" @siderail_click
+        return
+    fi
+    if [[ $op == click ]]; then
+        # The first down also fires during double-click. Let popup cancel it.
+        token="$$-$RANDOM"
+        tmux set -t "$session" @siderail_click "$token"
+        sleep 0.4
+        [[ $(tmux show -qv -t "$session" @siderail_click) == "$token" ]] || return 0
+        op=next
+    fi
+    tmux set -qu -t "$session" @siderail_click
+    pane=$(tmux display -p -t "$session:" '#{pane_id}')
+    [[ $pane =~ ^%[0-9]+$ ]] || return 1
+    if [[ $op == popup ]]; then drawer_popup; return; fi
+    if ! read_option @siderail_drawer_body; then
+        ./siderail.tmux
+        read_option @siderail_drawer_body || { echo 'Siderail: install the sidebar first.' >&2; return 1; }
+    fi
+    if [[ $op == toggle && $(tmux display -p -t "$session:" "$drawer_state") == on ]]; then
+        tmux set -t "$session" @siderail_drawer_open off
+        drawer_clear "$session"
+        return
+    fi
+    drawer_config
+    height=$(tmux show -qv -t "$session" @siderail_drawer_size)
+    if [[ $height =~ ^([3-9]|10)$ ]]; then drawer_height=$height; fi
+    mode=$(tmux display -p -t "$session:" '#{@siderail_drawer_mode}')
+    for ((i=0;i<${#drawer_ids[@]};i++)); do
+        if [[ ${drawer_ids[i]} == "$mode" ]]; then index=$i; break; fi
+    done
+    mode=${drawer_ids[index]}
+    case $op in
+        toggle) ;;
+        menu|choose) drawer_menu; return ;;
+        taller|shorter)
+            if [[ $op == taller ]] && ((drawer_height<10)); then ((++drawer_height)); fi
+            if [[ $op == shorter ]] && ((drawer_height>3)); then ((--drawer_height)); fi
+            tmux set -t "$session" @siderail_drawer_size "$drawer_height"
+            ;;
+        cycle|next) mode=${drawer_ids[(index+1)%${#drawer_ids[@]}]} ;;
+        previous) mode=${drawer_ids[(index+${#drawer_ids[@]}-1)%${#drawer_ids[@]}]} ;;
+        *)
+            [[ " ${drawer_ids[*]} " == *" $op "* && $op =~ ^[a-z][a-z0-9_]*$ ]] ||
+                { echo 'Siderail: unknown drawer module.' >&2; return 2; }
+            mode=$op ;;
+    esac
+    drawer_clear "$session"
+    if [[ $mode == preview ]]; then
+        if ((drawer_height>=5)) && [[ $(tmux show -gqv @siderail_drawer_border) != off ]]; then
+            ((--drawer_height))
+        fi
+        drawer_snapshot "$session" "$pane"
+    elif [[ $mode == git && $(tmux show -gqv @siderail_git_helper) == "$PWD/examples/git-refresh" ]]; then
+        ./examples/git-refresh "$pane"
+    fi
+    tmux set -t "$session" @siderail_drawer_mode "$mode" \; set -t "$session" @siderail_drawer_open on
+}
+
+# tmux places bottom rows immediately after a short list. Measure the expanded
+# rows per client, then fill only unused space outside the scrolling range.
+drawer_padding() {
+    local tree=$1 rows height markers=0 separator=$'\037'
+    [[ $tree != *'#[list=left-marker]'* ]] || markers=$((markers+1))
+    [[ $tree != *'#[list=right-marker]'* ]] || markers=$((markers+1))
+    # Ignore escaped hashes (including literal ##[nl] in terminal snapshots).
+    # Keep one byte per line break, plus the unterminated last drawer row.
+    rows='#{s|[#][#]||:#{E:@siderail_measure}}'
+    rows='#{s|[#]\[nl\]|'"$separator"'|:'"$rows"'}'
+    rows='#{n:#{s|[^'"$separator"']+||:'"$rows"'}}'
+    height='#{e|-:#{client_height},#{?#{==:#{status},on},1,#{?#{==:#{status},off},0,#{status}}}}'
+    # Marker lines replace list entries when scrolling. They occupy no
+    # additional rows. R emits nothing for nonpositive repeat counts.
+    height='#{e|+:'"$height"','$((markers-1))'}'
+    padding='#{?#{!=:#{@siderail_drawer_position},tree},#{R:#[nl],#{e|-:'"$height"','"$rows"'}},}'
+}

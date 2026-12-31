@@ -115,6 +115,7 @@ refresh_git() {
 }
 refresh_git
 check_row 4 '2:repo GIT '
+[[ $(tmux show -pv -t "$git_pane" @siderail_git_branch) == "$(git -C "$dir/repo" symbolic-ref --short HEAD)" ]]
 touch "$dir/repo/file"
 refresh_git
 check_row 4 '2:repo GIT*'
@@ -160,7 +161,7 @@ tmux set -g side-status-format 'theme'
 tmux set -gu @siderail_footer_modules
 tmux set -g side-status-format '#I:#W\;'
 ./siderail.tmux
-[[ $(tmux show -gv side-status-format) == *'#{E:@siderail_after};' ]]
+[[ $(tmux show -gv side-status-format) == *'#{E:@siderail_after};'* ]]
 ./siderail.tmux unload
 [[ $(tmux show -gv side-status-format) == '#I:#W;' ]]
 # Large themes exceed the tmux message limit if sent three times together.

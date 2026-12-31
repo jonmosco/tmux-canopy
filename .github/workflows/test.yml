@@ -26,7 +26,7 @@ jobs:
         working-directory: upstream
         run: |
           sudo apt-get update
-          sudo apt-get install -y automake bison build-essential libevent-dev libncurses-dev pkg-config shellcheck
+          sudo apt-get install -y automake bison build-essential libevent-dev libncurses-dev pkg-config shellcheck less
           sh autogen.sh
           ./configure --prefix="$RUNNER_TEMP/local"
           make -j2
@@ -42,3 +42,5 @@ jobs:
           bash tests/smoke.sh
           bash tests/modules.sh
           bash tests/scale.sh
+          bash tests/drawer.sh
+          bash tests/git.sh

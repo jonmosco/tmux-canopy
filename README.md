@@ -2,7 +2,7 @@
 
 Add modules to tmux's native `side-status` tree. Siderail uses tmux formats
 for rendering and keeps the existing window and session click targets.
-It creates no panes, starts no daemon and needs no fzf.
+The sidebar needs no dedicated pane, daemon or fzf.
 
 Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
 The default is manual pane badges. All other modules are opt-in.
@@ -44,6 +44,78 @@ The default tree shows session headers only with multiple sessions. Client
 counts update on the next native redraw, which can lag after attachment.
 The optional `@siderail_footer_modules` row follows the list, so it can
 appear above the bottom edge of a short tree.
+
+## Drawer
+
+Open a bottom drawer without leaving the active pane. It starts hidden.
+For a local checkout, put these settings before the Siderail plugin line
+and reload tmux. Adjust the path for a TPM installation.
+
+```tmux
+set -g @siderail_drawer 'on'
+set -g @siderail_drawer_modules 'pane git preview'
+set -g @siderail_drawer_height 7
+set -g @siderail_drawer_controls 'on'
+set -g @siderail_git_auto 'on'
+run-shell '~/repos/tmux-siderail/examples/git.tmux'
+```
+
+With controls enabled and tmux mouse mode on, the Git view looks like this.
+
+```text
+╭─ ⑂ GIT                    ‹  ›
+│  Branch    main
+│  Modified  3
+│  Staged    1
+│  Untracked 2
+│  Remote    ↑2 ↓0
+╰───────────────────────────────
+```
+
+| Action | Mouse or keyboard | Shell command from the checkout |
+| --- | --- | --- |
+| Toggle | Prefix + Alt-d | `./siderail.tmux drawer toggle` |
+| Next view | Title, › or prefix + Alt-i | `./siderail.tmux drawer next` |
+| Previous view | ‹ | `./siderail.tmux drawer previous` |
+| View and size menu | Right-click title or prefix + Alt-m | `./siderail.tmux drawer menu` |
+| Expand terminal snapshot | Double-click title, then q to close | `./siderail.tmux drawer popup` |
+| Adjust height | + or - in the menu | `./siderail.tmux drawer taller` or `shorter` |
+
+Bindings are opt-in. Existing assignments win. The title waits briefly
+for a second click before cycling. The popup requires `less`. Use
+`./siderail.tmux drawer pane`, `git` or `preview` to select a view directly.
+Each session remembers its selection, visibility and height until
+`./siderail.tmux drawer reset` restores the configured defaults.
+
+### Appearance
+
+The first configured module is the initial view. Colors inherit from the
+row by default. For a Dracula accent, set `@siderail_drawer_color` to
+`'#AA99FF'`. Set `@siderail_drawer_icons` or `@siderail_drawer_border` to
+`off` for a simpler header. Height is a maximum of 3–10 rows, including
+the title. A closing rule appears on framed views of five rows or more.
+Short clients hide the drawer to leave six rows for the tree and headers.
+
+Bottom placement counts native `#[nl]` breaks in the expanded format per
+client. Set `@siderail_drawer_position` to `tree` to follow the last row
+instead, especially for custom layouts with other kinds of line breaks.
+See [drawer extensions](MODULES.md#drawer-extensions) to add a view.
+
+### Data and privacy
+
+- **Pane** follows the active pane and shows its command, folder and size.
+- **Git** refreshes on opening the view with the bundled provider loaded.
+  Modified counts unstaged tracked changes. Staged and modified can both
+  include the same file. Arrows count commits ahead of and behind the local
+  upstream reference. No fetch runs. Optional `@siderail_git_auto` refreshes
+  on window and pane changes and on command completion for shells that emit
+  OSC 133. Other shells can run `examples/git-refresh` manually. External
+  file changes appear on the next refresh. Automatic hooks apply server-wide.
+- **Preview** captures recent visible terminal rows on selection, including
+  cycling. Clients in the same session can see the text. The rows stay in
+  tmux session options until closing, switching views, resetting or unloading.
+  Switching panes hides the previous snapshot. Select preview again to
+  refresh it. Omit `preview` from the list to avoid capture while cycling.
 
 ## Diagnostics and narrow layouts
 
@@ -134,6 +206,8 @@ shellcheck -x siderail.tmux tests/*.sh examples/*
 bash tests/smoke.sh
 bash tests/modules.sh
 bash tests/scale.sh
+bash tests/drawer.sh
+bash tests/git.sh
 ```
 
 Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale

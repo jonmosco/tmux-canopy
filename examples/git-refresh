@@ -1,15 +1,48 @@
 #!/usr/bin/env bash
-# Call after a repository-changing command in the pane's shell.
+# Publish a bounded snapshot. Never interpolate Git text into a shell or format.
 set -eu
-: "${TMUX_PANE:?Run inside tmux}"
+set -o pipefail
+pane=${1:-${TMUX_PANE:-}}
+[[ $pane =~ ^%[0-9]+$ ]] || { echo 'Run git-refresh inside tmux.' >&2; exit 2; }
+if (( $# )); then
+    path=$(tmux display -p -t "$pane" '#{pane_current_path}')
+    [[ -n $path ]] || exit 0
+    cd -- "$path" || exit 0
+fi
 path=$(pwd -P)
-state=none
-if changes=$(git --no-optional-locks status --porcelain --untracked-files=normal 2>/dev/null); then
-    if [[ -n $changes ]]; then state=dirty; else state=clean; fi
+# Porcelain v2 quotes unusual file names. Discard names before storing output.
+if summary=$(git --no-optional-locks -c core.fsmonitor=false status --porcelain=v2 \
+        --branch --untracked-files=all 2>/dev/null | LC_ALL=C awk '
+    /^# branch.head / {branch=$3; next}
+    /^# branch.ab / {ahead=0+$3; behind=0-$4; upstream=1; next}
+    /^[12] / {
+        if (substr($2,1,1)!=".") staged++
+        if (substr($2,2,1)!=".") modified++
+    }
+    /^u / {conflicts++}
+    /^\? / {untracked++}
+    END {
+        if (branch=="(detached)") branch="detached"
+        dirty=staged+modified+conflicts+untracked
+        printf "%s %d %d %d %d %s %s %s", dirty?"dirty":"clean", \
+          modified,staged,untracked,conflicts,upstream?ahead:"-",upstream?behind:"-",branch
+    }'); then
+    read -r state modified staged untracked conflicts ahead behind branch <<< "$summary"
+else
+    state=none modified=0 staged=0 untracked=0 conflicts=0 ahead=- behind=- branch=
 fi
-if [[ $(tmux show -pqv -t "$TMUX_PANE" @siderail_git_state) != "$state" ||
-      $(tmux show -pqv -t "$TMUX_PANE" @siderail_git_path) != "$path" ]]; then
-    if [[ $path == *';' ]]; then path=${path%?}'\;'; fi
-    tmux set -p -t "$TMUX_PANE" @siderail_git_path "$path" \; \
-        set -p -t "$TMUX_PANE" @siderail_git_state "$state"
+if (( $# )) && [[ $(tmux display -p -t "$pane" '#{pane_current_path}') != "$path" ]]; then
+    exit 0
 fi
+keys=(state modified staged untracked conflicts ahead behind branch path)
+values=("$state" "$modified" "$staged" "$untracked" "$conflicts" "$ahead" "$behind" "$branch" "$path")
+current=$(tmux display -p -t "$pane" '#{@siderail_git_state} #{@siderail_git_modified} #{@siderail_git_staged} #{@siderail_git_untracked} #{@siderail_git_conflicts} #{@siderail_git_ahead} #{@siderail_git_behind} #{@siderail_git_branch} #{@siderail_git_path}')
+[[ $current != "${values[*]}" ]] || exit 0
+cmd=()
+for i in "${!keys[@]}"; do
+    text=${values[i]}
+    if [[ $text == *';' ]]; then text=${text%?}'\;'; fi
+    if (( i )); then cmd+=(';'); fi
+    cmd+=(set -p -t "$pane" "@siderail_git_${keys[i]}" "$text")
+done
+tmux "${cmd[@]}"

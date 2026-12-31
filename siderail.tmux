@@ -5,11 +5,14 @@ cd "$(dirname "$0")"
 source lib/modules.sh
 source lib/format.sh
 source lib/doctor.sh
+source lib/drawer.sh
+source lib/controls.sh
 action=${1:-install}
 
 case $action in
+    drawer) shift; drawer_command "$@"; exit 0 ;;
     install|doctor|unload|reinstall) ;;
-    *) echo 'Usage: siderail.tmux [doctor|unload|reinstall]' >&2; exit 2 ;;
+    *) echo 'Usage: siderail.tmux [drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
 esac
 
 read_option side-status-format || {
@@ -39,7 +42,11 @@ fi
 slots=(before after header footer session)
 if [[ $action == unload ]]; then
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
-    for slot in "${slots[@]}" installed original; do
+    drawer_controls off
+    while read -r session_id; do
+        drawer_command reset "$session_id"
+    done < <(tmux list-sessions -F '#{session_id}')
+    for slot in "${slots[@]}" drawer_body measure installed original; do
         tmux set -gu "@siderail_$slot"
     done
     exit 0
@@ -72,11 +79,15 @@ for slot in "${slots[@]}"; do
     esac
 done
 if [[ $action == doctor ]]; then exit 0; fi
+compile_drawer
 compose_format
 # Keep long theme templates in separate commands to fit tmux's message limit.
 write_template @siderail_original "$original"
 tmux set -g @siderail_before "$before" \; set -g @siderail_after "$after" \; \
     set -g @siderail_header "$header" \; set -g @siderail_footer "$footer" \; \
     set -g @siderail_session "$session"
+write_template @siderail_measure "$measure"
+write_template @siderail_drawer_body "$drawer_body"
 write_template @siderail_installed "$format"
 write_template side-status-format "$format"
+drawer_controls "$(tmux show -gqv @siderail_drawer_controls)"

@@ -29,6 +29,14 @@ agent support. Each stage ends with a testable release criterion.
 - [x] Run macOS and Linux checks and configure Linux CI with pinned tmux.
 - [ ] Expand automated style assertions and test several additional themes.
 
+## Drawer release · v0.2.0
+
+- [x] Render a bottom-aligned drawer with theme-aware borders, per-session
+  selection, height controls and independent third-party views.
+- [x] Exercise clickable arrows, the native menu, popup and key preservation.
+- [x] Publish local Git counts and upstream divergence on explicit refresh
+  or optional tmux events. Keep terminal previews on demand.
+
 ## 4. Import Canopy snapshots behind an opt-in
 
 - [ ] Define a synthetic report fixture and adapter contract before choosing

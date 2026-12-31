@@ -13,6 +13,20 @@ The rendered suite covers actual cells, clicks, copy mode, client counts
 and external providers. Width policies, automatic agent awareness and
 attention navigation remain design work.
 
+## Drawer rendering
+
+`lib/drawer.sh` composes the active pane, Git, preview and external views.
+The format counts native line breaks, excludes scroll markers and repeats
+blank rows outside the scrolling range. tmux evaluates this per client
+when the drawer is open. Custom templates using literal newlines can
+select tree placement. The row budget and selection are session-local.
+
+`lib/controls.sh` registers only unoccupied keys and compares each current
+binding with its saved definition before removal. Git owns its optional
+indexed hooks and stores metadata on the source pane. The drawer reads that
+metadata only while the pane directory matches. A popup uses tmux's
+temporary display-popup and a local pager.
+
 ## Native rendering contract
 
 Source baseline in `~/repos/tmux` at `2e7a5911` (3.9-rc environment)

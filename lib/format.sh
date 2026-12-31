@@ -29,7 +29,14 @@ compose_format() {
         *) exit 0 ;;
     esac
     if [[ -n $header ]]; then format='#{?#{E:@siderail_header},#{E:@siderail_header}#[nl],}'$format; fi
-    if [[ -n $footer ]]; then format=$format'#{?#{E:@siderail_footer},#[nolist]#{E:@siderail_footer},}'; fi
+    local gap=''
+    if [[ -n $footer ]]; then
+        format=$format'#{?#{E:@siderail_footer},#[nolist]#{E:@siderail_footer},}'
+        gap='#{?#{E:@siderail_footer},#[nl],}'
+    fi
+    measure=$format$gap'#{E:@siderail_drawer_body}'
+    drawer_padding "$format"
+    format+='#{?#{==:'"$drawer_state"',on},#[nolist]'"$gap$padding"'#{E:@siderail_drawer_body},}'
 }
 
 # tmux's argv parser consumes a final semicolon as a command separator,

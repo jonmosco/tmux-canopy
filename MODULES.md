@@ -126,6 +126,26 @@ fragments with no data, an inactive pane, a long window name and a narrow
 sidebar. A mounted definition can be changed without reinstalling Siderail.
 Never modify the traditional status options from an extension.
 
+## Drawer extensions
+
+Each drawer view has a unique lowercase ID. The first listed view is the
+default. After changing the list or height, reload Siderail. Use a trusted
+format with explicit native line breaks for the body.
+
+```tmux
+set -g @siderail_drawer_module_workspace '  Session  #{q/h:session_name}#[nl]  Windows  #{session_windows}'
+set -g @siderail_drawer_modules 'pane workspace git preview'
+```
+
+Run `./siderail.tmux drawer workspace` to open the example. Siderail adds
+the title in native control range 8 and optional arrows in ranges 7 and 9.
+Budget one row for the title and one for the closing rule on framed views
+at least five rows high. Custom authors must enforce this limit themselves. Avoid ranges, commands, recursive expansion
+of data and unscoped styles. Use `q/h` for literal hash signs in data.
+Reserved names include `pane`, `git`, `preview`, `toggle`, `next`, `previous`,
+`reset`, `popup`, `menu`, `taller`, `shorter`, `click`, `cycle` and `choose`.
+The menu assigns numeric shortcuts to the first nine configured views.
+
 ## Lessons from status-line plugins
 
 - [Catppuccin](https://github.com/catppuccin/tmux/blob/main/docs/reference/status-line.md)
