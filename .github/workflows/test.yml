@@ -44,3 +44,4 @@ jobs:
           bash tests/scale.sh
           bash tests/drawer.sh
           bash tests/git.sh
+          bash tests/refresh.sh

@@ -27,6 +27,18 @@ indexed hooks and stores metadata on the source pane. The drawer reads that
 metadata only while the pane directory matches. A popup uses tmux's
 temporary display-popup and a local pager.
 
+### Optional timed updates
+
+`lib/refresh.sh` installs one named native `set-hook -B` monitor per
+enabled view. It matches attached clients to sessions, checks the active
+view and available height, and returns the current time divided into
+intervals or an empty string. Only changed, nonempty values dispatch
+work. The handler rechecks visibility and deduplicates linked Git panes.
+Preview rechecks its session and pane before replacing changed rows.
+The monitor runs inside tmux independently of redraws. No external
+scheduler or persistent process is required. Reload replaces subscriptions.
+Disabling an interval or unloading removes the corresponding monitor.
+
 ## Native rendering contract
 
 Source baseline in `~/repos/tmux` at `2e7a5911` (3.9-rc environment)

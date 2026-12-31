@@ -124,15 +124,29 @@ drawer_clear() {
 }
 
 drawer_snapshot() {
-    local session=$1 pane=$2 line i=0 text
+    local session=$1 pane=$2 filter=${3:-} line i=0 text limit=$((drawer_height-1))
+    local -a cmd
+    if ((drawer_height>=5)) && [[ $(tmux show -gqv @siderail_drawer_border) != off ]]; then
+        ((--limit))
+    fi
     # Plain terminal cells only. Strip controls and trailing blank rows.
     text=$(tmux capture-pane -p -t "$pane") || return 1
+    text=$(printf '%s\n' "$text" | LC_ALL=C tr -d '\000-\011\013-\037\177' | tail -n "$limit")
+    if [[ -n $filter ]]; then
+        local old='#{@siderail_snapshot_pane}'
+        for ((i=1;i<=9;i++)); do old+=$'\n'"#{@siderail_snapshot_$i}"; done
+        [[ $(tmux display -p -t "$session:" "$old") != "$pane"$'\n'"$text" ]] || return 0
+        [[ " $(tmux display -p "$filter")" == *" $session:$pane:$drawer_height "* ]] || return 0
+    fi
+    cmd=(set -qu -t "$session" @siderail_snapshot_pane)
+    i=0
     while IFS= read -r line; do
         ((++i))
         if [[ $line == *';' ]]; then line=${line%?}'\;'; fi
-        tmux set -t "$session" "@siderail_snapshot_$i" "$line"
-    done < <(printf '%s\n' "$text" | LC_ALL=C tr -d '\000-\011\013-\037\177' | tail -n "$((drawer_height-1))")
-    tmux set -t "$session" @siderail_snapshot_pane "$pane"
+        cmd+=(';' set -t "$session" "@siderail_snapshot_$i" "$line")
+    done <<< "$text"
+    for ((i++;i<=9;i++)); do cmd+=(';' set -qu -t "$session" "@siderail_snapshot_$i"); done
+    tmux "${cmd[@]}" \; set -t "$session" @siderail_snapshot_pane "$pane"
 }
 
 drawer_popup() {
@@ -199,9 +213,6 @@ drawer_command() {
     esac
     drawer_clear "$session"
     if [[ $mode == preview ]]; then
-        if ((drawer_height>=5)) && [[ $(tmux show -gqv @siderail_drawer_border) != off ]]; then
-            ((--drawer_height))
-        fi
         drawer_snapshot "$session" "$pane"
     elif [[ $mode == git && $(tmux show -gqv @siderail_git_helper) == "$PWD/examples/git-refresh" ]]; then
         ./examples/git-refresh "$pane"

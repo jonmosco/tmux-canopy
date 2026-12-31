@@ -103,6 +103,31 @@ client. Set `@siderail_drawer_position` to `tree` to follow the last row
 instead, especially for custom layouts with other kinds of line breaks.
 See [drawer extensions](MODULES.md#drawer-extensions) to add a view.
 
+### Refresh visible drawers
+
+Add these optional settings **before** loading Siderail, then reload it.
+Both default to `0`, which disables timed updates for that view.
+
+```tmux
+set -g @siderail_git_refresh_interval 5
+set -g @siderail_preview_refresh_interval 2
+```
+
+Use whole seconds from 1 to 9999. Native tmux format monitors check
+visibility once a second. While a view is visible, updates follow the
+configured time boundaries, so the first update can come sooner. The
+sidebar must be enabled, the drawer open and at least one attached
+terminal tall enough to show it. Multiple clients sharing a session
+share its snapshot. Siderail leaves `status-interval` alone.
+
+The Git interval needs the bundled `examples/git.tmux` provider. It picks up
+background file changes even when no shell command finishes. The separate
+`@siderail_git_auto` event hooks still update Git badges across the server.
+
+**Preview privacy** — With timed Preview enabled, switching panes while
+Preview is visible automatically captures the newly active pane on the
+next refresh. Leave the interval at zero for manual snapshots only.
+
 ### Data and privacy
 
 - **Pane** follows the active pane and shows its command, folder and size.
@@ -116,8 +141,8 @@ See [drawer extensions](MODULES.md#drawer-extensions) to add a view.
 - **Preview** captures recent visible terminal rows on selection, including
   cycling. Clients in the same session can see the text. The rows stay in
   tmux session options until closing, switching views, resetting or unloading.
-  Switching panes hides the previous snapshot. Select preview again to
-  refresh it. Omit `preview` from the list to avoid capture while cycling.
+  Switching panes hides the previous snapshot. With the default interval,
+  select preview again to refresh it. Omit `preview` from the list to avoid capture while cycling.
 
 ## Diagnostics and narrow layouts
 
@@ -210,6 +235,7 @@ bash tests/modules.sh
 bash tests/scale.sh
 bash tests/drawer.sh
 bash tests/git.sh
+bash tests/refresh.sh
 ```
 
 Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale
