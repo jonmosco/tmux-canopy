@@ -1,0 +1,30 @@
+# shellcheck shell=bash
+# Built-ins are trusted inline formats. External definitions are resolved by
+# tmux at expansion time, so TPM load order doesn't matter.
+compile_slot() {
+    local slot=$1 list=$2 id seen=' ' fragment kind LC_ALL=C
+    compiled=''
+    while IFS= read -r id; do
+        [[ -n $id ]] || continue
+        if [[ ! $id =~ ^[a-z][a-z0-9_]*$ ]]; then
+            printf 'Siderail: invalid module ID in %s: %s\n' "$slot" "$id" >&2
+            return 1
+        fi
+        [[ $seen != *" $id "* ]] || continue
+        seen+="$id "
+        kind=builtin
+        case "$id" in
+            manual) fragment='#{P:#{?@siderail_badge,#{@siderail_badge} ,}}' ;;
+            sync) fragment='#{?synchronize-panes,SYNC ,}' ;;
+            splits) fragment='#{?#{>:#{window_panes},1}, [#{window_panes}],}' ;;
+            mode) fragment='#{?client_prefix,PREFIX,#{?pane_in_mode,#{?#{==:#{pane_mode},copy-mode},COPY,MODE},NORMAL}}' ;;
+            clients) fragment='#{?#{>:#{session_attached},1}, (#{session_attached} clients),}' ;;
+            *) kind=external; fragment='#{E:@siderail_module_'$id'}' ;;
+        esac
+        if [[ $action == doctor ]]; then doctor_module "$id" "$slot" "$kind"; fi
+        if [[ $kind == builtin ]]; then
+            fragment='#{?@siderail_override_'$id',#{E:@siderail_override_'$id'},'$fragment'}'
+        fi
+        compiled+="$fragment"
+    done <<< "${list// /$'\n'}"
+}
