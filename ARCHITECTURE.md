@@ -1,0 +1,131 @@
+# Siderail architecture
+
+## Current boundary
+
+The TPM entry point probes the global session format and tracks the original
+and installed strings. `lib/modules.sh` compiles ordered slots from native
+built-ins and external format references. `lib/format.sh` inserts them into
+window and session ranges and optionally around the list. The default
+manual pane loop includes inactive splits. The [module guide](MODULES.md)
+documents the interface. The Git and task providers are independent examples.
+
+The rendered suite covers actual cells, clicks, copy mode, client counts
+and external providers. Width policies, automatic agent awareness and
+attention navigation remain design work.
+
+## Native rendering contract
+
+Source baseline in `~/repos/tmux` at `2e7a5911` (3.9-rc environment)
+
+- `options-table.c` defines the session-scoped format. The default switches
+  between single and multiple sessions. With several sessions it lists
+  session headers and expands windows for the client's session. Both normal
+  and current window branches carry window ranges. The current row sets
+  list focus. Insert inside these ranges, preserving indices, flags,
+  styles, list markers, line breaks and the focus token.
+- `status.c` expands the format per client, caches the expanded string and
+  draws into a bounded screen. A separator can consume a column. A configured
+  width is a hint for badge density. Leave actual clipping and resizing to
+  tmux. Never rewrite a shared format on one client's resize.
+- `screen-redraw.c`, `server-client.c` and `key-bindings.c` handle placement,
+  mouse routing and SideStatus bindings. A badge remains part of its window
+  target. Clicking it must retain the user's existing action.
+
+## Proposed components
+
+See [the module API](MODULES.md) for extension options, slot ownership
+and examples of independently distributed features.
+
+| Component | Reads | Produces |
+| --- | --- | --- |
+| Setup and format composer | Capability, global template, opt-in settings | One decorated template and an ownership record |
+| Manual renderer | Pane-local `@siderail_badge` | Existing pane-order symbols |
+| Optional adapter | Committed lifecycle snapshot, live pane and process identity | Validated events keyed by server and pane ID |
+| Reducer | Events, snapshot time and acknowledgements | Pane state, window priority and distinct session counts |
+| Publisher | Changed projections | Owned tmux options with bounded symbols or integers |
+| Attention command | Invoking client, fresh state and window links | One validated target or a no-op |
+
+### Setup and theme coexistence
+
+Keep the literal fallback for compatibility. Offer an explicit marker
+`#{@siderail_slot}` in a window context that takes precedence over fallback.
+Replace markers in the original template in one pass. A custom session
+override remains user-owned. Store original and installed strings separately
+on the server. On reload compare against the installed string, rebuilding
+from the original only when still owned. On mismatch leave the new theme
+intact and offer explicit reinstallation. Restore only on an exact match.
+Never evaluate a saved template through a shell.
+
+Inherit row style and use plain symbols with ASCII alternatives. Leave
+manual output intact. Add a separate optional window signal before manual
+badges, with a compact single symbol at narrow widths and bounded counts
+when space permits. Select density with native format conditions. Session
+totals require a session context and their own explicit slot. Never rename
+windows, set borders or enable side-status on the user's behalf.
+
+### Lifecycle input and freshness
+
+Canopy reference in `~/tmux-canopy` at `172ce40`
+
+- `lib/agent_kinds.py` and `lib/agent_reporting.py` distinguish wrappers,
+  process ancestry and nested agents. A foreground command alone cannot
+  establish a request. Match the reported pane PID to the live root, verify
+  agent ancestry, kind, PID and birth identity, and reject dead panes,
+  unsupported identities, malformed, future or expired records.
+- `lib/agent-hook.py` and `lib/codex-hook.py` translate provider lifecycles.
+  Read existing pane options under `@tmux_canopy_agent_` only when enabled.
+  Allowlist source, session, turn, pane_pid, process_pid, process_birth,
+  status, since, updated, request_agent and subagents. Treat identifiers
+  as opaque. Discard tool text and labels. Never read prompts or replies.
+- `lib/subagent_state.py` bounds the child list at eight. Parse its
+  semicolon-separated records of ID, label, state, timestamp and tool.
+  Merge by child ID within the parent generation. A mirrored parent request
+  and its requesting child represent one waiting pane. A child stop removes
+  only that child. Parent replacement invalidates all children.
+
+Start with an explicit sync command for existing reports. Canopy's
+`scripts/agent-refresh` reloads its own views. Reading pane options alone
+provides no reliable post-write notification. Prove a producer callback
+after a complete write or another verified tmux event before enabling live
+sync. Never call Canopy's launcher or install a second provider hook chain.
+
+Serialize updates per server, reread the latest snapshot after acquiring
+ownership and reject obsolete generations. Coalesce bursts, publish changed
+values only and ignore self-generated writes. Use native option redraw where
+sufficient. Verify refresh on all affected clients. On topology events
+reconcile links and remove orphaned projections. For expiry use a bounded
+one-shot deadline with generation recheck. If unavailable, suppress expired
+output via native time checks on redraw and revalidate on every action.
+No guarantee of instant process-exit detection without a corresponding event.
+
+### Attention and completion
+
+Rank validated needs-input above interrupted, working and quiet states.
+Use the earliest unresolved request time, independent of subsequent activity.
+A matching resolution clears that request. Focus alone cannot resolve it.
+Keep unread completion as a separate flag keyed by pane generation and turn.
+Only an observed completion creates it. Explicit acknowledgement clears that
+version alone. Start with shared server-wide acknowledgement semantics.
+
+Reduce children to one pane, panes to a window, then distinct pane IDs per
+session. A linked window contributes once in each containing session and
+once across the server. Keep link destinations separate from state.
+
+Canopy's `scripts/tree-source` and `scripts/jump-agent` illustrate waiting
+order, deduplication and cycling. Capture the invoking client explicitly.
+Sort requests by oldest first, breaking ties by numeric pane ID. Prefer a
+link in the client's current session, then lowest session ID. Recheck the
+link, request and client before targeting the session, window and pane.
+Skip vanished targets. Scope switch-client to the caller. Window selection
+is shared within a session and active pane selection within a window, so
+clients sharing those objects can observe focus changes.
+
+## External design references
+
+| Project | Decision for Siderail |
+| --- | --- |
+| [tmux-agent-pulse](https://github.com/jerriclynsjohn/tmux-agent-pulse) | Borrow live-identity checks, window priority and ownership-aware removal. Avoid its ticker. |
+| [tmux-attention](https://github.com/cengebretson/tmux-attention) | Its delayed clearing rechecks the marker. Apply that guard to acknowledgement and expiry while keeping requests sticky. |
+| [tmux-agent-indicator](https://github.com/accessd/tmux-agent-indicator) | Adapt configurable session dots and inherited colors to optional native header counts. Leave borders untouched. |
+| [tmux-agent-status](https://github.com/samleeney/tmux-agent-status) | Test start, resume, tool activity and stop as separate events. Keep provider details behind adapters. |
+| [tmux-claude-status](https://github.com/grrowl/tmux-claude-status) | Preserve existing titles and prefix small signals. Skip forced pane title bars and configuration editing. |
