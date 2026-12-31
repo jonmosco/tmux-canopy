@@ -10,7 +10,7 @@ doctor_header() {
     if tmux show-options | grep "^side-status-format " >/dev/null; then
         printf 'Session-local format overrides the global template.\n'
     fi
-    printf 'Built-ins: manual sync splits mode clients\n'
+    printf 'Built-ins: manual sync splits mode clients activity bell silence zoom marks favorites directory history command layout\n'
     tmux show -g | awk '/^@siderail_module_[a-z][a-z0-9_]* / {
         sub(/^@siderail_module_/, "", $1)
         printf "External: %s\n", $1

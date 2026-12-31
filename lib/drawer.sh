@@ -234,6 +234,8 @@ drawer_padding() {
     height='#{e|-:#{client_height},#{?#{==:#{status},on},1,#{?#{==:#{status},off},0,#{status}}}}'
     # Marker lines replace list entries when scrolling. They occupy no
     # additional rows. R emits nothing for nonpositive repeat counts.
-    height='#{e|+:'"$height"','$((markers-1))'}'
+    local offset=$((markers-1))
+    if [[ $views == on ]]; then offset='#{?@siderail_view_body,1,'$offset'}'; fi
+    height='#{e|+:'"$height"','$offset'}'
     padding='#{?#{!=:#{@siderail_drawer_position},tree},#{R:#[nl],#{e|-:'"$height"','"$rows"'}},}'
 }

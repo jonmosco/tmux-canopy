@@ -1,6 +1,8 @@
 # Pluggable side-status modules
 
-The initial interface ships with manual, sync, splits, mode and clients.
+See the [built-in module list](README.md#quick-start) for names and slots.
+Native views reuse the before, after and session slots. The outline draws
+its own pin and pane mark, and the alerts view includes flag symbols.
 Git and task are standalone examples. The design alternatives and attention
 features below describe future choices.
 

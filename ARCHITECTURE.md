@@ -9,6 +9,21 @@ window and session ranges and optionally around the list. The default
 manual pane loop includes inactive splits. The [module guide](MODULES.md)
 documents the interface. The Git and task providers are independent examples.
 
+When views are enabled, `lib/views.sh` generates native list rows and an
+ordered sequence of target IDs from the same tmux loops and filters.
+A key press resolves the cursor against fresh IDs under a session lock.
+Only selection and jumping change focus. Each client enters the `siderail`
+key table independently. The session owns the displayed view and cursor,
+and window options hold folds and window pins. Theme mode expands the
+saved decorated template. Both branches share drawer measurement and slots.
+
+At install time, `lib/view-theme.sh` recognizes the slot-aware Dracula Pro
+layout by its toolbar, heading, scroll markers and complete range rows.
+It reuses the flat window and pane rows and the session rows as trusted
+tmux formats. Siderail supplies pin and fold glyphs and moves list focus
+independently of the theme's active colors. Incomplete matches use the
+portable renderer. Reloading rebuilds open views without selecting a target.
+
 The rendered suite covers actual cells, clicks, copy mode, client counts
 and external providers. Width policies, automatic agent awareness and
 attention navigation remain design work.

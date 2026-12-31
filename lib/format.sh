@@ -28,6 +28,10 @@ compose_format() {
             ;;
         *) exit 0 ;;
     esac
+    theme=$format
+    if [[ $views == on ]]; then
+        format='#{?@siderail_view_body,#{E:@siderail_view_body},#{T:@siderail_theme}}'
+    fi
     if [[ -n $header ]]; then format='#{?#{E:@siderail_header},#{E:@siderail_header}#[nl],}'$format; fi
     local gap=''
     if [[ -n $footer ]]; then
@@ -35,7 +39,7 @@ compose_format() {
         gap='#{?#{E:@siderail_footer},#[nl],}'
     fi
     measure=$format$gap'#{E:@siderail_drawer_body}'
-    drawer_padding "$format"
+    drawer_padding "$theme"
     format+='#{?#{==:'"$drawer_state"',on},#[nolist]'"$gap$padding"'#{E:@siderail_drawer_body},}'
 }
 

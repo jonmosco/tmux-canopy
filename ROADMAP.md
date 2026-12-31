@@ -1,6 +1,6 @@
 # Siderail implementation roadmap
 
-The initial implementation includes named slots, reversible setup, five
+The initial implementation includes named slots, reversible setup, native
 built-ins, Git and task examples and isolated rendered tests. Open items
 include additional coverage for features already shipped. Follow [the architecture](ARCHITECTURE.md)
 and [contributor guide](AGENTS.md). Ship the native core independently of
@@ -36,6 +36,13 @@ agent support. Each stage ends with a testable release criterion.
 - [x] Exercise clickable arrows, the native menu, popup and key preservation.
 - [x] Publish local Git counts and upstream divergence on explicit refresh
   or optional tmux events. Keep terminal previews on demand.
+
+## Native views
+
+- [x] Add window alerts, zoom, marks, pins and active pane metadata.
+- [x] Support folding, filtering, pinning and keyboard selection without a sidebar pane.
+- [x] Exercise native alert changes, rapid keys, closed targets and binding cleanup.
+- [ ] Explore independent highlights for clients sharing one session.
 
 ## 4. Import Canopy snapshots behind an opt-in
 

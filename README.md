@@ -1,7 +1,8 @@
 # tmux-siderail
 
-Add modules to tmux's native `side-status` tree. Siderail uses tmux formats
-for rendering and keeps the existing window and session click targets.
+tmux 3.9 introduces `side-status`, a native vertical status line.
+Siderail adds modules and keyboard navigation to its sidebar tree. It uses
+tmux formats for rendering and keeps the existing window and session click targets.
 The sidebar needs no dedicated pane, daemon or fzf.
 
 This project is new and takes some of the lessons learned from the development of tmux-canopy.
@@ -39,6 +40,12 @@ Set a list to `''` to disable it. Duplicate names in one list appear once.
 | `manual` | before | Each pane's badge in pane order |
 | `sync` | before | `SYNC` when synchronize-panes is on |
 | `splits` | after | `[N]` when the window has multiple panes |
+| `activity`, `bell`, `silence` | before | `●`, `!`, `◌` for native window alerts |
+| `zoom`, `marks`, `favorites` | before | `Z` for zoom, `◆` for the marked window, `★` for a pinned window |
+| `directory` | after | Active pane's directory basename |
+| `command` | after | Foreground program and elapsed seconds while OSC 133 reports a running command |
+| `history` | after | Active pane's scrollback usage and limit |
+| `layout` | after | Columns, rows, mixed splits or single-pane dimensions |
 | `mode` | header | `PREFIX`, `COPY`, `MODE` or `NORMAL` for this client |
 | `clients` | session | Attached count above one on native session headers |
 
@@ -46,6 +53,58 @@ The default tree shows session headers only with multiple sessions. Client
 counts update on the next native redraw, which can lag after attachment.
 The optional `@siderail_footer_modules` row follows the list, so it can
 appear above the bottom edge of a short tree.
+
+## Native views and keyboard browsing
+
+To try the views, put the following before Siderail loads and reload tmux.
+Your existing tree stays visible until you select a view.
+
+```tmux
+set -g @siderail_views on
+```
+
+Press **prefix + Alt-v** to cycle through the following views and back to
+your theme. **Prefix + Alt-b** starts browsing the current view or opens
+the outline from your theme.
+
+| View | Rows |
+| --- | --- |
+| `outline` | Current session's windows with foldable pane rows for splits |
+| `windows` | Current session's windows without children |
+| `sessions` | All sessions with their window counts |
+| `favorites` | Pinned sessions and pinned windows in this session |
+| `alerts` | Windows in this session with bell, activity or silence flags |
+
+| While browsing | Action |
+| --- | --- |
+| ↑ / ↓ or `k` / `j` | Move the highlight without changing focus |
+| Enter / Esc | Select the highlighted target or leave browsing in the current view |
+| Tab / `q` | Cycle views or return to the theme |
+| Space | Fold or expand a split window in the outline |
+| `f` | Pin or unpin the session or window. Pane rows pin their parent. |
+| `m` / `M` | Toggle tmux's marked pane on a pane or window row, or jump to the mark |
+
+Pinned entries sort first in the outline, windows and sessions views.
+Views use native mouse ranges, the configured modules, header, footer and
+drawer. With the slot-aware Dracula Pro sidebar, all five views inherit
+the toolbar, scroll markers, row colors and icons. The underline follows
+the browsing cursor while the active window keeps its highlight. Other
+layouts use the portable view renderer. Press `q` while browsing to
+restore the full original tree.
+
+Clients in the same session share the active view and highlight.
+Pins and folds follow the tmux window
+or session until toggled or destroyed. Existing bindings take precedence.
+
+From the checkout inside tmux, use `./siderail.tmux view alerts` to open
+a view directly or `./siderail.tmux view theme` to return. Set
+`@siderail_views` to `off` and reload to remove the view bindings.
+
+Siderail leaves monitoring settings alone. Enable only the events you
+want, for example with `setw -g monitor-activity on`, `setw -g monitor-bell on`
+or `setw -g monitor-silence 60`. Skip alert and mark badges if your theme
+already shows them. The command timer requires shell integration that
+emits OSC 133 and updates on native redraws.
 
 ## Drawer
 
@@ -236,6 +295,8 @@ bash tests/scale.sh
 bash tests/drawer.sh
 bash tests/git.sh
 bash tests/refresh.sh
+bash tests/views.sh
+bash tests/view-theme.sh
 ```
 
 Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale

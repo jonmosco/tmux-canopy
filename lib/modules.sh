@@ -17,6 +17,18 @@ compile_slot() {
             manual) fragment='#{P:#{?@siderail_badge,#{@siderail_badge} ,}}' ;;
             sync) fragment='#{?synchronize-panes,SYNC ,}' ;;
             splits) fragment='#{?#{>:#{window_panes},1}, [#{window_panes}],}' ;;
+            activity) fragment='#{?window_activity_flag,● ,}' ;;
+            bell) fragment='#{?window_bell_flag,! ,}' ;;
+            silence) fragment='#{?window_silence_flag,◌ ,}' ;;
+            zoom) fragment='#{?window_zoomed_flag,Z ,}' ;;
+            marks) fragment='#{?window_marked_flag,◆ ,}' ;;
+            favorites) fragment='#{?@siderail_favorite_window,★ ,}' ;;
+            directory) fragment=' #{q/h:#{b:pane_current_path}}' ;;
+            history) fragment=' H:#{history_size}/#{history_limit}' ;;
+            command) fragment='#{?pane_command_running, #{q/h:pane_current_command} #{pane_command_duration}s,}' ;;
+            layout)
+                # tmux 3.9 serializes split nodes as h and v in the layout JSON.
+                fragment='#{?#{m:*"t":"h"*,#{window_layout}},#{?#{m:*"t":"v"*,#{window_layout}}, mixed, columns},#{?#{m:*"t":"v"*,#{window_layout}}, rows, #{window_width}×#{window_height}}}' ;;
             mode) fragment='#{?client_prefix,PREFIX,#{?pane_in_mode,#{?#{==:#{pane_mode},copy-mode},COPY,MODE},NORMAL}}' ;;
             clients) fragment='#{?#{>:#{session_attached},1}, (#{session_attached} clients),}' ;;
             *) kind=external; fragment='#{E:@siderail_module_'$id'}' ;;

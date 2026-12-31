@@ -7,14 +7,17 @@ source lib/format.sh
 source lib/doctor.sh
 source lib/drawer.sh
 source lib/controls.sh
+source lib/view-theme.sh
+source lib/views.sh
 source lib/refresh.sh
 action=${1:-install}
 
 case $action in
     refresh) refresh_visible "${2:-}"; exit 0 ;;
+    view) shift; view_command "$@"; exit 0 ;;
     drawer) shift; drawer_command "$@"; exit 0 ;;
     install|doctor|unload|reinstall) ;;
-    *) echo 'Usage: siderail.tmux [drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
+    *) echo 'Usage: siderail.tmux [view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
 esac
 
 read_option side-status-format || {
@@ -46,6 +49,7 @@ if [[ $action == unload ]]; then
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
     refresh_monitor git 0
     refresh_monitor preview 0
+    view_controls off
     drawer_controls off
     while read -r session_id; do
         drawer_command reset "$session_id"
@@ -87,8 +91,13 @@ refresh_interval git
 git_seconds=$value
 refresh_interval preview
 preview_seconds=$value
+views=$(tmux show -gqv @siderail_views)
 compile_drawer
 compose_format
+if [[ $views == on ]]; then
+    write_template @siderail_theme "$theme"
+    compile_view_theme
+fi
 # Keep long theme templates in separate commands to fit tmux's message limit.
 write_template @siderail_original "$original"
 tmux set -g @siderail_before "$before" \; set -g @siderail_after "$after" \; \
@@ -99,5 +108,6 @@ write_template @siderail_drawer_body "$drawer_body"
 write_template @siderail_installed "$format"
 write_template side-status-format "$format"
 drawer_controls "$(tmux show -gqv @siderail_drawer_controls)"
+view_controls "$views"
 refresh_monitor git "$git_seconds"
 refresh_monitor preview "$preview_seconds"

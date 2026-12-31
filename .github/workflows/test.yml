@@ -45,3 +45,5 @@ jobs:
           bash tests/drawer.sh
           bash tests/git.sh
           bash tests/refresh.sh
+          bash tests/views.sh
+          bash tests/view-theme.sh

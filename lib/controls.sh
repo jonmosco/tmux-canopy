@@ -1,13 +1,20 @@
 # shellcheck shell=bash
 # Leave occupied bindings untouched. Retire a binding only if it still
 # expands to the exact command installed by this plugin.
-drawer_bind() {
-    local table=$1 key=$2 op=$3 binding installed record="@siderail_bound_$3"
+bind_control() {
+    local table=$1 key=$2 op=$3 binding installed record="@siderail_bound_${5:-$3}"
+    local group=${4:-drawer}
+    local -a runner=(run-shell)
+    case "$group:$op" in
+        drawer:*) runner+=(-b) ;;
+        view:up|view:down|view:cycle|view:browse|view:favorite|view:fold|view:mark)
+            runner=(switch-client -T siderail '\;' run-shell) ;;
+    esac
     binding=$(tmux list-keys -T "$table" "$key" 2>/dev/null || :)
     installed=$(tmux show -gqv "$record")
     if [[ $controls == on && -z $binding ]]; then
-        tmux bind-key -T "$table" "$key" run-shell -b \
-            "#{q:@siderail_executable} drawer $op #{q:session_id} #{q:client_tty}"
+        tmux bind-key -T "$table" "$key" "${runner[@]}" \
+            "#{q:@siderail_executable} $group $op #{q:session_id} #{q:client_tty}"
         tmux set -g "$record" "$(tmux list-keys -T "$table" "$key")"
     elif [[ -n $installed && $controls != on ]]; then
         if [[ $binding == "$installed" ]]; then tmux unbind-key -T "$table" "$key"; fi
@@ -28,14 +35,14 @@ drawer_controls() {
         if [[ $action == unload ]]; then tmux set -gu @siderail_executable; fi
         return 0
     fi
-    drawer_bind root MouseDown1SideStatusControl7 previous
-    drawer_bind root MouseDown1SideStatusControl8 click
-    drawer_bind root MouseDown1SideStatusControl9 next
-    drawer_bind root MouseDown3SideStatusControl8 menu
-    drawer_bind root DoubleClick1SideStatusControl8 popup
-    drawer_bind prefix M-d toggle
-    drawer_bind prefix M-i cycle
-    drawer_bind prefix M-m choose
+    bind_control root MouseDown1SideStatusControl7 previous
+    bind_control root MouseDown1SideStatusControl8 click
+    bind_control root MouseDown1SideStatusControl9 next
+    bind_control root MouseDown3SideStatusControl8 menu
+    bind_control root DoubleClick1SideStatusControl8 popup
+    bind_control prefix M-d toggle
+    bind_control prefix M-i cycle
+    bind_control prefix M-m choose
     if [[ $controls == on ]]; then
         tmux set -g @siderail_controls_installed 1
     else
