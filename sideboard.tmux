@@ -10,18 +10,20 @@ source lib/providers.sh
 source lib/drawer.sh
 source lib/controls.sh
 source lib/mouse.sh
+source lib/prompts.sh
 source lib/view-theme.sh
 source lib/views.sh
 source lib/refresh.sh
 action=${1:-install}
 
 case $action in
+    prompt) shift; prompt_command "$@"; exit 0 ;;
     jump) shift; provider_jump "$@"; exit 0 ;;
     refresh) refresh_visible "${2:-}"; exit 0 ;;
     view) shift; view_command "$@"; exit 0 ;;
     drawer) shift; drawer_command "$@"; exit 0 ;;
     install|doctor|unload|reinstall) ;;
-    *) echo 'Usage: sideboard.tmux [jump|view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
+    *) echo 'Usage: sideboard.tmux [prompt|jump|view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
 esac
 
 read_option side-status-format || {
@@ -54,6 +56,7 @@ if [[ $action == unload ]]; then
     apply_palette_style
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
     provider_install
+    prompt_controls off
     mouse_install
     view_controls off
     drawer_controls off
@@ -102,7 +105,9 @@ if [[ $action == doctor ]]; then exit 0; fi
 views=$(tmux show -gqv @sideboard_views)
 compile_drawer
 mouse_plan
+prompts=$(tmux show -gqv @sideboard_prompts)
 compose_format
+prompt_controls "$prompts"
 mouse_install
 apply_palette_style
 provider_install

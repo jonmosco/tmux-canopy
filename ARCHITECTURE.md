@@ -37,6 +37,12 @@ tmux resolves native pane clicks against the current window. The left-click
 binding checks that ID before passing it to tmux’s command parser. It never
 uses row text. Reload and unload preserve user bindings.
 
+Optional prompts in `lib/prompts.sh` prepend client-specific rows to the
+tree before measuring drawer and footer placement. The editing table uses
+native tmux option updates per key. Opening and submitting use stable
+window, session or pane IDs. Rename operations pass literal names as argv.
+`conf/prompts.conf` contains the opt-in prefix bindings.
+
 The rendered suite covers actual cells, clicks, copy mode, client counts
 and external providers. Width policies, automatic agent awareness and
 attention navigation remain design work.

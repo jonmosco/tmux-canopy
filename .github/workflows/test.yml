@@ -47,4 +47,5 @@ jobs:
           bash tests/refresh.sh
           bash tests/views.sh
           bash tests/view-theme.sh
+          bash tests/prompts.sh
           bash tests/providers.sh

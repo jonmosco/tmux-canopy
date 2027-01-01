@@ -47,6 +47,7 @@ compose_format() {
         format='#{?@sideboard_view_body,#{E:@sideboard_view_body},#{T:@sideboard_theme}}'
     fi
     if [[ -n $header ]]; then format='#{?#{E:@sideboard_header},#{E:@sideboard_header}#[nl],}'$format; fi
+    if [[ $prompts == on ]]; then prompt_header; fi
     # tmux carries the last explicit fill across native line breaks.
     # Reset before padding, even when the final list row is highlighted.
     local bg='#{?#{m:*bg=*,#{E:side-status-style}},#{s|^.*bg=([^#, ]+).*|\1|:#{E:side-status-style}},terminal}'

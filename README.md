@@ -125,6 +125,43 @@ use `%I:%M %p`. tmux expands these formats on native redraws. The example
 sets the global redraw interval to five seconds. For seconds, use
 `%H:%M:%S` and set `status-interval` to `1`.
 
+## Sidebar prompts
+
+Source the optional bindings before loading Sideboard to edit names and
+confirm actions at the top of the native sidebar. Adjust the checkout path
+for your installation.
+
+```tmux
+source-file ~/repos/tmux-sideboard/conf/prompts.conf
+```
+
+This file sets `@sideboard_prompts on` and replaces these prefix bindings.
+The plugin leaves them alone unless you source the file.
+
+| Prefix key | Action |
+| --- | --- |
+| `,` or `$` | Rename the current window or session |
+| `'` or `.` | Select a window by index or move it to another index |
+| `f` | Find a window |
+| `x` or `&` | Confirm closing a pane or window with `y` |
+
+Type printable ASCII characters to append to the current name. Backspace
+deletes one character, Ctrl-u clears the field, Enter submits and Escape
+or Ctrl-c cancels. **Avoid terminal paste** while editing. tmux can send
+pasted text directly to the active pane, bypassing the prompt key table.
+When the sidebar is hidden, text editing falls back to a pane prompt.
+
+Custom mouse menus can use the same actions. For instance, this menu
+entry targets the window under the mouse in a `display-menu -t=` binding.
+
+```tmux
+"Rename Window" r { run-shell '#{q:@sideboard_executable} prompt window #{client_pid} #{q:client_tty} #{window_id}' }
+```
+
+To remove the bindings, remove the source line and restore your previous
+prefix bindings or restart tmux. Set `@sideboard_prompts off` and reload
+Sideboard to remove its editing tables from a running server.
+
 ## Mouse navigation
 
 To make the whole row clickable, add these settings before Sideboard loads.
@@ -481,6 +518,7 @@ bash tests/git.sh
 bash tests/refresh.sh
 bash tests/views.sh
 bash tests/view-theme.sh
+bash tests/prompts.sh
 bash tests/providers.sh
 ```
 
