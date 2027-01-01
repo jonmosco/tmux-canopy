@@ -55,6 +55,13 @@ blank rows outside the scrolling range. tmux evaluates this per client
 when the drawer is open. Custom templates using literal newlines can
 select tree placement. The row budget and selection are session-local.
 
+The primary drawer comes first, followed by configured pins in order,
+excluding the primary. Each section uses its existing render option.
+`drawer_gate` computes the height required for each section, counting the
+primary once and reserving six rows for navigation. Rendering, explicit
+pin collection and monitor targets use the same per-client calculation.
+Only the primary header exposes controls and determines row jump targets.
+
 `lib/controls.sh` registers only unoccupied keys and compares each current
 binding with its saved definition before removal. Git owns its optional
 indexed hooks and stores metadata on the source pane. The drawer reads that
@@ -79,8 +86,8 @@ first steps. The full lifecycle reducer and attention queue remain planned.
 ### Optional timed updates
 
 `lib/refresh.sh` installs one named native `set-hook -B` monitor per
-enabled view. It matches attached clients to sessions, checks the active
-view and available height, and returns visible target IDs with an optional
+enabled view. It matches attached clients to sessions, checks the selected
+view, pins and available height, and returns visible target IDs with an optional
 time bucket and provider watch value. Hidden views return an empty string. Only changed, nonempty values dispatch
 work. The handler rechecks visibility and deduplicates linked Git panes.
 Preview rechecks its session and pane before replacing changed rows.

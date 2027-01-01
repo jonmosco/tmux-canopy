@@ -26,6 +26,36 @@ drawer_config() {
         return 1
     fi
     drawer_height=$value
+    drawer_active='#{?#{m/r:^('"$(IFS='|'; echo "${drawer_ids[*]}")"')$,#{@canopy_drawer_mode}},#{@canopy_drawer_mode},'"${drawer_ids[0]}"'}'
+    drawer_pins=''
+    if read_option @canopy_drawer_pinned; then
+        while IFS= read -r id; do
+            [[ -n $id ]] || continue
+            if [[ ! $id =~ ^[a-z][a-z0-9_]*$ || $seen != *" $id "* ]]; then
+                echo 'Canopy: pinned drawers must appear in @canopy_drawer_modules.' >&2
+                return 1
+            fi
+            [[ " $drawer_pins " == *" $id "* ]] || drawer_pins+="$id "
+        done <<< "${value// /$'\n'}"
+    fi
+}
+
+# Shared by rendering, one-shot collection and monitor targets. The primary
+# takes one slot. Skip its pin when counting slots above another pin.
+drawer_gate() {
+    local id prior='' rank=2 primary="#{==:$drawer_active,$1}"
+    gate="#{&&:$primary,$drawer_fits}"
+    for id in $drawer_pins; do
+        if [[ $id == "$1" ]]; then
+            if [[ -n $prior ]]; then
+                rank="#{?#{m/r:^($prior)$,$drawer_active},$((rank-1)),$rank}"
+            fi
+            gate="#{?$primary,$drawer_fits,#{e|>=:#{client_height},#{e|+:#{e|*:$size,$rank},6}}}"
+            return
+        fi
+        prior+=${prior:+|}$id
+        ((++rank))
+    done
 }
 
 # Keep formats native at redraw time. A session override changes the visible
@@ -76,6 +106,10 @@ drawer_view() {
         arrows='#[align=right]#[range=control|7] ‹ #[norange]#[range=control|9] › #[norange]#[align=left]'
     fi
     view='#[default align=left]#[push-default]'$accent'#[bold]#[range=control|8]'$corner$frame$title'  #[norange]'$arrows'#[default]#[pop-default]'
+    if [[ " $drawer_pins " == *" $id "* ]]; then
+        # Title controls always operate on the primary drawer.
+        view="#{?#{==:$drawer_active,$id},$view,#[default align=left]#[push-default]$accent#[bold]$corner$frame$title#[default]#[pop-default]}"
+    fi
     for ((i=0;i<${#rows[@]};i++)); do
         required=$((i+2))
         row='#[nl]#[default align=left]'$text_color$edge${rows[i]}
@@ -93,7 +127,7 @@ drawer_view() {
 }
 
 compile_drawer() {
-    local i view controls accent text_color edge='' corner='  ' size
+    local i id gate view controls accent text_color edge='' corner='  ' size
     drawer_config
     size='#{?@canopy_drawer_size,#{@canopy_drawer_size},'$drawer_height'}'
     controls=$(tmux show -gqv @canopy_drawer_controls)
@@ -130,6 +164,10 @@ compile_drawer() {
         fi
     done
     drawer_fits='#{e|>=:#{client_height},#{e|+:'$size',6}}'
+    for id in $drawer_pins; do
+        drawer_gate "$id"
+        drawer_body+="#{?#{&&:#{!=:$drawer_active,$id},$gate},#[nl]#{E:@canopy_render_$id},}"
+    done
     drawer_body='#{?'"$drawer_fits,$drawer_body"',}'
 }
 
@@ -175,6 +213,17 @@ drawer_popup() {
     args=(display-popup -E -t "$pane" -w 80% -h 75% -T " Preview $pane ")
     if [[ -n $client ]]; then args+=(-c "$client"); fi
     tmux "${args[@]}" "tmux capture-pane -p -t $pane | LESSSECURE=1 LESS= less -S -X"
+}
+
+drawer_collect() {
+    local id=$1 session=$2 pane=$3
+    if [[ $id == preview ]]; then
+        drawer_snapshot "$session" "$pane"
+    elif [[ $id == git && $(tmux show -gqv @canopy_git_helper) == "$PWD/examples/git-refresh" ]]; then
+        ./examples/git-refresh "$pane"
+    else
+        provider_collect "$id" "$session" "$pane"
+    fi
 }
 
 drawer_command() {
@@ -232,13 +281,15 @@ drawer_command() {
             mode=$op ;;
     esac
     drawer_clear "$session"
-    if [[ $mode == preview ]]; then
-        drawer_snapshot "$session" "$pane"
-    elif [[ $mode == git && $(tmux show -gqv @canopy_git_helper) == "$PWD/examples/git-refresh" ]]; then
-        ./examples/git-refresh "$pane"
-    else
-        provider_collect "$mode" "$session" "$pane"
-    fi
+    local id gate size=$drawer_height drawer_active=$mode
+    local drawer_fits="#{e|>=:#{client_height},$((drawer_height+6))}"
+    drawer_collect "$mode" "$session" "$pane"
+    for id in $drawer_pins; do
+        [[ $id != "$mode" ]] || continue
+        drawer_gate "$id"
+        [[ -n $(tmux list-clients -t "$session" -F '#{client_name}' -f "#{&&:#{!:#{client_control_mode}},$gate}") ]] || continue
+        drawer_collect "$id" "$session" "$pane"
+    done
     tmux set -t "$session" @canopy_drawer_mode "$mode" \; set -t "$session" @canopy_drawer_open on
 }
 

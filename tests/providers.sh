@@ -151,7 +151,41 @@ sleep .4
 before=$(wc -l < "$dir/count")
 sleep 2
 [[ $(wc -l < "$dir/count") == "$before" ]]
+# Two pins fit beside the primary at five rows each. Repeated IDs and
+# selecting a pin must never duplicate a section.
+tmux set -g @canopy_drawer_height 5
+tmux set -g @canopy_drawer_pinned 'agents git agents'
+tmux set -g @canopy_git_refresh_interval 60
+./examples/git.tmux
+./tmux-canopy.tmux
+drawer reset
+drawer pane
+wait_for 'No reported agents'
+wait_for 'Branch'
+grid=$(outer_tmux capture-pane -p)
+[[ $grid == *PANE*AGENTS*GIT* ]]
+[[ $(grep -c AGENTS <<< "$grid") == 1 ]]
+[[ $(grep -c '›' <<< "$grid") == 1 ]]
+[[ -n $(tmux display -p '#{E:@canopy_tick_git_targets}') ]]
+drawer taller
+wait_for AGENTS GIT
+[[ -z $(tmux display -p '#{E:@canopy_tick_git_targets}') ]]
+drawer agents
+wait_for GIT PANE
+[[ $(outer_tmux capture-pane -p | grep -c AGENTS) == 1 ]]
+[[ -n $(tmux display -p '#{E:@canopy_tick_git_targets}') ]]
+drawer git
+wait_for AGENTS PANE
+[[ $(outer_tmux capture-pane -p) == *GIT*AGENTS* ]]
+[[ -n $(tmux display -p '#{E:@canopy_tick_agents_targets}') ]]
+drawer toggle
+wait_for work AGENTS
+[[ -z $(tmux display -p '#{E:@canopy_tick_agents_targets}#{E:@canopy_tick_git_targets}') ]]
+./examples/git.tmux unload
+tmux set -gu @canopy_git_refresh_interval
 tmux set -g @canopy_drawer_modules 'pane git'
+if ./tmux-canopy.tmux; then exit 1; fi
+tmux set -gu @canopy_drawer_pinned
 ./tmux-canopy.tmux
 [[ -z $(tmux show -gqv @canopy_data_system_1) ]]
 [[ -z $(tmux show -qv -t demo @canopy_data_demo_1) ]]

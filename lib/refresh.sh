@@ -11,15 +11,14 @@ refresh_interval() {
 }
 
 refresh_targets() {
-    local mode=$1 active size clients visible
+    local mode=$1 size clients visible gate
     # S: preserves session scope in L:. Match a real client in that session
     # tall enough for the drawer. Emit each session only once.
-    active='#{?#{m/r:^('"$(IFS='|'; echo "${drawer_ids[*]}")"')$,#{@canopy_drawer_mode}},#{@canopy_drawer_mode},'"${drawer_ids[0]}"'}'
     size='#{?@canopy_drawer_size,#{@canopy_drawer_size},'$drawer_height'}'
-    clients='#{L:#{?#{&&:#{==:#{client_session},#{session_name}},#{!:#{client_control_mode}}},#{?#{e|>=:#{client_height},#{e|+:'$size',6}},1,},}}'
+    drawer_gate "$mode"
+    clients='#{L:#{?#{&&:#{==:#{client_session},#{session_name}},#{!:#{client_control_mode}}},#{?'$gate',1,},}}'
     visible='#{&&:#{!=:#{side-status},off},#{==:#{side-status-format},#{@canopy_installed}}}'
     visible='#{&&:'$visible',#{==:'$drawer_state',on}}'
-    visible='#{&&:'$visible',#{==:'$active','$mode'}}'
     if [[ $mode == git ]]; then visible='#{&&:'$visible',#{@canopy_git_helper}}'; fi
     if [[ -n $watch ]]; then
         events='#{S:#{?#{&&:'$visible','$clients'},#{session_id}:'$watch',}}'
