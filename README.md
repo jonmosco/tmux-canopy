@@ -12,11 +12,11 @@ no dedicated pane, fzf or background daemon.
 
 [Quick start](#quick-start) · [Upgrading from 0.x](#upgrading-from-canopy-0x) · [Themes](#themes-and-removal) · [Modules](MODULES.md)
 
-![Stock tmux side-status becomes a themed sidebar with Canopy pane counts, task badges, an expandable outline, a Git drawer and a pinned window.](docs/canopy.gif)
+![A failing shipping test is fixed in Neovim and staged with Git. Canopy shows the pane tree, test status and stacked Git and System drawers.](docs/canopy.gif)
 
-The demo starts with the stock tmux panel. Dracula supplies the colors and
-toolbar. Canopy adds the expandable pane tree, task badges, Git drawer and
-pinned windows.
+Watch the native tmux panel switch to Canopy’s outline view. A failing
+test flags the editor window. After the fix passes, the Git drawer tracks
+the change from modified to staged while System stays visible.
 
 ## What Canopy adds
 
@@ -26,6 +26,7 @@ pinned windows.
 - **See what needs attention.** Add badges for failed tasks, activity and
   bells. Open a [drawer](#drawer) for Git changes, SSH connections, running
   tasks, AI agents, system stats or a preview of the active pane.
+  [Pin multiple drawers](#show-agents-and-git-together) to see them together.
 - **Make it yours.** Keep your theme or choose a [bundled palette](#themes-and-removal).
   Pin a [date and clock](#date-and-clock-at-the-bottom) below the tree or
   [write a module](MODULES.md) for your own workflow.
@@ -39,39 +40,35 @@ Inside tmux, start in the root of the checkout and open the native sidebar.
 tmux set -g side-status left
 ```
 
-The demo uses a personal Dracula layout in `~/dracula.conf` for the toolbar
-and icons. Skip that file to keep tmux’s layout, or choose a
-[bundled palette](#themes-and-removal) for Dracula, Catppuccin Mocha,
-Tokyo Night or Nord.
-
-Save the following as `canopy.conf` in the checkout.
+Save the following as `canopy.conf` in the checkout. The recording uses
+the bundled Dracula palette and a one-second Git refresh for immediate
+feedback while editing.
 
 ```tmux
-set -g side-status-width 37
+set -g side-status-width 35
+set -g @canopy_palette dracula
 set -g @canopy_views on
 set -g @canopy_header_modules mode
-set -g @canopy_before_modules 'sync manual'
 set -g @canopy_after_modules 'splits git task'
 set -g @canopy_drawer_controls on
-set -g @canopy_drawer_color '#AA99FF'
+set -g @canopy_drawer_modules 'git system pane'
+set -g @canopy_drawer_pinned system
+set -g @canopy_git_refresh_interval 1
 set -g @canopy_drawer_text_color '#E2E0EE'
 run-shell './examples/git.tmux'
 run-shell './examples/task.tmux'
 run-shell './tmux-canopy.tmux'
 ```
 
-Load the configuration, expand the pane tree and compare the drawer with Git.
+Run `tmux source-file canopy.conf`. Press **prefix + Alt-v** to switch
+from the theme to the outline, then **prefix + Alt-d** to open Git and
+System. Use **prefix + Alt-b**, then **f** to pin the selected window
+and **Esc** to return to your pane.
 
-```sh
-tmux source-file canopy.conf
-./tmux-canopy.tmux view outline
-./tmux-canopy.tmux drawer git
-git status --short
-```
-
-Press **prefix + Alt-b**, move with `j` or `k`, press `f` to pin a window
-and press Esc to leave browsing. The recording uses **Ctrl-a** as its
-prefix and sample task states for the `RUN` and `FAIL` badges.
+The recording uses a sample Python project in a split window.
+To get the same task badges in your project, run your test command
+through the checkout’s `examples/task` helper, for example
+`~/repos/tmux-canopy/examples/task python3 -m unittest -v`.
 
 </details>
 
@@ -334,6 +331,32 @@ for a second click before cycling. The popup requires `less`. Use
 Each session remembers its selection, visibility and height until
 `./tmux-canopy.tmux drawer reset` restores the configured defaults.
 
+### Show Agents and Git together
+
+Put these options before the Canopy plugin line and reload tmux. Adjust
+the Git helper path to your checkout. In an existing session, run
+`./tmux-canopy.tmux drawer agents` to open Agents above Git.
+
+```tmux
+set -g @canopy_drawer on
+set -g @canopy_drawer_modules 'agents git pane'
+set -g @canopy_drawer_pinned 'git'
+set -g @canopy_drawer_height 5
+set -g @canopy_git_refresh_interval 10
+run-shell '~/repos/tmux-canopy/examples/git.tmux'
+```
+
+The first module is the default top drawer. Pin any number of modules
+from the list below it, in display order. For example, pin `'agents git'`
+to keep both visible when you switch to Pane. Each drawer appears once,
+even if you select a pinned drawer. Title controls and row jumps apply
+to the top drawer. Toggle opens or closes all drawers together.
+
+Each drawer gets the same height budget. Two five-row drawers need a
+terminal at least 16 rows tall. Shorter clients hide the lowest drawers
+first. Timed updates pause for drawers no client can see. To return to a
+single drawer, set `@canopy_drawer_pinned` to `''` and reload Canopy.
+
 ### Additional drawers
 
 Add any of these providers to the list **before** loading Canopy, then
@@ -446,7 +469,8 @@ next refresh. Leave the interval at zero for manual snapshots only.
   OSC 133. Other shells can run `examples/git-refresh` manually. External
   file changes appear on the next refresh. Automatic hooks apply server-wide.
 - **Preview** captures recent visible terminal rows on selection, including
-  cycling. Clients in the same session can see the text. The rows stay in
+  cycling. Pinning Preview also captures the pane when opening or switching
+  drawers while Preview fits. Clients in the same session can see the text. The rows stay in
   tmux session options until closing, switching views, resetting or unloading.
   Switching panes hides the previous snapshot. With the default interval,
   select preview again to refresh it. Omit `preview` from the list to avoid capture while cycling.
