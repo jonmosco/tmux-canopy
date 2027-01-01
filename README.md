@@ -10,24 +10,52 @@ This project is new and takes some of the lessons learned from the development o
 Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
 The default is manual pane badges. All other modules are opt-in.
 
-![Enable tmux’s native left sidebar, load Sideboard and open the Git drawer. After staging README.md and refreshing, the staged count changes from zero to one.](docs/sideboard.gif)
+![Stock tmux side-status becomes a themed sidebar with Sideboard pane counts, task badges, an expandable outline, a Git drawer and a pinned window.](docs/sideboard.gif)
+
+The demo starts with tmux’s default sidebar. Dracula Pro adds the colors
+and toolbar. Sideboard adds split counts, task badges, a browsable pane
+tree, the Git drawer and pinned windows.
 
 <details>
 <summary>Try the demo from a local checkout</summary>
 
-Run these commands inside tmux from the root of the Sideboard checkout.
-The `[2]` next to `editor` in the demo is the pane count for that window.
+Inside tmux, start in the root of the checkout and open the native sidebar.
 
 ```sh
 tmux set -g side-status left
-tmux set -g @sideboard_after_modules splits
-tmux run ./examples/git.tmux
-tmux run ./sideboard.tmux
-./sideboard.tmux drawer git
 ```
 
-After making or staging changes, run `./examples/git-refresh` to update the
-counts. You can also [refresh visible drawers automatically](#refresh-visible-drawers).
+The recording loads a personal Dracula Pro sidebar from `~/dracula.conf`.
+This theme is optional and isn't bundled. Skip that step for the default
+look, or load your own [sidebar theme](#themes-and-removal) before Sideboard.
+
+Save the following as `sideboard.conf` in the checkout.
+
+```tmux
+set -g side-status-width 37
+set -g @sideboard_views on
+set -g @sideboard_header_modules mode
+set -g @sideboard_before_modules 'sync manual'
+set -g @sideboard_after_modules 'splits git task'
+set -g @sideboard_drawer_controls on
+set -g @sideboard_drawer_color '#AA99FF'
+run-shell './examples/git.tmux'
+run-shell './examples/task.tmux'
+run-shell './sideboard.tmux'
+```
+
+Load the configuration, expand the pane tree and compare the drawer with Git.
+
+```sh
+tmux source-file sideboard.conf
+./sideboard.tmux view outline
+./sideboard.tmux drawer git
+git status --short
+```
+
+Press **prefix + Alt-b**, move with `j` or `k`, press `f` to pin a window
+and press Esc to leave browsing. The recording uses **Ctrl-a** as its
+prefix and sample task states for the `RUN` and `FAIL` badges.
 
 </details>
 
