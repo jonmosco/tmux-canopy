@@ -15,24 +15,6 @@ The default is manual pane badges. All other modules are opt-in.
 The preview reproduces five rows from the rendered test grid. The test
 uses a sample footer and an intentionally failed command.
 
-## Upgrading from tmux-siderail
-
-The rename changes the plugin path, executable and option names. Existing
-users should unload the old version **before updating** so it can release
-its bindings and refresh hooks. From the old checkout inside tmux, run
-`./siderail.tmux unload`. If you loaded the Git or task examples, also run
-`./examples/git.tmux unload` or `./examples/task.tmux unload` as applicable.
-
-1. Change the TPM entry to `jonmosco/tmux-sideboard`. For a local checkout,
-   update the Git remote, checkout path and `run-shell` paths, including
-   the new entry point `sideboard.tmux`.
-2. Replace `@siderail_` with `@sideboard_` in your tmux config, theme slots,
-   custom modules and scripts. Change any custom `-T siderail` bindings to
-   `-T sideboard`.
-3. Reload your config and install the renamed plugin with **prefix + I**
-   if using TPM. Reapply any pins, folds and badges stored only in the
-   old running server.
-
 ## Quick start
 
 Add these lines before TPM starts, reload your configuration and press
