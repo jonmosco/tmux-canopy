@@ -1,25 +1,34 @@
 # tmux-canopy
 
-**Canopy 1.0 moves to the native side panel introduced in tmux 3.9.**
-tmux calls it `side-status`. Canopy adds a browsable tree of sessions,
-windows and panes, configurable badges and drawers for Git, tasks, SSH,
-agents and system information. tmux handles layout, scrolling and mouse
-targets. The sidebar needs no dedicated pane, fzf or background daemon.
+**Canopy is a customizable overlay for tmux 3.9’s native side panel.**
+Browse sessions, windows and panes, jump to a running task, or check Git
+changes without leaving your workspace.
 
-Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
-Check support inside tmux with `tmux show-options -gv side-status`.
-If it prints `off`, `left` or `right`, your build supports the panel.
+[tmux 3.9 introduced `side-status`](https://github.com/tmux/tmux/blob/399ad939ed3df61f0d58e525df3aa35027121ee6/CHANGES#L35-L36),
+a vertical status line on the left or right of the terminal. tmux draws the
+panel and handles layout and scrolling. Canopy adds interactive views,
+badges and drawers through tmux’s own formats and key bindings. It needs
+no dedicated pane, fzf or background daemon.
 
-**Upgrading from Canopy 0.x?** Read the [upgrade guide](#upgrading-from-canopy-0x)
-before updating. The [legacy branch](https://github.com/jonmosco/tmux-canopy/tree/legacy)
-preserves the previous dock, popup, CLI and agent integrations for older tmux builds.
+[Quick start](#quick-start) · [Upgrading from 0.x](#upgrading-from-canopy-0x) · [Themes](#themes-and-removal) · [Modules](MODULES.md)
 
 ![Stock tmux side-status becomes a themed sidebar with Canopy pane counts, task badges, an expandable outline, a Git drawer and a pinned window.](docs/canopy.gif)
 
-The demo starts with tmux’s default sidebar. Dracula adds the colors
-and toolbar. Canopy adds split counts, task badges, a browsable pane
-tree, the Git drawer and pinned windows. [Choose a sidebar palette](#themes-and-removal)
-or keep your existing theme.
+The demo starts with the stock tmux panel. Dracula supplies the colors and
+toolbar. Canopy adds the expandable pane tree, task badges, Git drawer and
+pinned windows.
+
+## What Canopy adds
+
+- **Navigate the tree.** [Browse with the keyboard](#native-views-and-keyboard-browsing)
+  or [click a row](#mouse-navigation) to focus a pane, even in another window.
+  Pin favorites, fold branches and [rename windows in the sidebar](#sidebar-prompts).
+- **See what needs attention.** Add badges for failed tasks, activity and
+  bells. Open a [drawer](#drawer) for Git changes, SSH connections, running
+  tasks, AI agents, system stats or a preview of the active pane.
+- **Make it yours.** Keep your theme or choose a [bundled palette](#themes-and-removal).
+  Pin a [date and clock](#date-and-clock-at-the-bottom) below the tree or
+  [write a module](MODULES.md) for your own workflow.
 
 <details>
 <summary>Try the demo from a local checkout</summary>
@@ -68,6 +77,10 @@ prefix and sample task states for the `RUN` and `FAIL` badges.
 
 ## Upgrading from Canopy 0.x
 
+Canopy 1.0 moves from the previous dock to tmux’s native side panel.
+The [legacy branch](https://github.com/jonmosco/tmux-canopy/tree/legacy)
+preserves the dock, popup, CLI and agent integrations for older tmux builds.
+
 The repository and `tmux-canopy.tmux` entry point stay the same. The
 configuration and workflow change in 1.0.
 
@@ -98,6 +111,11 @@ git switch legacy
 ```
 
 ## Quick start
+
+Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
+Inside tmux, run `tmux show-options -gv side-status`. If it prints `off`,
+`left` or `right`, your build supports the panel. If tmux reports an unknown
+option, upgrade tmux or [stay on the legacy branch](#staying-on-the-legacy-branch).
 
 Add these lines before TPM starts, reload your configuration and press
 **prefix + I**. Load Canopy after any theme that sets `side-status-format`.
