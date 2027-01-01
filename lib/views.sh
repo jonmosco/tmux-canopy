@@ -32,6 +32,11 @@ view_rows() {
         window+='#{?@sideboard_favorite_window,★ ,}#{E:@sideboard_before}#I:#{q/h:window_name}#{E:@sideboard_after}'$end
         pane='#[fg=terminal]#[range=pane|#{pane_id}]#{?'$pane_focus','$focus',}    #{?loop_last_flag,└─,├─} #{?pane_marked,◆ ,}#P #{q/h:pane_current_command}'$end
         session_row='#[fg=terminal]#[range=session|#{session_id}]#{?'$session_focus','$focus',}#{?@sideboard_favorite_session,★ ,  }#{q/h:session_name}#{E:@sideboard_session} (#{session_windows})'$end
+        if read_option @sideboard_mouse_binding; then
+            window=$(mouse_row "$window")
+            pane=$(mouse_row "$pane")
+            session_row=$(mouse_row "$session_row")
+        fi
     fi
     case $name in
         outline|windows)
@@ -57,7 +62,7 @@ view_rows() {
         title+='#{?'"$(view_rows "$name" '' ids)"',,  (empty)}'
     fi
     if [[ $themed == 1 ]]; then
-        printf '%s' "$title"'#[align=left fill=none default]#[nl]#{E:@sideboard_row_markers}'"$rows"'#[nolist]'
+        printf '%s' "$title"'#[align=left fill=default default]#[nl]#{E:@sideboard_row_markers}'"$rows"'#[nolist]'
         return
     fi
     printf '%s' "$title"'#[default]#[nl]#[list=on]#[list=left-marker]↑#[nl]#[list=right-marker]↓#[nl]'"$rows"'#[nolist]'

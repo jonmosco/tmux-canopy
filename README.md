@@ -125,6 +125,27 @@ use `%I:%M %p`. tmux expands these formats on native redraws. The example
 sets the global redraw interval to five seconds. For seconds, use
 `%H:%M:%S` and set `status-interval` to `1`.
 
+## Mouse navigation
+
+To make the whole row clickable, add these settings before Sideboard loads.
+
+```tmux
+set -g mouse on
+set -g @sideboard_mouse on
+set -g @sideboard_views on
+```
+
+In Outline, left-click a window or a pane to focus it. Clicking a pane in
+another window selects both in one step. You can click the label, the empty
+space beside it or the right-hand badges. Session rows switch sessions.
+The sidebar border and drawer controls keep their own actions.
+
+Sideboard extends tmux’s default `MouseDown1SideStatus` binding only when
+`@sideboard_mouse` is on. A custom binding takes precedence. Set the option
+to `off` and reload to restore the default. Right-click bindings stay
+unchanged. For menus that rely on native pane targets, select the window
+first. Inactive windows’ pane rows use a custom range to enable the jump.
+
 ## Native views and keyboard browsing
 
 To try the views, put the following before Sideboard loads and reload tmux.
@@ -283,7 +304,9 @@ to add your own drawer without changing Sideboard.
 
 The first configured module is the initial view. Drawer accents follow the
 bundled palette or inherit from the row. To override the accent, set `@sideboard_drawer_color` to
-`'#AA99FF'`. Set `@sideboard_drawer_icons` or `@sideboard_drawer_border` to
+`'#AA99FF'`. To give the body text a separate color, set
+`@sideboard_drawer_text_color` to a tmux color such as `'#E2E0EE'`.
+Otherwise it uses the sidebar foreground. Set `@sideboard_drawer_icons` or `@sideboard_drawer_border` to
 `off` for a simpler header. Height is a maximum of 3–10 rows, including
 the title. A closing rule appears on framed views of five rows or more.
 Short clients hide the drawer to leave six rows for the tree and headers.

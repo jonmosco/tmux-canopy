@@ -75,10 +75,10 @@ drawer_view() {
     if [[ $controls == on ]]; then
         arrows='#[align=right]#[range=control|7] ‹ #[norange]#[range=control|9] › #[norange]#[align=left]'
     fi
-    view='#[align=left]#[push-default]'$accent'#[bold]#[range=control|8]'$corner$frame$title'  #[norange]'$arrows'#[default]#[pop-default]'
+    view='#[default align=left]#[push-default]'$accent'#[bold]#[range=control|8]'$corner$frame$title'  #[norange]'$arrows'#[default]#[pop-default]'
     for ((i=0;i<${#rows[@]};i++)); do
         required=$((i+2))
-        row='#[nl]'$edge${rows[i]}
+        row='#[nl]#[default align=left]'$text_color$edge${rows[i]}
         if ((required > 3)); then
             # Reserve a closing line for framed views of at least five rows.
             if [[ -n $edge ]] && ((required >= 5)); then ((++required)); fi
@@ -87,15 +87,24 @@ drawer_view() {
         view+="$row"
     done
     if [[ -n $edge ]]; then
-        view+='#{?#{e|>=:'$size',5},#[nl]#[push-default]'$accent'╰#{R:─,#{e|-:#{side-status-width},3}}#[default]#[pop-default],}'
+        view+='#{?#{e|>=:'$size',5},#[nl]#[default align=left]#[push-default]'$accent'╰#{R:─,#{e|-:#{side-status-width},3}}#[default]#[pop-default],}'
     fi
+    view+='#[default align=left]'
 }
 
 compile_drawer() {
-    local i view controls accent edge='' corner='  ' size
+    local i view controls accent text_color edge='' corner='  ' size
     drawer_config
     size='#{?@sideboard_drawer_size,#{@sideboard_drawer_size},'$drawer_height'}'
     controls=$(tmux show -gqv @sideboard_drawer_controls)
+    text_color=$(tmux show -gqv @sideboard_drawer_text_color)
+    if [[ -n $text_color ]]; then
+        if [[ ! $text_color =~ ^(#[0-9a-fA-F]{6}|[a-zA-Z][a-zA-Z0-9]*)$ ]]; then
+            echo 'Sideboard: invalid drawer text color.' >&2
+            return 1
+        fi
+        text_color="#[fg=$text_color]"
+    fi
     accent=$(tmux show -gqv @sideboard_drawer_color)
     if [[ -z $accent && $palette != inherit ]]; then accent=$pal_accent; fi
     if [[ -n $accent ]]; then

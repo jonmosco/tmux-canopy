@@ -21,7 +21,7 @@ compile_view_theme() {
             '#[align=left,fill='*'SESSIONS'*'WINDOWS'*) heading=${line%%]*}']' ;;
             '#[list=on]#[list=left-marker]'*) up=$line ;;
             '#[list=right-marker]'*) down=$line ;;
-            *"$start"*'#[norange#,'*'fill=none#,default]')
+            *"$start"*'#[norange#,'*'fill=default#,default]')
                 row=$start${line#*"$start"}
                 case $row in
                     *'range=window|'*"$before"*'#W'*)

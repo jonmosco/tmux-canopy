@@ -9,6 +9,7 @@ source lib/doctor.sh
 source lib/providers.sh
 source lib/drawer.sh
 source lib/controls.sh
+source lib/mouse.sh
 source lib/view-theme.sh
 source lib/views.sh
 source lib/refresh.sh
@@ -53,6 +54,7 @@ if [[ $action == unload ]]; then
     apply_palette_style
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
     provider_install
+    mouse_install
     view_controls off
     drawer_controls off
     while read -r session_id; do
@@ -99,7 +101,9 @@ load_palette
 if [[ $action == doctor ]]; then exit 0; fi
 views=$(tmux show -gqv @sideboard_views)
 compile_drawer
+mouse_plan
 compose_format
+mouse_install
 apply_palette_style
 provider_install
 if [[ $views == on ]]; then

@@ -29,6 +29,14 @@ tmux formats. Sideboard supplies pin and fold glyphs and moves list focus
 independently of the theme's active colors. Incomplete matches use the
 portable renderer. Reloading rebuilds open views without selecting a target.
 
+With `@sideboard_mouse` enabled, `lib/mouse.sh` splits row targets at
+alignment changes. Right-aligned padding fills the clickable gap without
+moving badges. Session and window targets and active-window pane targets
+remain native. Inactive-window pane rows carry a namespaced pane ID because
+tmux resolves native pane clicks against the current window. The left-click
+binding checks that ID before passing it to tmux’s command parser. It never
+uses row text. Reload and unload preserve user bindings.
+
 The rendered suite covers actual cells, clicks, copy mode, client counts
 and external providers. Width policies, automatic agent awareness and
 attention navigation remain design work.

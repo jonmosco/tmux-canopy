@@ -40,7 +40,7 @@ apply_palette_style() {
 
 # Share range rows between the session tree and filtered views.
 compose_palette() {
-    local end='#[norange align=left fill=none default]' windows
+    local end='#[norange align=left fill=default default]' windows
     local selected="#[fill=$pal_active bg=$pal_active fg=$pal_accent bold]"
     pal_heading="#[nolist align=left fg=$pal_accent bold]"
     pal_markers='#[list=on]#[list=left-marker]↑#[nl]#[list=right-marker]↓#[nl]'
@@ -52,6 +52,14 @@ compose_palette() {
     pal_pane+='#{?#{&&:#{window_active},#{pane_active}},#[fg='$pal_accent' bold],}#{?pane_marked,◆ ,}#P #{q/h:pane_current_command}'$end
     pal_session='#[range=session|#{session_id}]#{?#{==:#{session_name},#{client_session}},'$selected'● ,○ }'
     pal_session+='#{?@sideboard_favorite_session,★ ,}#{q/h:session_name}#{E:@sideboard_session} (#{session_windows})'$end
+    pal_window="#[fill=$pal_bg]$pal_window"
+    pal_pane="#[fill=$pal_bg]$pal_pane"
+    pal_session="#[fill=$pal_bg]$pal_session"
+    if [[ $mouse_rows == on ]]; then
+        pal_window=$(mouse_row "$pal_window")
+        pal_pane=$(mouse_row "$pal_pane")
+        pal_session=$(mouse_row "$pal_session")
+    fi
     windows='#{W:#{?window_active,#[list=focus],}'$pal_window'#[list=on]#[nl]}'
     format=$pal_heading'  #{q/h:client_session}#[default]#[nl]'$pal_markers
     format+='#{?#{e|>:#{server_sessions},1},#{S:'$pal_session'#[nl]#{?#{==:#{session_name},#{client_session}},'$windows',}},'$windows'}#[nolist]'

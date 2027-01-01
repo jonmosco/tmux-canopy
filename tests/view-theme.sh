@@ -18,7 +18,7 @@ view outline
 
 # Reduced slot-aware layout. Deliberately use different colors and icons
 # from Dracula to catch any hardcoded palette or copied row labels.
-end='#[norange#,align=left#,fill=none#,default]#[nl]'
+end='#[align=right#,bg=blue] +#[norange#,align=left#,fill=none#,default]#[nl]'
 base='#[align=left#,fill=blue#,bg=blue#,range='
 theme='#[nolist,align=left]#[range=left]toolbar#[norange]#[range=control|1]x#[norange]#[nl]'
 theme+='#[align=left,fill=blue]#{?client_prefix,SESSIONS,WINDOWS}#[nl]'
@@ -31,6 +31,11 @@ theme+=$base'window|#{window_index}#,list=focus]#[fg=red]♦ #{@sideboard_slot}#
 theme+='#{P:'$base'pane|#{pane_id}]· #{pane_current_command}'$end','
 theme+=$base'pane|#{pane_id}]→ #{pane_current_command}'$end'}}'
 tmux set -g side-status-format "$theme"
+tmux set -g mouse on
+original_click=$(tmux list-keys -T root MouseDown1SideStatus)
+tmux set -g @sideboard_mouse on
+tmux set -g @sideboard_drawer_text_color yellow
+tmux set -g side-status-style 'fg=white,bg=black'
 ./sideboard.tmux reinstall
 outer() { tmux -L display -f /dev/null "$@"; }
 outer new-session -d -x 92 -y 20 'unset TMUX TMUX_PANE; tmux attach -t demo'
@@ -50,6 +55,44 @@ expect '◇ logs'
 expect '→ sleep'
 expect '· sleep'
 [[ $(outer capture-pane -ep) == *$'\033[31m'*'♦'* ]]
+# Click labels, right padding and a pane in another window.
+click() {
+    local i
+    sleep .35 # Separate single clicks from tmux double-clicks.
+    outer send-keys -l "$(printf '\033[<0;%s;%sM\033[<0;%s;%sm' "$1" "$2" "$1" "$2")"
+    for ((i=0;i<50;i++)); do
+        [[ $(tmux list-clients -F '#{pane_id}') == "$3" ]] && return 0
+        sleep .05
+    done
+    outer capture-pane -p >&2
+    echo "Click at $1,$2 failed to select $3" >&2
+    exit 1
+}
+click 5 5 %1
+click 29 6 %2
+click 5 4 %0
+click 4 6 %2
+click 30 5 %1
+click 3 4 %0
+expect '→ sleep'
+# A highlighted last window must not paint the gap or drawer.
+./sideboard.tmux drawer git
+expect 'Branch'
+tmux new-window -n bright 'sleep 90'
+expect '♦ bright'
+check_colors() {
+    local grid
+    grid=$(outer capture-pane -ep)
+    [[ $(sed -n '10p' <<< "$grid") != *$'\033[44m'* ]]
+    [[ $(grep 'Branch' <<< "$grid") == *$'\033[33m'*'Branch'* ]]
+    [[ $(grep 'Branch' <<< "$grid") != *$'\033[44m'* ]]
+}
+check_colors
+tmux kill-window -t demo:2
+tmux select-window -t demo:0
+expect '♦ ▾ build'
+check_colors
+./sideboard.tmux drawer reset
 outer send-keys C-b M-b
 expect 'Enter / Esc'
 outer send-keys j
@@ -82,6 +125,7 @@ expect toolbar
 ./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == "$theme" ]]
 [[ -z $(tmux show -gqv @sideboard_row_heading) ]]
+[[ $(tmux list-keys -T root MouseDown1SideStatus) == "$original_click" ]]
 echo 'View theme inheritance passed'
 
 # Switch bundled palettes with a live client and an open view.
@@ -118,6 +162,9 @@ tmux set -g @sideboard_views off \; set -g @sideboard_palette dracula \; set -g 
 ./sideboard.tmux
 expect '○ other'
 [[ $(tmux show -gv @sideboard_render_pane) == *'fg=blue'* ]]
+tmux bind-key -T root MouseDown1SideStatus display-message custom
+./sideboard.tmux
+[[ -z $(tmux show -gqv @sideboard_mouse_binding) ]]
 tmux set -g side-status-style fg=yellow
 ./sideboard.tmux unload
 [[ $(tmux show -gv side-status-style) == fg=yellow ]]
@@ -129,4 +176,5 @@ tmux set -g @sideboard_palette inherit
 ./sideboard.tmux
 [[ $(tmux show -gv side-status-format) == 'custom layout' ]]
 [[ $(tmux show -gv side-status-style) == fg=yellow ]]
+[[ $(tmux list-keys -T root MouseDown1SideStatus) == *custom ]]
 echo 'Bundled palettes passed'

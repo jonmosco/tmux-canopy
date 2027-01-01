@@ -38,11 +38,19 @@ compose_format() {
         if read_option @sideboard_palette_installed; then exec ./sideboard.tmux unload; fi
         exit 0
     fi
+    # A rejected fill=none also discards norange and default in that style.
+    format=${format//'fill=none#,default]'/'fill=default#,default]'}
+    format=${format//'fill=none,default]'/'fill=default,default]'}
+    if [[ $mouse_rows == on && $palette == inherit ]]; then mouse_tree; fi
     theme=$format
     if [[ $views == on ]]; then
         format='#{?@sideboard_view_body,#{E:@sideboard_view_body},#{T:@sideboard_theme}}'
     fi
     if [[ -n $header ]]; then format='#{?#{E:@sideboard_header},#{E:@sideboard_header}#[nl],}'$format; fi
+    # tmux carries the last explicit fill across native line breaks.
+    # Reset before padding, even when the final list row is highlighted.
+    local bg='#{?#{m:*bg=*,#{E:side-status-style}},#{s|^.*bg=([^#, ]+).*|\1|:#{E:side-status-style}},terminal}'
+    format+='#[norange align=left default]#[fill='$bg']'
     local gap='' at_tree='#{==:#{@sideboard_drawer_position},tree}'
     sidebar_padding "$theme"
     if [[ -n $footer && $footer_position == bottom ]]; then
