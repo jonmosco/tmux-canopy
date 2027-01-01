@@ -1,12 +1,1 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-*.log
-.env
 .DS_Store
-node_modules/
-/docs/assets/*.cast
-/docs/assets/canopy-demo-captures.json
-.superpowers/
-.claude/settings.local.json
-/docs/research/

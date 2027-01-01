@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Use the newest explicit task or OSC 133 command per live pane.
+set -eu
+if [[ $1 == describe ]]; then
+    echo 'TASKS|▶|session|5'
+    echo '#{W:#{P:#{pane_id}:#{pane_dead}:#{@task_run}:#{@task_state}:#{pane_command_start_time}:#{pane_command_status}:#{pane_command_running} }}'
+    exit 0
+fi
+min=$(tmux show -gqv @canopy_tasks_min_duration)
+[[ $min =~ ^[0-9]{1,6}$ ]] || min=0
+filter='#{==:#{pane_dead},0}'
+if [[ $(tmux show -gqv @canopy_tasks_scope) == pane ]]; then
+    filter='#{&&:'$filter',#{==:#{pane_id},'$3'}}'
+fi
+format='#{pane_id}|#{window_index}.#{pane_index}|#{pane_pid}|#{@task_owner}|#{@task_state}|#{@task_started}|#{@task_ended}|#{@task_status}|#{s/[^a-zA-Z0-9_.+-]/_/i:@task_label}'
+format+='|#{pane_command_start_time}|#{pane_command_running}|#{pane_command_duration}|#{pane_command_status}|#{s/[^a-zA-Z0-9_.+-]/_/i:pane_current_command}'
+tmux list-panes -s -t "$2:" -f "$filter" -F "$format" |
+awk -F '|' -v now="$(date +%s)" -v min="$min" '
+    $1 ~ /^%[0-9]+$/ {
+        if ($3 == $4 && $6 > 0 && ($5 == "running" || $6+0 >= $10+0)) {
+            running=($5=="running")
+            elapsed=(running ? now : $7)-$6
+            code=$8; label=$9
+        } else if ($10+0 > 0) {
+            running=($11==1)
+            elapsed=$12; code=$13
+            label=(running ? $14 : "command")
+        } else next
+        if (elapsed+0 < min || (!running && code !~ /^[0-9]+$/)) next
+        status=running ? "RUN" : (code==0 ? "OK" : "FAIL " code)
+        rank=running ? 2 : (code==0 ? 3 : 1)
+        lines[rank,++count[rank]]=sprintf("%s\t%s %s %.14s %ds", $1,$2,status,label,elapsed)
+    }
+    END {
+        for (n=1;n<=3;n++) for (i=1;i<=count[n];i++) print lines[n,i]
+        if (!count[1] && !count[2] && !count[3]) print "No tracked tasks"
+    }'

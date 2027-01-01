@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-# Compatibility entry point for the original Codex-only prototype.
-case "${BASH_SOURCE[0]}" in
-  /*) SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;;
-  */*) SCRIPT_DIR="$PWD/${BASH_SOURCE[0]%/*}" ;;
-  *) SCRIPT_DIR="$PWD" ;;
-esac
-exec "$SCRIPT_DIR/agent-preview" "$@"

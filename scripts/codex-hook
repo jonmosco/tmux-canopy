@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-# Optional Codex CLI lifecycle reporter; stdout is reserved for hook protocol.
-case "${BASH_SOURCE[0]}" in
-  */*) script_dir=${BASH_SOURCE[0]%/*} ;;
-  *) script_dir=. ;;
-esac
-exec python3 "$script_dir/../lib/codex-hook.py"

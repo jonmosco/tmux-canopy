@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+if [[ $1 == describe ]]; then
+    echo 'AGENTS|◆|session|15'
+    echo '#{W:#{P:#{pane_id}:#{pane_pid}:#{pane_dead}:#{@tmux_canopy_agent_updated}:#{@tmux_canopy_agent_status}:#{m/r:^(claude|codex|gemini|opencode|cursor-agent)$,#{pane_current_command}} }}'
+    exit 0
+fi
+if ! command -v python3 >/dev/null; then echo 'Agents requires Python 3'; exit 0; fi
+exec python3 -I "$(dirname "$0")/agents.py" "$2" "$3"

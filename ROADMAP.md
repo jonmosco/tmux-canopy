@@ -1,146 +1,126 @@
-# Roadmap
+# Canopy implementation roadmap
 
-Remaining work for tmux-canopy. This list does not promise a release date. The
-[README](README.md#features) describes what is available today, and the
-[changelog](CHANGELOG.md) records what has shipped.
+Canopy 1.0 adopts the native tmux 3.9 sidebar developed in tmux-sideboard.
+The initial implementation includes named slots, reversible setup, native
+built-ins, Git and task examples and isolated rendered tests. Open items
+include additional coverage for features already shipped. Follow [the architecture](ARCHITECTURE.md)
+and [contributor guide](AGENTS.md). Ship the native core independently of
+agent support. Each stage ends with a testable release criterion.
 
-## Agent status reliability
+## 1. Rendered behavior
 
-- [ ] Extend lifecycle regression coverage beyond Codex to verify that agent
-  exit, restart, and pane reuse cannot leave misleading status behind. Codex has
-  real-process tests for these (`tests/codex_panel.py`) and Pi/Oh My Pi cover
-  session replacement (`tests/agent_reporting.py`), and Claude Code has them in
-  `tests/claude_lifecycle.py` (exit, restart by the same shell, session
-  replacement, and pane reuse); Gemini CLI, OpenCode, Cursor Agent, and
-  Antigravity still need the same real-process checks. A manual pass for 0.4.0
-  found Claude Code and Codex (approval answered with `>`), Antigravity, and Pi
-  correct, and fixed OpenCode 2 never reporting from its shared service. Gemini CLI could not sign in, Cursor Agent
-  and Oh My Pi had no Canopy integration installed, and Copilot and Grok were
-  not installed, so those were not checked.
+- [x] Check inactive splits, manual ordering, disabled visibility, client
+  modes, wide names, mouse targets and two clients on disposable servers.
+- [x] Scroll a right sidebar across 101 windows and verify focus.
+- [ ] Compare styled baseline cells, combining glyphs, separators and
+  post-scroll mouse targets across differently sized clients.
 
-## Jump to an agent needing input
+## 2. Reversible installation and module API
 
-Global jump (`n`) ships today. Remaining work:
+- [x] Save the global template, respect local overrides and intervening
+  edits, and test reload, explicit slots, reinstall and repeated unload.
+- [x] Ship the [v1 interface](MODULES.md), doctor, standalone providers
+  and an example of a third-party module. Test TPM loading.
+- [ ] Exercise interrupted installs and incomplete ownership records.
 
-- [ ] Extend multi-client jump tests (`tests/jump_agent.py` covers longest-waiting order, unread fallback, stale targets, agent exits, and linked windows).
+## 3. Theme compatibility
 
-## Additional subagent integrations
+- [x] Implement configurable compact lists, trusted overrides and native
+  width comparisons. Cover 9, 19, 20 and 32 columns in rendered tests.
+- [x] Run macOS and Linux checks and configure Linux CI with pinned tmux.
+- [ ] Expand automated style assertions and test several additional themes.
 
-Antigravity, Cursor Agent, Claude Code, Codex, and OpenCode subagents are reported today.
-Remaining work:
+## Drawer release · Sideboard v0.2.0
 
-- [ ] Report Gemini CLI subagents if its integration exposes enough lifecycle
-  and identity information.
-- [ ] Report GitHub Copilot CLI and Grok Build subagents. Copilot's
-  `subagentStart` has no agent ID to pair with `subagentStop`; Grok's
-  subagents report from their own sessions with `subagentType`.
+- [x] Render a bottom-aligned drawer with theme-aware borders, per-session
+  selection, height controls and independent third-party views.
+- [x] Exercise clickable arrows, the native menu, popup and key preservation.
+- [x] Publish local Git counts and upstream divergence on explicit refresh
+  or optional tmux events. Keep terminal previews on demand.
 
-## Agent request panel and responses (backlog)
+## Drawer providers · Sideboard v0.3.0
 
-The Agent inspector and the dim line beneath a waiting pane already show the
-request when a lifecycle adapter reports one (for example Claude Code and Codex
-approvals, including Codex's proposed command). Inspecting a request from the
-sidebar is done; the remaining work is structured choices and, where safe,
-responding without leaving the tree.
+- [x] Register executable providers with native row limits, scopes, watches and cleanup.
+- [x] Add Tasks, SSH, Agents and System drawers and validate pane jump targets.
+- [x] Cover a third-party provider, fake SSH, synthetic Canopy reports and hidden refreshes.
+- [ ] Explore opt-in automatic drawer selection and pinning.
 
-- [ ] Show structured response choices when an integration supplies them, and
-  make long requests scrollable at narrow sidebar widths.
-- [ ] Define an optional integration contract for request identity, agent-session
-  identity, target pane, request state, and supported response types. Distinguish
-  structured requests from an ordinary terminal-output preview; do not infer
-  actionable approval buttons from captured text alone.
-- [ ] Add an explicit action to focus the request controls, choose a response or
-  enter text, and submit it. Keep ordinary tree navigation separate from submission;
-  cancelling returns to the tree with selection, query, and folds intact.
-- [ ] Prefer an integration's supported response interface. Investigate targeted
-  terminal input only where the integration can verify that the same agent and
-  request still own the input; otherwise offer a jump to the original pane.
-- [ ] Revalidate the target and pending request before sending. Prevent duplicate
-  submissions and handle requests answered elsewhere, agent restarts, pane removal,
-  and multiple clients without sending a response to a shell or replacement agent.
-- [ ] Show sending, acknowledged, failed, or unknown outcomes. Wait for the agent's
-  acknowledgement or lifecycle update before clearing needs-input; do not blindly
-  retry a response whose delivery is uncertain.
-- [ ] Add supported choice responses before free-text responses. Keep responses
-  explicitly user-initiated and preserve the current content window/pane and
-  sidebar geometry throughout.
-- [ ] Test stale requests, focus and cancellation, literal response text, duplicate
-  submissions, concurrent clients, acknowledgement failures, and narrow terminals.
+## Native views
 
-## Send text to a pane
+- [x] Add window alerts, zoom, marks, pins and active pane metadata.
+- [x] Support folding, filtering, pinning and keyboard selection without a sidebar pane.
+- [x] Exercise native alert changes, rapid keys, closed targets and binding cleanup.
+- [ ] Explore independent highlights for clients sharing one session.
 
-`>` sends a line to the selected pane, and an agent waiting on you shows its
-request beneath its pane. Follow-ups:
+## 4. Import legacy Canopy snapshots behind an opt-in
 
-- [ ] Prefill the prompt from a recent paste buffer, and send multiline text
-  with bracketed paste (`paste-buffer -p`) for agents that accept it.
-- [ ] For an agent waiting on an approval, offer its choices in a menu instead
-  of free text, once an integration reports them (see the request panel above).
+- [ ] Define a synthetic report fixture and adapter contract before choosing
+  helper dependencies. Trace actual status strings, timestamp units, process
+  birth formats and reporter enablement with the dock absent. Document
+  supported legacy Canopy revisions and prerequisites.
+- [ ] Build explicit sync for a targeted pane and initial server snapshot.
+  Implement identity validation on Linux and macOS. Define freshness limits
+  per state from reporter behavior, including long permission waits.
+- [ ] Test wrappers, nested processes, reused PIDs, pane respawn, unresolvable
+  ancestry, missing fields, partial writes, clock skew and stale reports.
+  Verify malicious text never reaches styles, commands or diagnostics.
 
-## Switch sidebar side without reopening
+**Exit** — A valid fixture yields normalized state. Invalid input leaves
+manual badges untouched. With agents disabled there are no adapter calls.
+Sync works without starting legacy Canopy or modifying its settings.
 
-Left and right placement are supported today. Changing `@tmux-canopy-position`
-currently takes effect when the sidebar is reopened.
+## 5. Reduce and publish lifecycle state
 
-- [ ] Add a **Switch sidebar side** action and documented keyboard shortcut to
-  move the open sidebar between the left and right edges.
-- [ ] Keep the same sidebar and fzf processes, preserving width, selection,
-  search query, collapsed branches, and preview state.
-- [ ] Carry the new side through window/session navigation and update stable
-  slots consistently; define how the runtime choice relates to the configured
-  default.
-- [ ] Test both directions, content layouts, mouse resizing, and client
-  ownership. Document the action in the README and built-in help.
+- [ ] Build a pure reducer with a fake clock. Cover start, working, question,
+  approval, interruption, resolution, completion, resume and exit. Preserve
+  pending age across duplicate updates. Reject late events from old turns.
+- [ ] Replay concurrent children, mirrored requests, out-of-order stops,
+  malformed records and the eight-child bound. Track unread completion
+  independently. Test acknowledgement racing a newer completion.
+- [ ] Publish pane state and window signals in owned options. Add opt-in
+  session counts. Test linked and grouped sessions, pane moves, unlinking
+  and closing the last waiting pane. Compare results with a full rebuild.
 
-## Alerts
+**Exit** — Replaying a snapshot makes zero redundant writes. A waiting
+child wins over parent activity and counts once per containing session.
 
-Desktop and tmux alerts cover agents and tmux's bell, silence, and activity
-alerts today (see the README). Remaining work:
+## 6. Prove event delivery and cleanup
 
-- [ ] **Command finished (tmux 3.8+):** use the existing
-  `@tmux_canopy_command` format hook to record when a pane's foreground
-  command starts, and alert when the pane returns to its shell after a
-  configurable minimum duration, naming the command and how long it ran.
-  Older tmux has no equivalent hook; document that it needs 3.8.
-- [ ] **Linux delivery:** verify `notify-send` against real notification
-  services (GNOME, KDE, dunst, mako), and replace a pane's previous
-  notification instead of stacking them (the
-  `x-canonical-private-synchronous` hint, where supported).
-- [ ] **Desktop alerts over SSH:** an explicit opt-in that sends terminal
-  notification sequences (OSC 9, 777, or 99) so the alert appears on the
-  machine you type on. It needs tmux's `allow-passthrough`, so the opt-in must
-  say so rather than set it silently.
-- [ ] **Choose agent events:** allow alerting on needs-input only, without
-  finished or interrupted.
+- [ ] Instrument one real lifecycle transition using disposable settings.
+  Identify a reliable post-commit signal. If none exists, ship explicit
+  sync only and document the missing integration.
+- [ ] Add verified lifecycle and topology triggers with individually owned
+  hook entries. Bootstrap on enable, coalesce bursts and recover abandoned
+  locks. Test parallel reporters, reload during writes and recursion.
+- [ ] Verify expiry with no further provider event, replacement before a
+  deadline, multiple clients and disabled periodic status refresh. Document
+  observed latency and any redraw limitation.
+- [ ] Remove owned hooks, deadlines and projections on disable. Ensure late
+  workers cannot republish. Measure idle work and writes per event burst.
 
-## Appearance and theme sources
+**Exit** — Advertise live updates only after a real report changes visible
+cells and stale signals clear without polling or a duplicate provider hook.
 
-Canopy already uses the terminal's default foreground/background and ANSI
-palette for most of its UI, with a separate `mono` mode, configurable selection
-background, tmux-inherited colors (`@tmux-canopy-theme 'ansi'`, with `'fixed'`
-as the escape hatch), built-in presets, and per-role overrides. The remaining
-work is to make theme sources explicit and consistent across views:
+## 7. Navigate attention
 
-- [ ] Apply the chosen source consistently across Tree, Processes, Buffers,
-  Agents, previews, help, and popups. Keep agent state and unread notifications
-  distinguishable without relying on color alone. (Tree + fzf chrome +
-  Processes/Buffers header accents land with the tmux inherit work; remaining
-  surfaces still use fixed ANSI where they paint.)
-- [ ] Define precedence for explicit color overrides, theme-source selection,
-  and `mono`; update a running sidebar when tmux styling changes without losing
-  selection, query, folds, or preview state. (Precedence and open-only sampling
-  are done; live restyle without reopen is not.)
-- [ ] Test light/dark terminal palettes, tmux themes with partial/default
-  colors, 256-color/truecolor terminals, and monochrome output. Document what
-  terminal colors can be inherited rather than queried reliably. (Parser and
-  private-tmux inherit/fixed/mono coverage added; expand as themes appear.)
+- [ ] Expose an unbound command for the oldest pending request. Keep
+  interruptions separately selectable. Exclude unread completions.
+- [ ] Add optional next/wrap behavior after deduplication. Test equal waits,
+  multiple links, current target, empty queue, detached caller and a pane
+  disappearing between selection and dispatch.
+- [ ] Run two-client tests with independent and shared sessions. Verify the
+  invoking client reaches the intended pane and document shared focus effects.
 
-## Scope
+**Exit** — One action reaches the oldest live request from another window.
+No action acknowledges input, sends keystrokes or switches an unrelated client.
 
-Planned request controls would add user-initiated responses to agent requests.
-Agent launching, task assignment,
-automatic approval, inter-agent coordination, worktree provisioning, and a
-dedicated orchestration API are outside this initial roadmap.
+## 8. Optional extensions
 
-As work is implemented, remove completed items and document the shipped
-behavior in the README and built-in help.
+- [ ] Only after navigation is reliable, evaluate an on-demand native menu
+  for the attention queue, a metadata-only inspector and a completion inbox.
+  Reuse the reducer and revalidate every selection.
+- [ ] Document opt-in traditional status-line fragments using the same
+  projections. Test that enabling them leaves existing theme options intact.
+
+**Exit** — Each extension can be omitted independently. The native sidebar
+remains fully usable with every extension disabled.

@@ -1,177 +1,576 @@
 # tmux-canopy
 
-[![Release](https://img.shields.io/github/v/release/jonmosco/tmux-canopy?sort=semver)](https://github.com/jonmosco/tmux-canopy/releases/latest) [![Test](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml/badge.svg)](https://github.com/jonmosco/tmux-canopy/actions/workflows/test.yml)
+**Canopy 1.0 moves to the native side panel introduced in tmux 3.9.**
+tmux calls it `side-status`. Canopy adds a browsable tree of sessions,
+windows and panes, configurable badges and drawers for Git, tasks, SSH,
+agents and system information. tmux handles layout, scrolling and mouse
+targets. The sidebar needs no dedicated pane, fzf or background daemon.
 
-**One sidebar for every tmux session, window, and pane.** Search your workspace, preview a pane, or reply to a coding agent without switching windows.
+Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
+Check support inside tmux with `tmux show-options -gv side-status`.
+An answer of `off` means the option is available.
 
-[Quick start](#quick-start) · [Controls](#essential-controls) · [Agent setup](#ai-agent-monitoring) · [Demos](#preview) · [Reference](docs/reference.md)
+**Upgrading from Canopy 0.x?** Read the [upgrade guide](#upgrading-from-canopy-0x)
+before updating. The [legacy branch](https://github.com/jonmosco/tmux-canopy/tree/legacy)
+preserves the previous dock, popup, CLI and agent integrations for older tmux builds.
 
-[![tmux workflow in Canopy: open the quarter-width dock, split panes, run tests, start a Claude Code agent, cycle layouts, move between panes and windows, and jump to the waiting agent while its Agent inspector stays visible in the bottom preview drawer.](docs/assets/canopy-hero.gif)](docs/assets/canopy-hero.png)
+![Stock tmux side-status becomes a themed sidebar with Canopy pane counts, task badges, an expandable outline, a Git drawer and a pinned window.](docs/canopy.gif)
 
-<a id="features"></a>
-<a id="why-canopy"></a>
+The demo starts with tmux’s default sidebar. Dracula adds the colors
+and toolbar. Canopy adds split counts, task badges, a browsable pane
+tree, the Git drawer and pinned windows. [Choose a sidebar palette](#themes-and-removal)
+or keep your existing theme.
 
-The dock follows you across sessions and keeps your selection and folded branches. You can also open Canopy as a popup. It runs on tmux hooks with no daemon. Agent monitoring is optional.
+<details>
+<summary>Try the demo from a local checkout</summary>
 
-<a id="requirements-and-support"></a>
-<a id="install"></a>
+Inside tmux, start in the root of the checkout and open the native sidebar.
+
+```sh
+tmux set -g side-status left
+```
+
+The demo uses a personal Dracula layout in `~/dracula.conf` for the toolbar
+and icons. Skip that file to keep tmux’s layout, or choose a
+[bundled palette](#themes-and-removal) for Dracula, Catppuccin Mocha,
+Tokyo Night or Nord.
+
+Save the following as `canopy.conf` in the checkout.
+
+```tmux
+set -g side-status-width 37
+set -g @canopy_views on
+set -g @canopy_header_modules mode
+set -g @canopy_before_modules 'sync manual'
+set -g @canopy_after_modules 'splits git task'
+set -g @canopy_drawer_controls on
+set -g @canopy_drawer_color '#AA99FF'
+run-shell './examples/git.tmux'
+run-shell './examples/task.tmux'
+run-shell './tmux-canopy.tmux'
+```
+
+Load the configuration, expand the pane tree and compare the drawer with Git.
+
+```sh
+tmux source-file canopy.conf
+./tmux-canopy.tmux view outline
+./tmux-canopy.tmux drawer git
+git status --short
+```
+
+Press **prefix + Alt-b**, move with `j` or `k`, press `f` to pin a window
+and press Esc to leave browsing. The recording uses **Ctrl-a** as its
+prefix and sample task states for the `RUN` and `FAIL` badges.
+
+</details>
+
+## Upgrading from Canopy 0.x
+
+The repository and `tmux-canopy.tmux` entry point stay the same. The
+configuration and workflow change in 1.0.
+
+- Enable `side-status left` or `side-status right` in your configuration.
+  The old **prefix + T** dock binding is gone. To toggle a left sidebar, use
+  `bind-key T if-shell -F '#{==:#{side-status},off}' 'set side-status left' 'set side-status off'`.
+- Replace legacy `@tmux-canopy-*` settings with the [quick start](#quick-start)
+  below. Native options use `@canopy_*`. Existing settings are not converted.
+- If you installed agent hooks, keep their legacy checkout at the same path
+  or remove them with the [legacy CLI](https://github.com/jonmosco/tmux-canopy/blob/legacy/docs/reference.md)
+  before updating. The native Agents drawer can read existing reports.
+  It does not install hooks or include the old `canopy` executable.
+- Close the old dock and start a fresh tmux server for the new configuration
+  when convenient. Reloading alone can leave old bindings and hooks active.
+
+### Staying on the legacy branch
+
+For a fresh TPM installation of the previous interface, use
+`set -g @plugin 'jonmosco/tmux-canopy#legacy'` instead of the main plugin line.
+For an existing checkout, also switch the branch from its directory before
+updating. These commands assume the standard TPM path and a clean checkout.
+
+```sh
+cd ~/.tmux/plugins/tmux-canopy
+git remote set-branches --add origin legacy
+git fetch origin
+git switch legacy
+```
+
+### Moving from tmux-sideboard
+
+Run `./sideboard.tmux unload` from the Sideboard checkout before switching.
+Unload any enabled example providers there too. Replace `@sideboard_` with
+`@canopy_` in options and theme slots, and update paths to `tmux-canopy.tmux`.
+Load only one native sidebar plugin.
 
 ## Quick start
 
-On Linux or macOS, install **tmux**, **fzf**, and **Bash 4.4+**. The sidebar also uses `awk` and `ps`. You only need Python 3 for the CLI, agent integrations, and animation. [Tested versions and optional tools](docs/reference.md#requirements)
-
-1. If you use [TPM](https://github.com/tmux-plugins/tpm), add this line to `~/.tmux.conf` before `run '~/.tmux/plugins/tpm/tpm'`:
-
-   ```tmux
-   set -g @plugin 'jonmosco/tmux-canopy'
-   ```
-
-2. Reload your configuration with `tmux source-file ~/.tmux.conf`, then press **prefix + I** to install.
-3. Press **prefix + T** to open Canopy. With the default tmux prefix, that's `Ctrl-b`, then `Shift-t`.
-
-<details>
-<summary><strong>Manual installation (without TPM)</strong></summary>
-
-```bash
-git clone https://github.com/jonmosco/tmux-canopy.git ~/.tmux/plugins/tmux-canopy
-```
-
-Add this to `~/.tmux.conf` or `~/.config/tmux/tmux.conf`:
+Add these lines before TPM starts, reload your configuration and press
+**prefix + I**. Load Canopy after any theme that sets `side-status-format`.
 
 ```tmux
-run-shell '~/.tmux/plugins/tmux-canopy/tmux-canopy.tmux'
+set -g side-status left
+set -g side-status-width 28
+set -g @canopy_before_modules 'sync manual'
+set -g @canopy_after_modules 'splits'
+set -g @canopy_header_modules 'mode'
+set -g @canopy_session_modules 'clients'
+set -g @plugin 'jonmosco/tmux-canopy'
 ```
 
-Reload that file with `tmux source-file` followed by its path, then press `prefix + T`.
-</details>
+For a local checkout replace the plugin line with
+`run-shell '~/repos/tmux-canopy/tmux-canopy.tmux'`. Reload after changing
+the module lists. Each list accepts space-separated names in display order.
+Set a list to `''` to disable it. Duplicate names in one list appear once.
 
-### First steps
+| Module | Recommended slot | What appears |
+| --- | --- | --- |
+| `manual` | before | Each pane's badge in pane order |
+| `sync` | before | `SYNC` when synchronize-panes is on |
+| `splits` | after | `[N]` when the window has multiple panes |
+| `activity`, `bell`, `silence` | before | `●`, `!`, `◌` for native window alerts |
+| `zoom`, `marks`, `favorites` | before | `Z` for zoom, `◆` for the marked window, `★` for a pinned window |
+| `directory` | after | Active pane's directory basename |
+| `command` | after | Foreground program and elapsed seconds while OSC 133 reports a running command |
+| `history` | after | Active pane's scrollback usage and limit |
+| `layout` | after | Columns, rows, mixed splits or single-pane dimensions |
+| `mode` | header | `PREFIX`, `COPY`, `MODE` or `NORMAL` for this client |
+| `date`, `clock` | footer | Local date and time on the tmux server |
+| `clients` | session | Attached count above one on native session headers |
 
-Move the highlight with `j` / `k` or the arrow keys. The green dot marks your active pane, and the highlight follows it until you browse away. Press `p` to preview the highlighted pane, `Enter` to focus it, and `prefix + Alt-t` to return to the sidebar.
+The default tree shows session headers only with multiple sessions. Client
+counts update on the next native redraw, which can lag after attachment.
+The `mode` header shows `NORMAL` during ordinary input, `PREFIX` while
+tmux waits for a key, `COPY` in copy mode and `MODE` in other pane modes.
 
-If Canopy doesn't open, run `~/.tmux/plugins/tmux-canopy/canopy doctor` to check dependencies, bindings, and hooks. [Troubleshooting](docs/reference.md#failure-diagnostics-and-launch-behavior)
+### Date and clock at the bottom
 
-## Essential controls
-
-Use keys without a prefix inside Canopy. Press `?` for help with the current view or `g` for the symbol and color legend.
-
-| Key | Action |
-|---|---|
-| `prefix + T` | Open or close Canopy |
-| `prefix + Alt-t` | Switch focus between the dock and your content pane |
-| `prefix + Alt-s` | Switch to this client's previous session, even with the dock closed |
-| `1` / `2` / `3` / `4` | Show Tree, Processes, Buffers, or Agents (when enabled); `Tab` toggles Tree and Agents |
-| `/`, then `Esc` | Start a search, then leave it. Outside search, `Esc` cancels a pending move/delete or returns focus to your content pane (closes in popup mode). |
-| `Ctrl-g` | Search all panes, including folded branches. Up to five recent sessions appear first. |
-| `F` | Filter the Tree or Agents view |
-| `h` / `l` | Fold or expand a branch. Use `H` / `L` for all branches. |
-| `Ctrl-o` | Return the highlight to the active pane or its visible parent |
-| `p` / `P` | Toggle the preview drawer / open a larger preview in `less` |
-| `a` | Open the selected item's action menu |
-| `a`, then `Q` | [Quick launch](docs/reference.md#quick-launchers) a configured command in a new window in the selected directory |
-| `s` / `v` | Split horizontally / vertically in the selected pane's directory |
-| `t` / `S` / `N` | Create a window, a session named for the repository, or a session you name |
-| `r` | Rename a session or window, or name a verified agent task on a pane row |
-| `m` / `c` | Mark a pane or window to move / cancel the move |
-| `x`, then `x` | Press twice within five seconds to delete a pane, window, session, or buffer. There is no undo. |
-| `Ctrl-r` / `Ctrl-q` | Refresh / close Canopy |
-
-[All shortcuts](docs/reference.md#first-steps) · [Mouse controls](docs/reference.md#mouse) · [Moving panes and windows](docs/reference.md#moving-windows-and-panes) · [Layouts](docs/reference.md#content-layouts)
-
-## AI agent monitoring
-
-**Find running agents:** Press `A` to enable detection for this tmux client, then `4` to see agent panes across sessions. No setup is required. Detection tells you which agent is running, but not whether it needs input.
-
-**See status and requests:** Install the optional hooks or plugins with Python 3:
-
-```bash
-~/.tmux/plugins/tmux-canopy/canopy setup
-```
-
-Choose your agents or enter `detected` to install all detected integrations. Restart the agents inside tmux. In Codex, review and trust the hooks with `/hooks`. If you still see only a process name, run `~/.tmux/plugins/tmux-canopy/canopy doctor`.
-
-**Agent cards:** Set `@tmux-canopy-agent-layout 'cards'` in tmux and press `4`. Each agent gets one selectable card with a status stripe, state duration when available, and task or request. Use `j` and `k` to move between cards. [Card layout and optional Git counts](docs/reference.md#agent-cards)
-
-Press `i` in the dock to inspect how long the agent has been in its current state. To include Claude Code and Codex prompt and reply excerpts, set `@tmux-canopy-inspector-exchange on`. This stores conversation text in tmux pane options visible to other clients on the server. It defaults to off.
-
-### What agent mode adds
-
-| Task | Shortcut |
-|---|---|
-| Find a waiting or interrupted agent across all sessions | `n` visits the longest wait first, then falls back to unread completions if none are waiting |
-| Inspect a question, command, or Git changes | `i` cycles the dock's terminal preview, agent inspector, and agent list |
-| Reply without switching panes | `>` sends a line and Enter to the selected pane |
-| Filter by status or repository | `4`, then `F` |
-| [Name a task](docs/reference.md#agent-task-names) | `r` on an agent pane, or `a`, then `T` on a compact window. `Ctrl-g` searches aliases and reported titles. |
-
-<details>
-<summary><strong>Supported agents and integration capabilities</strong></summary>
-
-Canopy detects all of these by process. The other features depend on the integration.
-
-| Agent | Integration | Needs input | Subagents |
-|---|---|---|---|
-| Claude Code, Codex | Hooks | Yes | Yes |
-| OpenCode 1.18.29+ and 2.x | Plugin | Permissions and questions | Yes |
-| Gemini CLI | Hooks | Tool permissions | No |
-| Cursor Agent (`agent`) | Partial hooks | No | Yes |
-| Antigravity (`agy`) | Hooks | No | Yes |
-| Pi and Oh My Pi | Extension | Extension prompts | No |
-| GitHub Copilot CLI | Hooks | Permissions and questions | No |
-| Grok Build | Hooks | Permissions | No |
-| Crush, Hermes Agent | Process only | No | No |
-
-</details>
-
-[Integration setup and troubleshooting](docs/reference.md#agent-lifecycle-adapters) · [Agent filters](docs/reference.md#agent-filters) · [Inspector](docs/reference.md#preview)
-
-## Configuration
-
-By default, Canopy docks on the left at 42 columns. Put any settings you want **before** the TPM or Canopy `run-shell` line in your tmux configuration, then reload it.
+To move the time into the sidebar, add these lines before Canopy loads.
+Leave out `status off` to keep the horizontal bar too.
 
 ```tmux
-set -g @tmux-canopy-mode 'auto'           # Use a popup below 100 columns
-set -g @tmux-canopy-position 'right'      # Dock on the right
-set -g @tmux-canopy-git-context 'branch'  # Show Git branches
-set -g @tmux-canopy-agents 'on'           # Enable agent detection by default
-set -g @tmux-canopy-launcher-1 'Codex|codex' # a, Q, 1 from a pane, window or session
-set -g @tmux-canopy-alerts 'tmux'         # Show agent alerts in tmux, including over SSH
+set -g status off
+set -g status-interval 5
+set -g @canopy_footer_position bottom
+set -g @canopy_footer_modules 'date clock'
+set -g @canopy_date_format '%a %b %d'
+set -g @canopy_clock_format '%H:%M'
 ```
 
-[All settings](docs/reference.md#configuration) · [Display modes](docs/reference.md#display-modes) · [Themes and component colors](docs/reference.md#appearance) · [Icons](docs/reference.md#icons) · [Git context](docs/reference.md#git-branch-context) · [Alerts](docs/reference.md#alerts)
+The default footer position (`tree`) follows the last list row. With
+`bottom`, Canopy centers the footer on the last available row, below
+any open drawer. Both positions accept custom modules. Use `clock` alone
+for a narrow sidebar.
 
-<a id="how-it-works--limitations"></a>
+The example shows the default date and clock formats. For a 12-hour clock
+use `%I:%M %p`. tmux expands these formats on native redraws. The example
+sets the global redraw interval to five seconds. For seconds, use
+`%H:%M:%S` and set `status-interval` to `1`.
 
-### Things to know
+## Sidebar prompts
 
-- One client per tmux server can own the dock. Other clients can use `popup` mode.
-- After `cd`, press `Ctrl-r` to refresh paths or enable [directory-change refresh](docs/reference.md#directory-change-refresh).
-- Canopy wraps some tmux navigation and layout bindings. Set `@tmux-canopy-smooth-navigation 'off'` to use your own. [Navigation details](docs/reference.md#navigation-fast-paths)
+Source the optional bindings before loading Canopy to edit names and
+confirm actions at the top of the native sidebar. Adjust the checkout path
+for your installation.
 
-## Preview
+```tmux
+source-file ~/repos/tmux-canopy/conf/prompts.conf
+```
 
-<details>
-<summary>Workspace tour</summary>
+This file sets `@canopy_prompts on` and replaces these prefix bindings.
+The plugin leaves them alone unless you source the file.
 
-[![Browse sessions, switch windows, fold branches, and toggle agent mode](docs/assets/canopy-tour.gif?v=13)](docs/assets/canopy-tour.gif?v=13)
-</details>
+| Prefix key | Action |
+| --- | --- |
+| `,` or `$` | Rename the current window or session |
+| `'` or `.` | Select a window by index or move it to another index |
+| `f` | Find a window |
+| `x` or `&` | Confirm closing a pane or window with `y` |
 
-<details>
-<summary>tmux workflow</summary>
+Type printable ASCII characters to append to the current name. Backspace
+deletes one character, Ctrl-u clears the field, Enter submits and Escape
+or Ctrl-c cancels. **Avoid terminal paste** while editing. tmux can send
+pasted text directly to the active pane, bypassing the prompt key table.
+When the sidebar is hidden, text editing falls back to a pane prompt.
 
-[![Split panes, run tests, start an agent, cycle layouts, move between panes and windows, and jump to the waiting agent with Canopy docked at a quarter width and its Agent inspector visible at the bottom](docs/assets/canopy-demo.gif?v=17)](docs/assets/canopy-demo.gif?v=17)
-</details>
+Custom mouse menus can use the same actions. For instance, this menu
+entry targets the window under the mouse in a `display-menu -t=` binding.
 
-<details>
-<summary>Full walkthrough</summary>
+```tmux
+"Rename Window" r { run-shell '#{q:@canopy_executable} prompt window #{client_pid} #{q:client_tty} #{window_id}' }
+```
 
-[![Search and preview panes, switch to Agents view, and open popup mode](docs/assets/canopy-walkthrough.gif?v=11)](docs/assets/canopy-walkthrough.gif?v=11)
-</details>
+To remove the bindings, remove the source line and restore your previous
+prefix bindings or restart tmux. Set `@canopy_prompts off` and reload
+Canopy to remove its editing tables from a running server.
 
-## Development, contributing, and license
+## Mouse navigation
 
-Run `bash tests/run.sh` for syntax checks, ShellCheck, and integration tests on private tmux servers.
+To make the whole row clickable, add these settings before Canopy loads.
 
-[Contributing](CONTRIBUTING.md) · [Issues](https://github.com/jonmosco/tmux-canopy/issues) · [Architecture](docs/reference.md#architecture) · [Agent guide](AGENTS.md) · [Roadmap](ROADMAP.md) · [Releases](docs/releasing.md) · [Changelog](CHANGELOG.md)
+```tmux
+set -g mouse on
+set -g @canopy_mouse on
+set -g @canopy_views on
+```
+
+In Outline, left-click a window or a pane to focus it. Clicking a pane in
+another window selects both in one step. You can click the label, the empty
+space beside it or the right-hand badges. Session rows switch sessions.
+The sidebar border and drawer controls keep their own actions.
+
+Canopy extends tmux’s default `MouseDown1SideStatus` binding only when
+`@canopy_mouse` is on. A custom binding takes precedence. Set the option
+to `off` and reload to restore the default. Right-click bindings stay
+unchanged. For menus that rely on native pane targets, select the window
+first. Inactive windows’ pane rows use a custom range to enable the jump.
+
+## Native views and keyboard browsing
+
+To try the views, put the following before Canopy loads and reload tmux.
+Your existing tree stays visible until you select a view.
+
+```tmux
+set -g @canopy_views on
+```
+
+Press **prefix + Alt-v** to cycle through the following views and back to
+your theme. **Prefix + Alt-b** starts browsing the current view or opens
+the outline from your theme.
+
+| View | Rows |
+| --- | --- |
+| `outline` | Current session's windows with foldable pane rows for splits |
+| `windows` | Current session's windows without children |
+| `sessions` | All sessions with their window counts |
+| `favorites` | Pinned sessions and pinned windows in this session |
+| `alerts` | Windows in this session with bell, activity or silence flags |
+
+| While browsing | Action |
+| --- | --- |
+| ↑ / ↓ or `k` / `j` | Move the highlight without changing focus |
+| Enter / Esc | Select the highlighted target or leave browsing in the current view |
+| Tab / `q` | Cycle views or return to the theme |
+| Space | Fold or expand a split window in the outline |
+| `f` | Pin or unpin the session or window. Pane rows pin their parent. |
+| `m` / `M` | Toggle tmux's marked pane on a pane or window row, or jump to the mark |
+
+Pinned entries sort first in the outline, windows and sessions views.
+Views use native mouse ranges, the configured modules, header, footer and
+drawer. With the slot-aware Dracula sidebar, all five views inherit
+the toolbar, scroll markers, row colors and icons. The underline follows
+the browsing cursor while the active window keeps its highlight. Other
+custom layouts use the portable view renderer. Press `q` while browsing to
+restore the full original tree.
+
+Clients in the same session share the active view and highlight.
+Pins and folds follow the tmux window
+or session until toggled or destroyed. Existing bindings take precedence.
+
+From the checkout inside tmux, use `./tmux-canopy.tmux view alerts` to open
+a view directly or `./tmux-canopy.tmux view theme` to return. Set
+`@canopy_views` to `off` and reload to remove the view bindings.
+
+Canopy leaves monitoring settings alone. Enable only the events you
+want, for example with `setw -g monitor-activity on`, `setw -g monitor-bell on`
+or `setw -g monitor-silence 60`. Skip alert and mark badges if your theme
+already shows them. The command timer requires shell integration that
+emits OSC 133 and updates on native redraws.
+
+## Drawer
+
+Open a bottom drawer without leaving the active pane. It starts hidden.
+For a local checkout, put these settings before the Canopy plugin line
+and reload tmux. Adjust the path for a TPM installation.
+
+```tmux
+set -g @canopy_drawer 'on'
+set -g @canopy_drawer_modules 'pane git preview'
+set -g @canopy_drawer_height 7
+set -g @canopy_drawer_controls 'on'
+set -g @canopy_git_auto 'on'
+run-shell '~/repos/tmux-canopy/examples/git.tmux'
+```
+
+With controls enabled and tmux mouse mode on, the Git view looks like this.
+
+```text
+╭─ ⑂ GIT                    ‹  ›
+│  Branch    main
+│  Modified  3
+│  Staged    1
+│  Untracked 2
+│  Remote    ↑2 ↓0
+╰───────────────────────────────
+```
+
+| Action | Mouse or keyboard | Shell command from the checkout |
+| --- | --- | --- |
+| Toggle | Prefix + Alt-d | `./tmux-canopy.tmux drawer toggle` |
+| Next view | Title, › or prefix + Alt-i | `./tmux-canopy.tmux drawer next` |
+| Previous view | ‹ | `./tmux-canopy.tmux drawer previous` |
+| View and size menu | Right-click title or prefix + Alt-m | `./tmux-canopy.tmux drawer menu` |
+| Expand terminal snapshot | Double-click title, then q to close | `./tmux-canopy.tmux drawer popup` |
+| Adjust height | + or - in the menu | `./tmux-canopy.tmux drawer taller` or `shorter` |
+
+Bindings are opt-in. Existing assignments win. The title waits briefly
+for a second click before cycling. The popup requires `less`. Use
+`./tmux-canopy.tmux drawer pane`, `git` or `preview` to select a view directly.
+Each session remembers its selection, visibility and height until
+`./tmux-canopy.tmux drawer reset` restores the configured defaults.
+
+### Additional drawers
+
+Add any of these providers to the list **before** loading Canopy, then
+reload tmux. The default list remains `pane git preview`.
+
+```tmux
+set -g @canopy_drawer_modules 'pane git tasks ssh agents system preview'
+set -g @canopy_drawer_controls on
+```
+
+Open a drawer from the checkout with `./tmux-canopy.tmux drawer tasks` or
+press **prefix + Alt-m** to choose one. In Tasks, SSH and Agents the first
+number pair is the window and pane index. Use the menu's **Jump to row**
+actions or `./tmux-canopy.tmux jump 1` to visit the first result.
+
+| ID | What it shows | Default timed refresh |
+| --- | --- | --- |
+| `tasks` | Latest tracked command in each pane, failures first, then running and successful commands | 5s |
+| `ssh` | Outbound SSH sessions, with optional destination, environment and age | 30s |
+| `agents` | Agents needing input first, then other reported agents and recognized foreground programs | 15s |
+| `system` | CPU, memory, root disk use, load and uptime on the tmux server | 5s |
+
+Tasks, SSH and Agents also follow changes through native tmux monitors.
+Set `@canopy_tasks_scope`, `@canopy_ssh_scope` or
+`@canopy_agents_scope` to `pane` to limit that drawer to the active
+pane. Each defaults to the current session. Use
+`@canopy_<id>_refresh_interval` to adjust timing. Zero disables periodic
+samples while retaining event updates. Explicitly opening a drawer collects
+a fresh snapshot even with periodic sampling off.
+
+**Tasks** uses OSC 133 events when available. Run `./examples/task make test`
+to track a command explicitly. The wrapper records the executable name,
+timing and exit code. Arguments stay private. Finished OSC-only commands
+are labeled `command`. Set `@canopy_tasks_min_duration` in seconds to
+hide short commands. Each pane contributes at most one result.
+
+**SSH** recognizes a foreground `ssh` process but cannot infer its host.
+Use `./examples/ssh -p 2222 me@prod-web` in place of `ssh` to display
+the supplied destination. The wrapper accepts an optional port before
+the destination and forwards the remaining arguments to SSH. It does
+not resolve aliases or inspect jump hosts. Optional hostname globs such
+as `set -g @canopy_ssh_production 'prod-*'` and
+`set -g @canopy_ssh_staging 'stage-*'` add text labels.
+
+**Agents** requires Python 3. It recognizes foreground commands such as
+`claude`, `codex`, `gemini`, `opencode` and `cursor-agent` as `open`.
+For lifecycle details it reads existing legacy Canopy pane reports. `WAIT` means
+a parent or child needs input, and `+N` counts active children. Reports
+need a matching pane and live process identity and expire after 24 hours.
+The drawer installs no agent hooks and reads no prompts or replies.
+
+**System** uses local macOS or Linux tools. macOS RAM estimates active,
+wired and compressed memory. Linux uses total minus available memory.
+SSH connections do not change which machine is sampled.
+
+Clients sharing a session can see its drawer data, including SSH labels.
+Snapshots live in tmux options until refreshed, removed on reload or
+unloaded. See [the provider API](MODULES.md#executable-drawer-providers)
+to add your own drawer without changing Canopy.
+
+### Appearance
+
+The first configured module is the initial view. Drawer accents follow the
+bundled palette or inherit from the row. To override the accent, set `@canopy_drawer_color` to
+`'#AA99FF'`. To give the body text a separate color, set
+`@canopy_drawer_text_color` to a tmux color such as `'#E2E0EE'`.
+Otherwise it uses the sidebar foreground. Set `@canopy_drawer_icons` or `@canopy_drawer_border` to
+`off` for a simpler header. Height is a maximum of 3–10 rows, including
+the title. A closing rule appears on framed views of five rows or more.
+Short clients hide the drawer to leave six rows for the tree and headers.
+
+Bottom placement counts native `#[nl]` breaks in the expanded format per
+client. Set `@canopy_drawer_position` to `tree` to follow the last row
+instead, especially for custom layouts with other kinds of line breaks.
+See [drawer extensions](MODULES.md#drawer-extensions) to add a view.
+
+### Refresh visible drawers
+
+Add these optional settings **before** loading Canopy, then reload it.
+Both default to `0`, which disables timed updates for that view.
+
+```tmux
+set -g @canopy_git_refresh_interval 5
+set -g @canopy_preview_refresh_interval 2
+```
+
+Use whole seconds from 1 to 9999. Native tmux format monitors check
+visibility once a second. While a view is visible, updates follow the
+configured time boundaries, so the first update can come sooner. The
+sidebar must be enabled, the drawer open and at least one attached
+terminal tall enough to show it. Multiple clients sharing a session
+share its snapshot. Canopy leaves `status-interval` alone.
+
+The Git interval needs the bundled `examples/git.tmux` provider. It picks up
+background file changes even when no shell command finishes. The separate
+`@canopy_git_auto` event hooks still update Git badges across the server.
+
+**Preview privacy** — With timed Preview enabled, switching panes while
+Preview is visible automatically captures the newly active pane on the
+next refresh. Leave the interval at zero for manual snapshots only.
+
+### Data and privacy
+
+- **Pane** follows the active pane and shows its command, folder and size.
+- **Git** refreshes on opening the view with the bundled provider loaded.
+  Modified counts unstaged tracked changes. Staged and modified can both
+  include the same file. Arrows count commits ahead of and behind the local
+  upstream reference. No fetch runs. Optional `@canopy_git_auto` refreshes
+  on window and pane changes and on command completion for shells that emit
+  OSC 133. Other shells can run `examples/git-refresh` manually. External
+  file changes appear on the next refresh. Automatic hooks apply server-wide.
+- **Preview** captures recent visible terminal rows on selection, including
+  cycling. Clients in the same session can see the text. The rows stay in
+  tmux session options until closing, switching views, resetting or unloading.
+  Switching panes hides the previous snapshot. With the default interval,
+  select preview again to refresh it. Omit `preview` from the list to avoid capture while cycling.
+
+## Diagnostics and narrow layouts
+
+Run `./tmux-canopy.tmux doctor` inside tmux to inspect the installation, current
+session width, available modules and configured lists without changing them.
+A missing module stays blank until its plugin registers a definition.
+Reload after editing lists. The report describes configuration, so a module
+can be listed even when the theme omits its slot.
+
+Choose which modules get priority on a narrow sidebar. These optional
+lists take effect **below** the configured width (default 20). Unspecified
+lists keep their normal layout. An empty compact list hides that slot.
+
+```tmux
+set -g @canopy_compact_width 20
+set -g @canopy_compact_before_modules 'sync manual'
+set -g @canopy_compact_after_modules 'task'
+```
+
+## Try a badge
+
+Run these commands in a tmux pane, one at a time.
+
+```sh
+tmux set -p @canopy_badge '◆'
+tmux set -pu @canopy_badge
+```
+
+Use short, trusted symbols. Never pass prompts or raw tool output as badges.
+
+## Add an external module
+
+This module shows a pane count even for single-pane windows. Put its
+definition in tmux.conf or in a separate TPM plugin.
+
+```tmux
+set -g @canopy_module_mycount ' (#{window_panes})'
+set -g @canopy_after_modules 'mycount'
+```
+
+See [the module guide](MODULES.md) for the interface. To try the two
+standalone examples from a local checkout, use these settings instead.
+
+```tmux
+set -g @canopy_after_modules 'splits git task'
+run-shell '~/repos/tmux-canopy/examples/git.tmux'
+run-shell '~/repos/tmux-canopy/examples/task.tmux'
+```
+
+From a pane in a Git repository, run the following as needed.
+
+```sh
+~/repos/tmux-canopy/examples/git-refresh
+~/repos/tmux-canopy/examples/task make test
+```
+
+- Git shows `GIT` or `GIT*` for the active pane's last clean or dirty
+  snapshot. Run the refresh command after changes. The signal hides on
+  directory mismatch. No Git command runs during redraw.
+- Task shows `RUN` during a wrapped command, `FAIL` on failure and nothing
+  on success. Failure in any split takes priority. The wrapper returns the
+  command's exit code. Run another task or clear a stranded signal with
+  `tmux set -pu @task_state`.
+
+## Themes and removal
+
+Canopy keeps your existing tmux theme by default (`inherit`). To color
+just the sidebar, add one setting before Canopy or TPM starts, then
+reload your tmux configuration.
+
+```tmux
+set -g @canopy_palette 'catppuccin-mocha'
+```
+
+| Palette | Background | Active row accent |
+| --- | --- | --- |
+| `catppuccin-mocha` | Base | Mauve |
+| `dracula` | Charcoal | Purple |
+| `tokyo-night` | Midnight blue | Blue |
+| `nord` | Polar Night | Frost |
+
+All four use the same native session and window tree, style all five
+views and supply a drawer accent. An explicit `@canopy_drawer_color`
+wins. The horizontal status line stays unchanged. For the closest colors,
+use a terminal configured for true color.
+
+To preview a palette inside tmux, run these commands from the checkout.
+Use `inherit` in place of `nord` to return to your saved layout and colors.
+
+```sh
+tmux set -g @canopy_palette nord
+./tmux-canopy.tmux
+```
+
+### Custom layouts
+
+With `inherit`, Canopy decorates every literal `#I:#W` in the global format. For custom
+layouts use `#{@canopy_slot}` and `#{@canopy_after_slot}` around the
+window label inside its range. Use `#{@canopy_session_slot}` in a session
+row. Any explicit marker disables automatic insertion for the whole template.
+Templates without markers or the literal label and session-local overrides
+are left alone.
+
+If a different theme replaces the installed format, run
+`./tmux-canopy.tmux reinstall` from the checkout to adopt it. To remove Canopy,
+run `./tmux-canopy.tmux unload` inside tmux before removing the plugin line.
+It restores the saved template only if the installed format still matches.
+Remove example definitions separately with `./examples/task.tmux unload`
+and `./examples/git.tmux unload`. Configuration and pane data stay yours.
+
+## Development
+
+Use a side-status capable tmux on PATH and a UTF-8 locale. The tests use
+disposable servers. The module suite needs Git.
+
+```sh
+shellcheck -x tmux-canopy.tmux tests/*.sh examples/* drawers/{agents,ssh,system,tasks}
+bash tests/smoke.sh
+bash tests/modules.sh
+bash tests/scale.sh
+bash tests/drawer.sh
+bash tests/git.sh
+bash tests/refresh.sh
+bash tests/views.sh
+bash tests/view-theme.sh
+bash tests/prompts.sh
+bash tests/providers.sh
+```
+
+Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale
+test to load Canopy through TPM. CI builds upstream tmux at `226c9643`
+(next-3.9). The scale test scrolls a right sidebar across 101 windows.
+For a fresh grid capture, run `CANOPY_CAPTURE=/tmp/sidebar.txt bash tests/modules.sh`.
+See [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md) for the
+agent integration roadmap.
+
+## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
