@@ -14,7 +14,8 @@ The default is manual pane badges. All other modules are opt-in.
 
 The demo starts with tmux’s default sidebar. Dracula adds the colors
 and toolbar. Sideboard adds split counts, task badges, a browsable pane
-tree, the Git drawer and pinned windows.
+tree, the Git drawer and pinned windows. [Choose a sidebar palette](#themes-and-removal)
+or keep your existing theme.
 
 <details>
 <summary>Try the demo from a local checkout</summary>
@@ -25,9 +26,10 @@ Inside tmux, start in the root of the checkout and open the native sidebar.
 tmux set -g side-status left
 ```
 
-The recording loads a personal Dracula sidebar from `~/dracula.conf`.
-This theme is optional and isn't bundled. Skip that step for the default
-look, or load your own [sidebar theme](#themes-and-removal) before Sideboard.
+The demo uses a personal Dracula layout in `~/dracula.conf` for the toolbar
+and icons. Skip that file to keep tmux’s layout, or choose a
+[bundled palette](#themes-and-removal) for Dracula, Catppuccin Mocha,
+Tokyo Night or Nord.
 
 Save the following as `sideboard.conf` in the checkout.
 
@@ -133,7 +135,7 @@ Views use native mouse ranges, the configured modules, header, footer and
 drawer. With the slot-aware Dracula sidebar, all five views inherit
 the toolbar, scroll markers, row colors and icons. The underline follows
 the browsing cursor while the active window keeps its highlight. Other
-layouts use the portable view renderer. Press `q` while browsing to
+custom layouts use the portable view renderer. Press `q` while browsing to
 restore the full original tree.
 
 Clients in the same session share the active view and highlight.
@@ -254,8 +256,8 @@ to add your own drawer without changing Sideboard.
 
 ### Appearance
 
-The first configured module is the initial view. Colors inherit from the
-row by default. For a Dracula accent, set `@sideboard_drawer_color` to
+The first configured module is the initial view. Drawer accents follow the
+bundled palette or inherit from the row. To override the accent, set `@sideboard_drawer_color` to
 `'#AA99FF'`. Set `@sideboard_drawer_icons` or `@sideboard_drawer_border` to
 `off` for a simpler header. Height is a maximum of 3–10 rows, including
 the title. A closing rule appears on framed views of five rows or more.
@@ -372,7 +374,37 @@ From a pane in a Git repository, run the following as needed.
 
 ## Themes and removal
 
-Sideboard decorates every literal `#I:#W` in the global format. For custom
+Sideboard keeps your existing tmux theme by default (`inherit`). To color
+just the sidebar, add one setting before Sideboard or TPM starts, then
+reload your tmux configuration.
+
+```tmux
+set -g @sideboard_palette 'catppuccin-mocha'
+```
+
+| Palette | Background | Active row accent |
+| --- | --- | --- |
+| `catppuccin-mocha` | Base | Mauve |
+| `dracula` | Charcoal | Purple |
+| `tokyo-night` | Midnight blue | Blue |
+| `nord` | Polar Night | Frost |
+
+All four use the same native session and window tree, style all five
+views and supply a drawer accent. An explicit `@sideboard_drawer_color`
+wins. The horizontal status line stays unchanged. For the closest colors,
+use a terminal configured for true color.
+
+To preview a palette inside tmux, run these commands from the checkout.
+Use `inherit` in place of `nord` to return to your saved layout and colors.
+
+```sh
+tmux set -g @sideboard_palette nord
+./sideboard.tmux
+```
+
+### Custom layouts
+
+With `inherit`, Sideboard decorates every literal `#I:#W` in the global format. For custom
 layouts use `#{@sideboard_slot}` and `#{@sideboard_after_slot}` around the
 window label inside its range. Use `#{@sideboard_session_slot}` in a session
 row. Any explicit marker disables automatic insertion for the whole template.

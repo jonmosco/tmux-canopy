@@ -83,3 +83,50 @@ expect toolbar
 [[ $(tmux show -gv side-status-format) == "$theme" ]]
 [[ -z $(tmux show -gqv @sideboard_row_heading) ]]
 echo 'View theme inheritance passed'
+
+# Switch bundled palettes with a live client and an open view.
+tmux set -g side-status-format "$original"
+style=$(tmux show -gv side-status-style)
+while read -r palette accent; do
+    tmux set -g @sideboard_palette "$palette"
+    ./sideboard.tmux
+    view outline
+    expect '▾ 0:build'
+    expect '0 sleep'
+    [[ $(tmux show -gv @sideboard_row_window) == *"$accent"* ]]
+    [[ $(tmux show -gv @sideboard_render_pane) == *"$accent"* ]]
+done <<'PALETTES'
+dracula #BD93F9
+catppuccin-mocha #CBA6F7
+tokyo-night #7AA2F7
+nord #88C0D0
+PALETTES
+view theme
+expect '❯ ★ 0:build'
+tmux new-session -ds other -n test "sleep 90"
+tmux refresh-client -S
+expect '○ other'
+expect '1:logs'
+tmux set -g @sideboard_palette unknown
+if ./sideboard.tmux 2>/dev/null; then exit 1; fi
+[[ $(tmux show -gv @sideboard_row_window) == *'#88C0D0'* ]]
+tmux set -g @sideboard_palette inherit
+./sideboard.tmux
+[[ $(tmux show -gv side-status-style) == "$style" ]]
+[[ -z $(tmux show -gqv @sideboard_row_window) ]]
+tmux set -g @sideboard_views off \; set -g @sideboard_palette dracula \; set -g @sideboard_drawer_color blue
+./sideboard.tmux
+expect '○ other'
+[[ $(tmux show -gv @sideboard_render_pane) == *'fg=blue'* ]]
+tmux set -g side-status-style fg=yellow
+./sideboard.tmux unload
+[[ $(tmux show -gv side-status-style) == fg=yellow ]]
+[[ $(tmux show -gv side-status-format) == "$original" ]]
+[[ -z $(tmux show -gqv @sideboard_palette_installed) ]]
+tmux set -g side-status-format 'custom layout'
+./sideboard.tmux
+tmux set -g @sideboard_palette inherit
+./sideboard.tmux
+[[ $(tmux show -gv side-status-format) == 'custom layout' ]]
+[[ $(tmux show -gv side-status-style) == fg=yellow ]]
+echo 'Bundled palettes passed'

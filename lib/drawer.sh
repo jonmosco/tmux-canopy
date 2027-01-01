@@ -97,6 +97,7 @@ compile_drawer() {
     size='#{?@sideboard_drawer_size,#{@sideboard_drawer_size},'$drawer_height'}'
     controls=$(tmux show -gqv @sideboard_drawer_controls)
     accent=$(tmux show -gqv @sideboard_drawer_color)
+    if [[ -z $accent && $palette != inherit ]]; then accent=$pal_accent; fi
     if [[ -n $accent ]]; then
         if [[ ! $accent =~ ^(#[0-9a-fA-F]{6}|[a-zA-Z][a-zA-Z0-9]*)$ ]]; then
             echo 'Sideboard: invalid drawer color.' >&2

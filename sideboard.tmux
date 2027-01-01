@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 source lib/modules.sh
 source lib/format.sh
+source lib/palettes.sh
 source lib/doctor.sh
 source lib/providers.sh
 source lib/drawer.sh
@@ -48,6 +49,8 @@ fi
 
 slots=(before after header footer session)
 if [[ $action == unload ]]; then
+    palette=inherit
+    apply_palette_style
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
     provider_install
     view_controls off
@@ -87,14 +90,16 @@ for slot in "${slots[@]}"; do
         session) session=$compiled ;;
     esac
 done
+load_palette
 if [[ $action == doctor ]]; then exit 0; fi
 views=$(tmux show -gqv @sideboard_views)
 compile_drawer
 compose_format
+apply_palette_style
 provider_install
 if [[ $views == on ]]; then
     write_template @sideboard_theme "$theme"
-    compile_view_theme
+    if [[ $palette == inherit ]]; then compile_view_theme; else install_palette_rows; fi
 fi
 # Keep long theme templates in separate commands to fit tmux's message limit.
 write_template @sideboard_original "$original"

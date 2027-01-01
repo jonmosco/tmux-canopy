@@ -17,7 +17,12 @@ key table independently. The session owns the displayed view and cursor,
 and window options hold folds and window pins. Theme mode expands the
 saved decorated template. Both branches share drawer measurement and slots.
 
-At install time, `lib/view-theme.sh` recognizes the slot-aware Dracula
+An explicit `@sideboard_palette` selects a shared native tree in
+`lib/palettes.sh`. Its range rows also render filtered views. The installer
+tracks the original and installed global `side-status-style` separately
+so switching to `inherit` or unloading preserves later style edits.
+
+With the default `inherit` setting, `lib/view-theme.sh` recognizes the slot-aware Dracula
 layout by its toolbar, heading, scroll markers and complete range rows.
 It reuses the flat window and pane rows and the session rows as trusted
 tmux formats. Sideboard supplies pin and fold glyphs and moves list focus
