@@ -23,14 +23,14 @@ git -C "$repo" add staged
 tmux -f /dev/null new-session -d -s test -n other 'sleep 90'
 pane=$(tmux new-window -dP -F '#{pane_id}' -n project -c "$repo" 'sleep 90')
 tmux set-hook -g 'session-window-changed[3]' 'set -g @unrelated yes'
-tmux set -g @siderail_git_auto on
+tmux set -g @sideboard_git_auto on
 ./examples/git.tmux
 ./examples/git.tmux
 tmux select-window -t test:project
 wait_state() {
     local i result
     for ((i=0;i<60;i++)); do
-        result=$(tmux display -p -t "$pane" '#{@siderail_git_branch} #{@siderail_git_modified} #{@siderail_git_staged} #{@siderail_git_untracked} #{@siderail_git_ahead} #{@siderail_git_behind}')
+        result=$(tmux display -p -t "$pane" '#{@sideboard_git_branch} #{@sideboard_git_modified} #{@sideboard_git_staged} #{@sideboard_git_untracked} #{@sideboard_git_ahead} #{@sideboard_git_behind}')
         if [[ $result == "$1" ]]; then return 0; fi
         sleep 0.05
     done
@@ -50,4 +50,4 @@ tmux set-hook -g 'window-pane-changed[842]' 'display-message keep'
 [[ -z $(tmux show -gqv 'session-window-changed[842]') ]]
 [[ $(tmux show -gqv 'window-pane-changed[842]') == *keep* ]]
 [[ $(tmux show -gqv 'session-window-changed[3]') == *unrelated* ]]
-echo 'Siderail Git event tests passed'
+echo 'Sideboard Git event tests passed'

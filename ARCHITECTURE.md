@@ -1,4 +1,4 @@
-# Siderail architecture
+# Sideboard architecture
 
 ## Current boundary
 
@@ -12,7 +12,7 @@ documents the interface. The Git and task providers are independent examples.
 When views are enabled, `lib/views.sh` generates native list rows and an
 ordered sequence of target IDs from the same tmux loops and filters.
 A key press resolves the cursor against fresh IDs under a session lock.
-Only selection and jumping change focus. Each client enters the `siderail`
+Only selection and jumping change focus. Each client enters the `sideboard`
 key table independently. The session owns the displayed view and cursor,
 and window options hold folds and window pins. Theme mode expands the
 saved decorated template. Both branches share drawer measurement and slots.
@@ -20,7 +20,7 @@ saved decorated template. Both branches share drawer measurement and slots.
 At install time, `lib/view-theme.sh` recognizes the slot-aware Dracula Pro
 layout by its toolbar, heading, scroll markers and complete range rows.
 It reuses the flat window and pane rows and the session rows as trusted
-tmux formats. Siderail supplies pin and fold glyphs and moves list focus
+tmux formats. Sideboard supplies pin and fold glyphs and moves list focus
 independently of the theme's active colors. Incomplete matches use the
 portable renderer. Reloading rebuilds open views without selecting a target.
 
@@ -80,7 +80,7 @@ and examples of independently distributed features.
 | Component | Reads | Produces |
 | --- | --- | --- |
 | Setup and format composer | Capability, global template, opt-in settings | One decorated template and an ownership record |
-| Manual renderer | Pane-local `@siderail_badge` | Existing pane-order symbols |
+| Manual renderer | Pane-local `@sideboard_badge` | Existing pane-order symbols |
 | Optional adapter | Committed lifecycle snapshot, live pane and process identity | Validated events keyed by server and pane ID |
 | Reducer | Events, snapshot time and acknowledgements | Pane state, window priority and distinct session counts |
 | Publisher | Changed projections | Owned tmux options with bounded symbols or integers |
@@ -89,7 +89,7 @@ and examples of independently distributed features.
 ### Setup and theme coexistence
 
 Keep the literal fallback for compatibility. Offer an explicit marker
-`#{@siderail_slot}` in a window context that takes precedence over fallback.
+`#{@sideboard_slot}` in a window context that takes precedence over fallback.
 Replace markers in the original template in one pass. A custom session
 override remains user-owned. Store original and installed strings separately
 on the server. On reload compare against the installed string, rebuilding
@@ -163,7 +163,7 @@ clients sharing those objects can observe focus changes.
 
 ## External design references
 
-| Project | Decision for Siderail |
+| Project | Decision for Sideboard |
 | --- | --- |
 | [tmux-agent-pulse](https://github.com/jerriclynsjohn/tmux-agent-pulse) | Borrow live-identity checks, window priority and ownership-aware removal. Avoid its ticker. |
 | [tmux-attention](https://github.com/cengebretson/tmux-attention) | Its delayed clearing rechecks the marker. Apply that guard to acknowledgement and expiry while keeping requests sticky. |

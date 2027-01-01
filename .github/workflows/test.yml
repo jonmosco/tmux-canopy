@@ -38,7 +38,7 @@ jobs:
           LC_ALL: C.UTF-8
         run: |
           tmux -V
-          shellcheck -x siderail.tmux tests/*.sh examples/*
+          shellcheck -x sideboard.tmux tests/*.sh examples/*
           bash tests/smoke.sh
           bash tests/modules.sh
           bash tests/scale.sh

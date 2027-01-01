@@ -1,4 +1,4 @@
-# Siderail implementation roadmap
+# Sideboard implementation roadmap
 
 The initial implementation includes named slots, reversible setup, native
 built-ins, Git and task examples and isolated rendered tests. Open items

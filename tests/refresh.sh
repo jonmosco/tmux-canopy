@@ -13,19 +13,19 @@ git init -q "$repo"
 touch "$dir/output"
 tmux -f /dev/null new-session -d -s demo -c "$repo" "tail -f '$dir/output'"
 tmux set -g status off \; set -g status-interval 0 \; set -g side-status left \; set -g side-status-width 34
-tmux set -g @siderail_drawer on
-tmux set -g @siderail_drawer_modules 'git preview pane'
+tmux set -g @sideboard_drawer on
+tmux set -g @sideboard_drawer_modules 'git preview pane'
 ./examples/git.tmux
-./siderail.tmux
-[[ -z $(tmux show-hooks -gB | grep @siderail_tick || :) ]]
-tmux set -g @siderail_git_refresh_interval 1
-tmux set -g @siderail_preview_refresh_interval 2
-./siderail.tmux
-./siderail.tmux
-[[ $(tmux show-hooks -gB | grep -c @siderail_tick) == 2 ]]
-tmux set -g @siderail_preview_refresh_interval -1
-if ./siderail.tmux; then exit 1; fi
-tmux set -g @siderail_preview_refresh_interval 2
+./sideboard.tmux
+[[ -z $(tmux show-hooks -gB | grep @sideboard_tick || :) ]]
+tmux set -g @sideboard_git_refresh_interval 1
+tmux set -g @sideboard_preview_refresh_interval 2
+./sideboard.tmux
+./sideboard.tmux
+[[ $(tmux show-hooks -gB | grep -c @sideboard_tick) == 2 ]]
+tmux set -g @sideboard_preview_refresh_interval -1
+if ./sideboard.tmux; then exit 1; fi
+tmux set -g @sideboard_preview_refresh_interval 2
 outer_tmux new-session -d -s outer -x 92 -y 22 'sleep 90'
 outer_tmux set -g status off
 outer_tmux respawn-pane -k 'unset TMUX TMUX_PANE; tmux attach -t demo'
@@ -40,7 +40,7 @@ wait_for() {
     printf 'Missing %s in sidebar\n%s\n' "$1" "$grid" >&2
     exit 1
 }
-ticks() { tmux show-hooks -gBF '#{hook_fire_count}' "@siderail_tick_$1"; }
+ticks() { tmux show-hooks -gBF '#{hook_fire_count}' "@sideboard_tick_$1"; }
 idle() {
     local git preview
     git=$(ticks git)
@@ -50,15 +50,15 @@ idle() {
 }
 # A second session with no client must not cause a background capture.
 tmux new-session -d -s hidden 'sleep 90'
-tmux set -t hidden @siderail_drawer_mode preview
+tmux set -t hidden @sideboard_drawer_mode preview
 wait_for 'Untracked 0'
 touch "$repo/new-file"
 wait_for 'Untracked 1'
-./siderail.tmux drawer preview
+./sideboard.tmux drawer preview
 git_before=$(ticks git)
 printf '%s\n' '#[nl] literal;' >> "$dir/output"
 wait_for '#[nl] literal;'
-[[ -z $(tmux show -qv -t hidden @siderail_snapshot_pane) ]]
+[[ -z $(tmux show -qv -t hidden @sideboard_snapshot_pane) ]]
 [[ $git_before == "$(ticks git)" ]]
 tmux set -g side-status off
 idle
@@ -67,26 +67,26 @@ printf 'resumed\n' >> "$dir/output"
 wait_for 'resumed'
 outer_tmux resize-window -y 10
 for ((i=0;i<40;i++)); do
-    [[ -z $(tmux display -p '#{E:@siderail_tick_preview_targets}') ]] && break
+    [[ -z $(tmux display -p '#{E:@sideboard_tick_preview_targets}') ]] && break
     sleep 0.05
 done
-[[ -z $(tmux display -p '#{E:@siderail_tick_preview_targets}') ]]
+[[ -z $(tmux display -p '#{E:@sideboard_tick_preview_targets}') ]]
 idle
 outer_tmux resize-window -y 22
 wait_for 'resumed'
-./siderail.tmux drawer toggle
+./sideboard.tmux drawer toggle
 idle
-[[ -z $(tmux show -qv @siderail_snapshot_pane) ]]
-./siderail.tmux drawer pane
+[[ -z $(tmux show -qv @sideboard_snapshot_pane) ]]
+./sideboard.tmux drawer pane
 idle
-./siderail.tmux drawer git
+./sideboard.tmux drawer git
 tmux detach-client -s demo
 idle
-tmux set -g @siderail_git_refresh_interval 0
-./siderail.tmux
-[[ -z $(tmux show-hooks -gB | grep @siderail_tick_git || :) ]]
-[[ -n $(tmux show-hooks -gB @siderail_tick_preview) ]]
-./siderail.tmux unload
-[[ -z $(tmux show-hooks -gB | grep @siderail_tick || :) ]]
+tmux set -g @sideboard_git_refresh_interval 0
+./sideboard.tmux
+[[ -z $(tmux show-hooks -gB | grep @sideboard_tick_git || :) ]]
+[[ -n $(tmux show-hooks -gB @sideboard_tick_preview) ]]
+./sideboard.tmux unload
+[[ -z $(tmux show-hooks -gB | grep @sideboard_tick || :) ]]
 [[ $(tmux show -gv status-interval) == 0 ]]
-echo 'Siderail visible drawer refresh tests passed'
+echo 'Sideboard visible drawer refresh tests passed'

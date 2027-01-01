@@ -36,13 +36,13 @@ if (( $# )) && [[ $(tmux display -p -t "$pane" '#{pane_current_path}') != "$path
 fi
 keys=(state modified staged untracked conflicts ahead behind branch path)
 values=("$state" "$modified" "$staged" "$untracked" "$conflicts" "$ahead" "$behind" "$branch" "$path")
-current=$(tmux display -p -t "$pane" '#{@siderail_git_state} #{@siderail_git_modified} #{@siderail_git_staged} #{@siderail_git_untracked} #{@siderail_git_conflicts} #{@siderail_git_ahead} #{@siderail_git_behind} #{@siderail_git_branch} #{@siderail_git_path}')
+current=$(tmux display -p -t "$pane" '#{@sideboard_git_state} #{@sideboard_git_modified} #{@sideboard_git_staged} #{@sideboard_git_untracked} #{@sideboard_git_conflicts} #{@sideboard_git_ahead} #{@sideboard_git_behind} #{@sideboard_git_branch} #{@sideboard_git_path}')
 [[ $current != "${values[*]}" ]] || exit 0
 cmd=()
 for i in "${!keys[@]}"; do
     text=${values[i]}
     if [[ $text == *';' ]]; then text=${text%?}'\;'; fi
     if (( i )); then cmd+=(';'); fi
-    cmd+=(set -p -t "$pane" "@siderail_git_${keys[i]}" "$text")
+    cmd+=(set -p -t "$pane" "@sideboard_git_${keys[i]}" "$text")
 done
 tmux "${cmd[@]}"

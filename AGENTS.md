@@ -1,4 +1,4 @@
-# Working on tmux-siderail
+# Working on tmux-sideboard
 
 Read [README.md](README.md) for shipped behavior, [ARCHITECTURE.md](ARCHITECTURE.md)
 for design decisions and [ROADMAP.md](ROADMAP.md) for sequencing. Keep planned

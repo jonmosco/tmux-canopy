@@ -10,10 +10,10 @@ tmux -f /dev/null new-session -d -s demo -n build -x 92 -y 20 "printf '%s\\n' 'B
 tmux set -g status off \; set -g side-status left \; set -g side-status-width 34
 tmux split-window -dh 'sleep 90'
 tmux new-window -d -n logs 'sleep 90'
-tmux set -g @siderail_views on
+tmux set -g @sideboard_views on
 original=$(tmux show -gv side-status-format)
-./siderail.tmux
-view() { ./siderail.tmux view "$1" "\$0"; }
+./sideboard.tmux
+view() { ./sideboard.tmux view "$1" "\$0"; }
 view outline
 
 # Reduced slot-aware layout. Deliberately use different colors and icons
@@ -24,14 +24,14 @@ theme='#[nolist,align=left]#[range=left]toolbar#[norange]#[range=control|1]x#[no
 theme+='#[align=left,fill=blue]#{?client_prefix,SESSIONS,WINDOWS}#[nl]'
 theme+='#[list=on]#[list=left-marker]↑#[nl]#[list=right-marker]↓#[nl]'
 theme+='#{S:#{?#{==:#{session_name},#{client_session}},'
-theme+=$base'session|#{session_id}]● #{session_name}#{@siderail_session_slot}'$end','
-theme+=$base'session|#{session_id}]○ #{session_name}#{@siderail_session_slot}'$end'}}'
-theme+='#{W:'$base'window|#{window_index}]◇ #{@siderail_slot}#W#{@siderail_after_slot}'$end','
-theme+=$base'window|#{window_index}#,list=focus]#[fg=red]♦ #{@siderail_slot}#W#{@siderail_after_slot}'$end
+theme+=$base'session|#{session_id}]● #{session_name}#{@sideboard_session_slot}'$end','
+theme+=$base'session|#{session_id}]○ #{session_name}#{@sideboard_session_slot}'$end'}}'
+theme+='#{W:'$base'window|#{window_index}]◇ #{@sideboard_slot}#W#{@sideboard_after_slot}'$end','
+theme+=$base'window|#{window_index}#,list=focus]#[fg=red]♦ #{@sideboard_slot}#W#{@sideboard_after_slot}'$end
 theme+='#{P:'$base'pane|#{pane_id}]· #{pane_current_command}'$end','
 theme+=$base'pane|#{pane_id}]→ #{pane_current_command}'$end'}}'
 tmux set -g side-status-format "$theme"
-./siderail.tmux reinstall
+./sideboard.tmux reinstall
 outer() { tmux -L display -f /dev/null "$@"; }
 outer new-session -d -x 92 -y 20 'unset TMUX TMUX_PANE; tmux attach -t demo'
 expect() {
@@ -73,13 +73,13 @@ expect 'alerts  (empty)'
 expect toolbar
 view outline
 tmux set -g side-status-format "$original"
-./siderail.tmux reinstall
+./sideboard.tmux reinstall
 expect '0:build' toolbar
-[[ -z $(tmux show -gqv @siderail_row_window) ]]
+[[ -z $(tmux show -gqv @sideboard_row_window) ]]
 tmux set -g side-status-format "$theme"
-./siderail.tmux reinstall
+./sideboard.tmux reinstall
 expect toolbar
-./siderail.tmux unload
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == "$theme" ]]
-[[ -z $(tmux show -gqv @siderail_row_heading) ]]
+[[ -z $(tmux show -gqv @sideboard_row_heading) ]]
 echo 'View theme inheritance passed'

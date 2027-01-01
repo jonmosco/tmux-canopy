@@ -12,15 +12,15 @@ Pick a unique ID such as `acme_alert`. Register its trusted format in a
 global session option. In a separate TPM plugin this can be a single command.
 
 ```sh
-tmux set -g @siderail_module_acme_alert '#{?#{==:#{@acme_state},warning},! ,}'
+tmux set -g @sideboard_module_acme_alert '#{?#{==:#{@acme_state},warning},! ,}'
 ```
 
-Add `acme_alert` to `@siderail_before_modules` and reload Siderail. Publish
+Add `acme_alert` to `@sideboard_before_modules` and reload Sideboard. Publish
 a warning with `tmux set -w @acme_state warning`. Clear with
 `tmux set -wu @acme_state`. Definition changes take effect on native
 redraw. Do not overwrite another plugin's option on unload.
 
-| Slot in @siderail_<slot>_modules | Expansion context |
+| Slot in @sideboard_<slot>_modules | Expansion context |
 | --- | --- |
 | before, after | Window and active pane, with explicit pane loops available |
 | session | Each native session label, when present |
@@ -67,7 +67,7 @@ warnings. Keep actions separate from labels so native clicks still work.
 
 1. **Named tmux formats (recommended).** A plugin defines a global user
    option containing a format. The user lists module IDs in display order.
-   Siderail inserts stable slot references once. Native expansion handles
+   Sideboard inserts stable slot references once. Native expansion handles
    context and missing definitions. Requires trusted format authors.
 2. **Data-only providers.** A plugin sets a scoped option to a small enum
    on change. A trusted format maps known values to symbols. Ideal for
@@ -80,39 +80,39 @@ warnings. Keep actions separate from labels so native clicks still work.
 
 ## Module API v1
 
-Only Siderail edits side-status-format. The theme owns layout. A plugin may
+Only Sideboard edits side-status-format. The theme owns layout. A plugin may
 be a few lines of tmux configuration or a separate TPM package. No central
 list of known plugins, imports or changes to the composer are required.
 
 ```tmux
 # Built-in overrides are trusted formats. Keep style changes local.
-set -g @siderail_override_splits '#{?#{>:#{window_panes},1}, (#{window_panes}),}'
-set -g @siderail_override_sync '#{?synchronize-panes,#[push-default]#[fg=red]S #[default]#[pop-default],}'
+set -g @sideboard_override_splits '#{?#{>:#{window_panes},1}, (#{window_panes}),}'
+set -g @sideboard_override_sync '#{?synchronize-panes,#[push-default]#[fg=red]S #[default]#[pop-default],}'
 
-# User-selected order, read on Siderail setup or reload
-set -g @siderail_before_modules 'sync manual'
-set -g @siderail_after_modules 'splits'
+# User-selected order, read on Sideboard setup or reload
+set -g @sideboard_before_modules 'sync manual'
+set -g @sideboard_after_modules 'splits'
 ```
 
-- Use `@siderail_override_<id>` for a built-in and `@siderail_module_<id>`
+- Use `@sideboard_override_<id>` for a built-in and `@sideboard_module_<id>`
   for a third-party definition. Unset an override to restore inherited
   presentation. A single slot can use a shorter list at narrow widths via
-  `@siderail_compact_<slot>_modules`. Order and inclusion express priority.
+  `@sideboard_compact_<slot>_modules`. Order and inclusion express priority.
 - Window slots stay inside their native ranges. See the [README](README.md)
   for explicit markers and compact width settings.
 - Accept lowercase IDs matching `[a-z][a-z0-9_]*`. Ignore repeated IDs
   within a slot after the first. Reject invalid lists before changing the
   installed configuration. Recommend author prefixes for external IDs.
 - Compile built-ins inline and reference external formats indirectly,
-  e.g. `@siderail_after = #{E:@siderail_module_task}`. The row contains
-  `#{E:@siderail_after}`. Changing module definitions takes effect
+  e.g. `@sideboard_after = #{E:@sideboard_module_task}`. The row contains
+  `#{E:@sideboard_after}`. Changing module definitions takes effect
   on the next expansion. Reload after changing order.
-  Unknown IDs render empty and appear as missing in `./siderail.tmux doctor`.
+  Unknown IDs render empty and appear as missing in `./sideboard.tmux doctor`.
 - Each format returns a short inline fragment including its own conditional
   spacing. Empty means zero cells. Inherit style. No range, list, newline,
   unscoped style reset, recursive slot reference or shell job. Treat format definitions
   like trusted tmux configuration. Never apply E to external data. A provider
-  owns its data, hooks and cleanup. Siderail owns only composition and its
+  owns its data, hooks and cleanup. Sideboard owns only composition and its
   bundled definitions. Document scope, maximum cells and refresh trigger
   for each module.
 - A task provider might publish `@acme_task_state` on a pane. Its companion
@@ -125,21 +125,21 @@ set -g @siderail_after_modules 'splits'
 Use `bash tests/modules.sh` as an integration example. It exercises late
 registration, removal, overrides, two clients and clicks. Test inline
 fragments with no data, an inactive pane, a long window name and a narrow
-sidebar. A mounted definition can be changed without reinstalling Siderail.
+sidebar. A mounted definition can be changed without reinstalling Sideboard.
 Never modify the traditional status options from an extension.
 
 ## Drawer extensions
 
 Each drawer view has a unique lowercase ID. The first listed view is the
-default. After changing the list or height, reload Siderail. Use a trusted
+default. After changing the list or height, reload Sideboard. Use a trusted
 format with explicit native line breaks for the body.
 
 ```tmux
-set -g @siderail_drawer_module_workspace '  Session  #{q/h:session_name}#[nl]  Windows  #{session_windows}'
-set -g @siderail_drawer_modules 'pane workspace git preview'
+set -g @sideboard_drawer_module_workspace '  Session  #{q/h:session_name}#[nl]  Windows  #{session_windows}'
+set -g @sideboard_drawer_modules 'pane workspace git preview'
 ```
 
-Run `./siderail.tmux drawer workspace` to open the example. Siderail adds
+Run `./sideboard.tmux drawer workspace` to open the example. Sideboard adds
 the title in native control range 8 and optional arrows in ranges 7 and 9.
 Budget one row for the title and one for the closing rule on framed views
 at least five rows high. Custom authors must enforce this limit themselves. Avoid ranges, commands, recursive expansion

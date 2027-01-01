@@ -1,7 +1,7 @@
-# tmux-siderail
+# tmux-sideboard
 
 tmux 3.9 introduces `side-status`, a native vertical status line.
-Siderail adds modules and keyboard navigation to its sidebar tree. It uses
+Sideboard adds modules and keyboard navigation to its sidebar tree. It uses
 tmux formats for rendering and keeps the existing window and session click targets.
 The sidebar needs no dedicated pane, daemon or fzf.
 
@@ -15,23 +15,41 @@ The default is manual pane badges. All other modules are opt-in.
 The preview reproduces five rows from the rendered test grid. The test
 uses a sample footer and an intentionally failed command.
 
+## Upgrading from tmux-siderail
+
+The rename changes the plugin path, executable and option names. Existing
+users should unload the old version **before updating** so it can release
+its bindings and refresh hooks. From the old checkout inside tmux, run
+`./siderail.tmux unload`. If you loaded the Git or task examples, also run
+`./examples/git.tmux unload` or `./examples/task.tmux unload` as applicable.
+
+1. Change the TPM entry to `jonmosco/tmux-sideboard`. For a local checkout,
+   update the Git remote, checkout path and `run-shell` paths, including
+   the new entry point `sideboard.tmux`.
+2. Replace `@siderail_` with `@sideboard_` in your tmux config, theme slots,
+   custom modules and scripts. Change any custom `-T siderail` bindings to
+   `-T sideboard`.
+3. Reload your config and install the renamed plugin with **prefix + I**
+   if using TPM. Reapply any pins, folds and badges stored only in the
+   old running server.
+
 ## Quick start
 
 Add these lines before TPM starts, reload your configuration and press
-**prefix + I**. Load Siderail after any theme that sets `side-status-format`.
+**prefix + I**. Load Sideboard after any theme that sets `side-status-format`.
 
 ```tmux
 set -g side-status left
 set -g side-status-width 28
-set -g @siderail_before_modules 'sync manual'
-set -g @siderail_after_modules 'splits'
-set -g @siderail_header_modules 'mode'
-set -g @siderail_session_modules 'clients'
-set -g @plugin 'jonmosco/tmux-siderail'
+set -g @sideboard_before_modules 'sync manual'
+set -g @sideboard_after_modules 'splits'
+set -g @sideboard_header_modules 'mode'
+set -g @sideboard_session_modules 'clients'
+set -g @plugin 'jonmosco/tmux-sideboard'
 ```
 
 For a local checkout replace the plugin line with
-`run-shell '~/repos/tmux-siderail/siderail.tmux'`. Reload after changing
+`run-shell '~/repos/tmux-sideboard/sideboard.tmux'`. Reload after changing
 the module lists. Each list accepts space-separated names in display order.
 Set a list to `''` to disable it. Duplicate names in one list appear once.
 
@@ -51,16 +69,16 @@ Set a list to `''` to disable it. Duplicate names in one list appear once.
 
 The default tree shows session headers only with multiple sessions. Client
 counts update on the next native redraw, which can lag after attachment.
-The optional `@siderail_footer_modules` row follows the list, so it can
+The optional `@sideboard_footer_modules` row follows the list, so it can
 appear above the bottom edge of a short tree.
 
 ## Native views and keyboard browsing
 
-To try the views, put the following before Siderail loads and reload tmux.
+To try the views, put the following before Sideboard loads and reload tmux.
 Your existing tree stays visible until you select a view.
 
 ```tmux
-set -g @siderail_views on
+set -g @sideboard_views on
 ```
 
 Press **prefix + Alt-v** to cycle through the following views and back to
@@ -96,11 +114,11 @@ Clients in the same session share the active view and highlight.
 Pins and folds follow the tmux window
 or session until toggled or destroyed. Existing bindings take precedence.
 
-From the checkout inside tmux, use `./siderail.tmux view alerts` to open
-a view directly or `./siderail.tmux view theme` to return. Set
-`@siderail_views` to `off` and reload to remove the view bindings.
+From the checkout inside tmux, use `./sideboard.tmux view alerts` to open
+a view directly or `./sideboard.tmux view theme` to return. Set
+`@sideboard_views` to `off` and reload to remove the view bindings.
 
-Siderail leaves monitoring settings alone. Enable only the events you
+Sideboard leaves monitoring settings alone. Enable only the events you
 want, for example with `setw -g monitor-activity on`, `setw -g monitor-bell on`
 or `setw -g monitor-silence 60`. Skip alert and mark badges if your theme
 already shows them. The command timer requires shell integration that
@@ -109,16 +127,16 @@ emits OSC 133 and updates on native redraws.
 ## Drawer
 
 Open a bottom drawer without leaving the active pane. It starts hidden.
-For a local checkout, put these settings before the Siderail plugin line
+For a local checkout, put these settings before the Sideboard plugin line
 and reload tmux. Adjust the path for a TPM installation.
 
 ```tmux
-set -g @siderail_drawer 'on'
-set -g @siderail_drawer_modules 'pane git preview'
-set -g @siderail_drawer_height 7
-set -g @siderail_drawer_controls 'on'
-set -g @siderail_git_auto 'on'
-run-shell '~/repos/tmux-siderail/examples/git.tmux'
+set -g @sideboard_drawer 'on'
+set -g @sideboard_drawer_modules 'pane git preview'
+set -g @sideboard_drawer_height 7
+set -g @sideboard_drawer_controls 'on'
+set -g @sideboard_git_auto 'on'
+run-shell '~/repos/tmux-sideboard/examples/git.tmux'
 ```
 
 With controls enabled and tmux mouse mode on, the Git view looks like this.
@@ -135,41 +153,41 @@ With controls enabled and tmux mouse mode on, the Git view looks like this.
 
 | Action | Mouse or keyboard | Shell command from the checkout |
 | --- | --- | --- |
-| Toggle | Prefix + Alt-d | `./siderail.tmux drawer toggle` |
-| Next view | Title, › or prefix + Alt-i | `./siderail.tmux drawer next` |
-| Previous view | ‹ | `./siderail.tmux drawer previous` |
-| View and size menu | Right-click title or prefix + Alt-m | `./siderail.tmux drawer menu` |
-| Expand terminal snapshot | Double-click title, then q to close | `./siderail.tmux drawer popup` |
-| Adjust height | + or - in the menu | `./siderail.tmux drawer taller` or `shorter` |
+| Toggle | Prefix + Alt-d | `./sideboard.tmux drawer toggle` |
+| Next view | Title, › or prefix + Alt-i | `./sideboard.tmux drawer next` |
+| Previous view | ‹ | `./sideboard.tmux drawer previous` |
+| View and size menu | Right-click title or prefix + Alt-m | `./sideboard.tmux drawer menu` |
+| Expand terminal snapshot | Double-click title, then q to close | `./sideboard.tmux drawer popup` |
+| Adjust height | + or - in the menu | `./sideboard.tmux drawer taller` or `shorter` |
 
 Bindings are opt-in. Existing assignments win. The title waits briefly
 for a second click before cycling. The popup requires `less`. Use
-`./siderail.tmux drawer pane`, `git` or `preview` to select a view directly.
+`./sideboard.tmux drawer pane`, `git` or `preview` to select a view directly.
 Each session remembers its selection, visibility and height until
-`./siderail.tmux drawer reset` restores the configured defaults.
+`./sideboard.tmux drawer reset` restores the configured defaults.
 
 ### Appearance
 
 The first configured module is the initial view. Colors inherit from the
-row by default. For a Dracula accent, set `@siderail_drawer_color` to
-`'#AA99FF'`. Set `@siderail_drawer_icons` or `@siderail_drawer_border` to
+row by default. For a Dracula accent, set `@sideboard_drawer_color` to
+`'#AA99FF'`. Set `@sideboard_drawer_icons` or `@sideboard_drawer_border` to
 `off` for a simpler header. Height is a maximum of 3–10 rows, including
 the title. A closing rule appears on framed views of five rows or more.
 Short clients hide the drawer to leave six rows for the tree and headers.
 
 Bottom placement counts native `#[nl]` breaks in the expanded format per
-client. Set `@siderail_drawer_position` to `tree` to follow the last row
+client. Set `@sideboard_drawer_position` to `tree` to follow the last row
 instead, especially for custom layouts with other kinds of line breaks.
 See [drawer extensions](MODULES.md#drawer-extensions) to add a view.
 
 ### Refresh visible drawers
 
-Add these optional settings **before** loading Siderail, then reload it.
+Add these optional settings **before** loading Sideboard, then reload it.
 Both default to `0`, which disables timed updates for that view.
 
 ```tmux
-set -g @siderail_git_refresh_interval 5
-set -g @siderail_preview_refresh_interval 2
+set -g @sideboard_git_refresh_interval 5
+set -g @sideboard_preview_refresh_interval 2
 ```
 
 Use whole seconds from 1 to 9999. Native tmux format monitors check
@@ -177,11 +195,11 @@ visibility once a second. While a view is visible, updates follow the
 configured time boundaries, so the first update can come sooner. The
 sidebar must be enabled, the drawer open and at least one attached
 terminal tall enough to show it. Multiple clients sharing a session
-share its snapshot. Siderail leaves `status-interval` alone.
+share its snapshot. Sideboard leaves `status-interval` alone.
 
 The Git interval needs the bundled `examples/git.tmux` provider. It picks up
 background file changes even when no shell command finishes. The separate
-`@siderail_git_auto` event hooks still update Git badges across the server.
+`@sideboard_git_auto` event hooks still update Git badges across the server.
 
 **Preview privacy** — With timed Preview enabled, switching panes while
 Preview is visible automatically captures the newly active pane on the
@@ -193,7 +211,7 @@ next refresh. Leave the interval at zero for manual snapshots only.
 - **Git** refreshes on opening the view with the bundled provider loaded.
   Modified counts unstaged tracked changes. Staged and modified can both
   include the same file. Arrows count commits ahead of and behind the local
-  upstream reference. No fetch runs. Optional `@siderail_git_auto` refreshes
+  upstream reference. No fetch runs. Optional `@sideboard_git_auto` refreshes
   on window and pane changes and on command completion for shells that emit
   OSC 133. Other shells can run `examples/git-refresh` manually. External
   file changes appear on the next refresh. Automatic hooks apply server-wide.
@@ -205,7 +223,7 @@ next refresh. Leave the interval at zero for manual snapshots only.
 
 ## Diagnostics and narrow layouts
 
-Run `./siderail.tmux doctor` inside tmux to inspect the installation, current
+Run `./sideboard.tmux doctor` inside tmux to inspect the installation, current
 session width, available modules and configured lists without changing them.
 A missing module stays blank until its plugin registers a definition.
 Reload after editing lists. The report describes configuration, so a module
@@ -216,9 +234,9 @@ lists take effect **below** the configured width (default 20). Unspecified
 lists keep their normal layout. An empty compact list hides that slot.
 
 ```tmux
-set -g @siderail_compact_width 20
-set -g @siderail_compact_before_modules 'sync manual'
-set -g @siderail_compact_after_modules 'task'
+set -g @sideboard_compact_width 20
+set -g @sideboard_compact_before_modules 'sync manual'
+set -g @sideboard_compact_after_modules 'task'
 ```
 
 ## Try a badge
@@ -226,8 +244,8 @@ set -g @siderail_compact_after_modules 'task'
 Run these commands in a tmux pane, one at a time.
 
 ```sh
-tmux set -p @siderail_badge '◆'
-tmux set -pu @siderail_badge
+tmux set -p @sideboard_badge '◆'
+tmux set -pu @sideboard_badge
 ```
 
 Use short, trusted symbols. Never pass prompts or raw tool output as badges.
@@ -238,24 +256,24 @@ This module shows a pane count even for single-pane windows. Put its
 definition in tmux.conf or in a separate TPM plugin.
 
 ```tmux
-set -g @siderail_module_mycount ' (#{window_panes})'
-set -g @siderail_after_modules 'mycount'
+set -g @sideboard_module_mycount ' (#{window_panes})'
+set -g @sideboard_after_modules 'mycount'
 ```
 
 See [the module guide](MODULES.md) for the interface. To try the two
 standalone examples from a local checkout, use these settings instead.
 
 ```tmux
-set -g @siderail_after_modules 'splits git task'
-run-shell '~/repos/tmux-siderail/examples/git.tmux'
-run-shell '~/repos/tmux-siderail/examples/task.tmux'
+set -g @sideboard_after_modules 'splits git task'
+run-shell '~/repos/tmux-sideboard/examples/git.tmux'
+run-shell '~/repos/tmux-sideboard/examples/task.tmux'
 ```
 
 From a pane in a Git repository, run the following as needed.
 
 ```sh
-~/repos/tmux-siderail/examples/git-refresh
-~/repos/tmux-siderail/examples/task make test
+~/repos/tmux-sideboard/examples/git-refresh
+~/repos/tmux-sideboard/examples/task make test
 ```
 
 - Git shows `GIT` or `GIT*` for the active pane's last clean or dirty
@@ -268,16 +286,16 @@ From a pane in a Git repository, run the following as needed.
 
 ## Themes and removal
 
-Siderail decorates every literal `#I:#W` in the global format. For custom
-layouts use `#{@siderail_slot}` and `#{@siderail_after_slot}` around the
-window label inside its range. Use `#{@siderail_session_slot}` in a session
+Sideboard decorates every literal `#I:#W` in the global format. For custom
+layouts use `#{@sideboard_slot}` and `#{@sideboard_after_slot}` around the
+window label inside its range. Use `#{@sideboard_session_slot}` in a session
 row. Any explicit marker disables automatic insertion for the whole template.
 Templates without markers or the literal label and session-local overrides
 are left alone.
 
 If a different theme replaces the installed format, run
-`./siderail.tmux reinstall` from the checkout to adopt it. To remove Siderail,
-run `./siderail.tmux unload` inside tmux before removing the plugin line.
+`./sideboard.tmux reinstall` from the checkout to adopt it. To remove Sideboard,
+run `./sideboard.tmux unload` inside tmux before removing the plugin line.
 It restores the saved template only if the installed format still matches.
 Remove example definitions separately with `./examples/task.tmux unload`
 and `./examples/git.tmux unload`. Configuration and pane data stay yours.
@@ -288,7 +306,7 @@ Use a side-status capable tmux on PATH and a UTF-8 locale. The tests use
 disposable servers. The module suite needs Git.
 
 ```sh
-shellcheck -x siderail.tmux tests/*.sh examples/*
+shellcheck -x sideboard.tmux tests/*.sh examples/*
 bash tests/smoke.sh
 bash tests/modules.sh
 bash tests/scale.sh
@@ -300,9 +318,9 @@ bash tests/view-theme.sh
 ```
 
 Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale
-test to load Siderail through TPM. CI builds upstream tmux at `226c9643`
+test to load Sideboard through TPM. CI builds upstream tmux at `226c9643`
 (next-3.9). The scale test scrolls a right sidebar across 101 windows.
-For a fresh grid capture, run `SIDERAIL_CAPTURE=/tmp/sidebar.txt bash tests/modules.sh`.
+For a fresh grid capture, run `SIDEBOARD_CAPTURE=/tmp/sidebar.txt bash tests/modules.sh`.
 See [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md) for planned
 agent support.
 

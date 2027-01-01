@@ -3,9 +3,9 @@
 set -eu
 definition='#{?#{m:*F*,#{P:#{?#{==:#{@task_state},failed},F,}}}, FAIL,#{?#{m:*R*,#{P:#{?#{==:#{@task_state},running},R,}}}, RUN,}}'
 if [[ ${1:-} == unload ]]; then
-    if [[ $(tmux show -gqv @siderail_module_task) == "$definition" ]]; then
-        tmux set -gu @siderail_module_task
+    if [[ $(tmux show -gqv @sideboard_module_task) == "$definition" ]]; then
+        tmux set -gu @sideboard_module_task
     fi
 else
-    tmux set -g @siderail_module_task "$definition"
+    tmux set -g @sideboard_module_task "$definition"
 fi

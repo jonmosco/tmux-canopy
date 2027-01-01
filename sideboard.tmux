@@ -17,11 +17,11 @@ case $action in
     view) shift; view_command "$@"; exit 0 ;;
     drawer) shift; drawer_command "$@"; exit 0 ;;
     install|doctor|unload|reinstall) ;;
-    *) echo 'Usage: siderail.tmux [view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
+    *) echo 'Usage: sideboard.tmux [view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
 esac
 
 read_option side-status-format || {
-    echo 'Siderail requires tmux with side-status support.' >&2
+    echo 'Sideboard requires tmux with side-status support.' >&2
     if [[ $action == doctor ]]; then exit 1; fi
     exit 0
 }
@@ -29,14 +29,14 @@ current=$value
 original=$current
 if [[ $action == doctor ]]; then
     doctor_header
-elif read_option @siderail_installed; then
+elif read_option @sideboard_installed; then
     if [[ $current == "$value" ]]; then
-        read_option @siderail_original
+        read_option @sideboard_original
         original=$value
     elif [[ $action != reinstall && $action != unload ]]; then
         # Themes may reapply the same base template on each config reload.
-        if ! read_option @siderail_original || [[ $current != "$value" ]]; then
-            echo 'Siderail: format changed, leaving it alone. Use reinstall to adopt it.' >&2
+        if ! read_option @sideboard_original || [[ $current != "$value" ]]; then
+            echo 'Sideboard: format changed, leaving it alone. Use reinstall to adopt it.' >&2
             exit 0
         fi
     fi
@@ -55,24 +55,24 @@ if [[ $action == unload ]]; then
         drawer_command reset "$session_id"
     done < <(tmux list-sessions -F '#{session_id}')
     for slot in "${slots[@]}" drawer_body measure installed original; do
-        tmux set -gu "@siderail_$slot"
+        tmux set -gu "@sideboard_$slot"
     done
     exit 0
 fi
 
-if ! read_option @siderail_compact_width; then value=20; fi
+if ! read_option @sideboard_compact_width; then value=20; fi
 if [[ ! $value =~ ^[1-9][0-9]{0,3}$ ]]; then
-    echo 'Siderail: compact width must be an integer from 1 to 9999.' >&2
+    echo 'Sideboard: compact width must be an integer from 1 to 9999.' >&2
     exit 1
 fi
 threshold=$value
 for slot in "${slots[@]}"; do
-    if ! read_option "@siderail_${slot}_modules"; then
+    if ! read_option "@sideboard_${slot}_modules"; then
         value=''
         if [[ $slot == before ]]; then value=manual; fi
     fi
     compile_slot "$slot" "$value"
-    if read_option "@siderail_compact_${slot}_modules"; then
+    if read_option "@sideboard_compact_${slot}_modules"; then
         full=$compiled
         compile_slot "compact_$slot" "$value"
         # Compare numerically so a width of 9 is narrower than 20.
@@ -91,23 +91,23 @@ refresh_interval git
 git_seconds=$value
 refresh_interval preview
 preview_seconds=$value
-views=$(tmux show -gqv @siderail_views)
+views=$(tmux show -gqv @sideboard_views)
 compile_drawer
 compose_format
 if [[ $views == on ]]; then
-    write_template @siderail_theme "$theme"
+    write_template @sideboard_theme "$theme"
     compile_view_theme
 fi
 # Keep long theme templates in separate commands to fit tmux's message limit.
-write_template @siderail_original "$original"
-tmux set -g @siderail_before "$before" \; set -g @siderail_after "$after" \; \
-    set -g @siderail_header "$header" \; set -g @siderail_footer "$footer" \; \
-    set -g @siderail_session "$session"
-write_template @siderail_measure "$measure"
-write_template @siderail_drawer_body "$drawer_body"
-write_template @siderail_installed "$format"
+write_template @sideboard_original "$original"
+tmux set -g @sideboard_before "$before" \; set -g @sideboard_after "$after" \; \
+    set -g @sideboard_header "$header" \; set -g @sideboard_footer "$footer" \; \
+    set -g @sideboard_session "$session"
+write_template @sideboard_measure "$measure"
+write_template @sideboard_drawer_body "$drawer_body"
+write_template @sideboard_installed "$format"
 write_template side-status-format "$format"
-drawer_controls "$(tmux show -gqv @siderail_drawer_controls)"
+drawer_controls "$(tmux show -gqv @sideboard_drawer_controls)"
 view_controls "$views"
 refresh_monitor git "$git_seconds"
 refresh_monitor preview "$preview_seconds"

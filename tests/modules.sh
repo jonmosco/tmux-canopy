@@ -10,25 +10,25 @@ tmux -f /dev/null new-session -d -s inner -n work -x 80 -y 15 'sleep 90'
 tmux set -g status off \; set -g side-status left \; set -g mouse on \; set -g side-status-width 32
 original=$(tmux show -gv side-status-format)
 pane=$(tmux split-window -dP -F '#{pane_id}' 'sleep 90')
-tmux set -p -t "$pane" @siderail_badge '!'
+tmux set -p -t "$pane" @sideboard_badge '!'
 tmux set -w synchronize-panes on
 tmux new-window -d -n docs 'sleep 90'
-tmux set -g @siderail_before_modules 'sync manual sync'
-tmux set -g @siderail_after_modules 'splits task unknown'
-tmux set -g @siderail_compact_before_modules manual
-tmux set -g @siderail_compact_after_modules ''
-tmux set -g @siderail_header_modules mode
-tmux set -g @siderail_footer_modules sample
-tmux set -g @siderail_module_sample 'footer'
-tmux set -g @siderail_session_modules clients
-./siderail.tmux
+tmux set -g @sideboard_before_modules 'sync manual sync'
+tmux set -g @sideboard_after_modules 'splits task unknown'
+tmux set -g @sideboard_compact_before_modules manual
+tmux set -g @sideboard_compact_after_modules ''
+tmux set -g @sideboard_header_modules mode
+tmux set -g @sideboard_footer_modules sample
+tmux set -g @sideboard_module_sample 'footer'
+tmux set -g @sideboard_session_modules clients
+./sideboard.tmux
 installed=$(tmux show -gv side-status-format)
-./siderail.tmux
+./sideboard.tmux
 [[ $(tmux show -gv side-status-format) == "$installed" ]]
-tmux set -g @siderail_after_modules 'invalid-name'
-if ./siderail.tmux; then exit 1; fi
+tmux set -g @sideboard_after_modules 'invalid-name'
+if ./sideboard.tmux; then exit 1; fi
 [[ $(tmux show -gv side-status-format) == "$installed" ]]
-tmux set -g @siderail_after_modules 'splits task unknown'
+tmux set -g @sideboard_after_modules 'splits task unknown'
 
 outer_tmux() { tmux -L outer -f /dev/null "$@"; }
 outer_tmux new-session -d -s outer -x 80 -y 15 'sleep 90'
@@ -49,14 +49,14 @@ check_row 1 NORMAL
 check_row 2 'SYNC ! 0:work [2]'
 check_row 3 '1:docs'
 check_row 4 footer
-report=$(./siderail.tmux doctor)
+report=$(./sideboard.tmux doctor)
 grep -Eq '^unknown +after +missing$' <<< "$report"
 grep -Eq '^sample +footer +registered$' <<< "$report"
 [[ $report != *Session-local* && $report == *installed* ]]
 [[ $(tmux show -gv side-status-format) == "$installed" ]]
-tmux set -g @siderail_override_sync '#{?synchronize-panes,#[push-default]#[fg=red]S #[default]#[pop-default],}'
+tmux set -g @sideboard_override_sync '#{?synchronize-panes,#[push-default]#[fg=red]S #[default]#[pop-default],}'
 check_row 2 'S ! 0:work [2]'
-tmux set -gu @siderail_override_sync
+tmux set -gu @sideboard_override_sync
 tmux set -g side-status-width 20
 check_row 2 'SYNC ! 0:work [2]'
 tmux set -g side-status-width 19
@@ -80,8 +80,8 @@ check_row 1 NORMAL
 tmux set -p -t inner:0.0 @task_state running
 TMUX_PANE=$pane ./examples/task false && exit 1
 check_row 2 'SYNC ! 0:work [2] FAIL'
-if [[ -n ${SIDERAIL_CAPTURE:-} ]]; then
-    outer_tmux capture-pane -p > "$SIDERAIL_CAPTURE"
+if [[ -n ${SIDEBOARD_CAPTURE:-} ]]; then
+    outer_tmux capture-pane -p > "$SIDEBOARD_CAPTURE"
 fi
 tmux set -pu -t inner:0.0 @task_state
 TMUX_PANE=$pane ./examples/task true
@@ -103,8 +103,8 @@ for ((i=0;i<40;i++)); do
 done
 [[ $(tmux show -gqv @click) == 'window work' ]]
 # Exercise late registration and real clean/dirty snapshots.
-tmux set -g @siderail_after_modules 'splits git task'
-./siderail.tmux
+tmux set -g @sideboard_after_modules 'splits git task'
+./sideboard.tmux
 ./examples/git.tmux
 mkdir "$dir/repo"
 git init -q "$dir/repo"
@@ -115,7 +115,7 @@ refresh_git() {
 }
 refresh_git
 check_row 4 '2:repo GIT '
-[[ $(tmux show -pv -t "$git_pane" @siderail_git_branch) == "$(git -C "$dir/repo" symbolic-ref --short HEAD)" ]]
+[[ $(tmux show -pv -t "$git_pane" @sideboard_git_branch) == "$(git -C "$dir/repo" symbolic-ref --short HEAD)" ]]
 touch "$dir/repo/file"
 refresh_git
 check_row 4 '2:repo GIT*'
@@ -131,44 +131,44 @@ for ((i=0;i<40;i++)); do
 done
 tmux list-clients -F "#{client_tty}" | while read -r tty; do tmux refresh-client -S -t "$tty"; done
 check_row 2 'inner (2 clients)'
-tmux set -g @siderail_before_modules ''
-tmux set -g @siderail_header_modules unknown
+tmux set -g @sideboard_before_modules ''
+tmux set -g @sideboard_header_modules unknown
 ./examples/task.tmux
-./siderail.tmux
+./sideboard.tmux
 check_row 1 'inner (2 clients)'
 [[ $(tmux show -v -t other side-status-format) == local ]]
-./siderail.tmux unload
-./siderail.tmux unload
+./sideboard.tmux unload
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == "$original" ]]
-tmux set -g @siderail_before_modules 'sync manual'
-tmux set -g @siderail_header_modules mode
+tmux set -g @sideboard_before_modules 'sync manual'
+tmux set -g @sideboard_header_modules mode
 ./examples/task.tmux unload
-tmux set -g side-status-format '#{W:#{@siderail_slot}#W#{@siderail_after_slot}#[nl]}'
-./siderail.tmux
+tmux set -g side-status-format '#{W:#{@sideboard_slot}#W#{@sideboard_after_slot}#[nl]}'
+./sideboard.tmux
 check_row 2 'SYNC ! work [2]'
 tmux set -g side-status-format 'new #I:#W'
-./siderail.tmux
+./sideboard.tmux
 [[ $(tmux show -gv side-status-format) == 'new #I:#W' ]]
-./siderail.tmux reinstall
-[[ $(tmux show -gv side-status-format) == *'new #{E:@siderail_before}'* ]]
-./siderail.tmux unload
+./sideboard.tmux reinstall
+[[ $(tmux show -gv side-status-format) == *'new #{E:@sideboard_before}'* ]]
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == 'new #I:#W' ]]
-./siderail.tmux
+./sideboard.tmux
 tmux set -g side-status-format 'theme'
-./siderail.tmux unload
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == theme ]]
 # The last semicolon is part of the user's format.
-tmux set -gu @siderail_footer_modules
+tmux set -gu @sideboard_footer_modules
 tmux set -g side-status-format '#I:#W\;'
-./siderail.tmux
-[[ $(tmux show -gv side-status-format) == *'#{E:@siderail_after};'* ]]
-./siderail.tmux unload
+./sideboard.tmux
+[[ $(tmux show -gv side-status-format) == *'#{E:@sideboard_after};'* ]]
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == '#I:#W;' ]]
 # Large themes exceed the tmux message limit if sent three times together.
 printf -v long_theme '%08000d#I:#W' 0
 tmux set -g side-status-format "$long_theme"
-./siderail.tmux
-[[ $(tmux show -gv side-status-format) == *'#{E:@siderail_after}'* ]]
-./siderail.tmux unload
+./sideboard.tmux
+[[ $(tmux show -gv side-status-format) == *'#{E:@sideboard_after}'* ]]
+./sideboard.tmux unload
 [[ $(tmux show -gv side-status-format) == "$long_theme" ]]
-echo 'Siderail module and rendered sidebar tests passed'
+echo 'Sideboard module and rendered sidebar tests passed'
