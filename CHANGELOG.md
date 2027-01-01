@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 - 2027-01-01
+
+- Cancelling a sidebar prompt now clears its state before tmux handles the
+  next key. Immediately reopening a window or pane confirmation keeps the
+  new label and target intact.
+- Reloading Canopy upgrades unmodified 1.0.0 prompt key tables in place.
+  Custom tables are preserved.
+
 ## 1.0.0 - 2027-01-01
 
 Canopy now extends tmux 3.9’s native `side-status` panel.

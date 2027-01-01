@@ -11,7 +11,13 @@ tmux set -g status off \; set -g side-status left \; set -g side-status-width 34
 tmux set -g @canopy_views on \; set -g @canopy_footer_position bottom \; set -g @canopy_footer_modules clock
 tmux source-file conf/prompts.conf
 ./tmux-canopy.tmux
+# Simulate an installed 1.0.0 confirmation table and its ownership record.
+tmux bind-key -T canopy-confirm Any run-shell 'exit 1'
+tmux set -g @canopy_keys_canopy-confirm "$(tmux list-keys -T canopy-confirm | cksum)"
+tmux set -g @canopy_prompts_installed 1
 ./tmux-canopy.tmux
+[[ $(tmux list-keys -T canopy-confirm Any) != *run-shell* ]]
+[[ $(tmux list-keys -T canopy-edit Escape) != *run-shell* ]]
 ./tmux-canopy.tmux view outline "\$0"
 outer() { tmux -L display -f /dev/null "$@"; }
 outer new-session -ds mon -x 95 -y 20 'unset TMUX TMUX_PANE; tmux attach -t demo'
@@ -57,13 +63,27 @@ outer send-keys C-u 1 Enter
 expect '❯   1:logs' "can't find window"
 outer send-keys C-b '&'
 expect 'Kill window'
-outer send-keys n
-expect '1:logs' 'Kill window'
-outer send-keys C-b '&'
-expect 'Kill window'
+# Queue a different prompt in the same burst so the old label cannot
+# satisfy the assertion. Each cancellation must finish before reopening.
+for key in n C-c Enter; do
+    outer send-keys "$key" C-b ,
+    expect 'Rename window' 'Kill window'
+    expect '› logs'
+    outer send-keys C-c C-b '&'
+    expect 'Kill window' 'Rename window'
+done
+# A stale shell callback must never erase the current target.
+read -r pid tty < <(tmux list-clients -F '#{client_pid} #{client_tty}')
+./tmux-canopy.tmux prompt cancel "$pid" "$tty"
+[[ $(tmux show -gqv "@canopy_action_$pid") == kill-window ]]
+[[ $(tmux show -gqv "@canopy_target_$pid") == @1 ]]
 outer send-keys y
 expect '0:new name' '1:logs'
 [[ $(tmux show -gv status) == off ]]
+tmux bind-key -T canopy-confirm Any display-message custom
+tmux set -g @canopy_prompts_installed 1
+./tmux-canopy.tmux
 ./tmux-canopy.tmux unload
+[[ $(tmux list-keys -T canopy-confirm Any) == *custom* ]]
 if tmux list-keys -T canopy-edit 2>/dev/null; then exit 1; fi
 echo 'Native sidebar prompts passed'

@@ -33,40 +33,58 @@ prompt_keys() {
     printf 'bind-key -T canopy-edit BSpace { set -gF "%s" "#{s/.$//:%s}" ; %s }\n' "$text" "$value" "$again"
     printf 'bind-key -T canopy-edit C-u { set -g "%s" "" ; %s }\n' "$text" "$again"
     printf 'bind-key -T canopy-edit Any %s\n' "$again"
-    local table keyname op
-    for table in canopy-edit canopy-confirm; do
-        for keyname in Enter Escape C-c y Any; do
-            case "$table:$keyname" in
-                canopy-edit:y|canopy-edit:Any) continue ;;
-                canopy-edit:Enter|canopy-confirm:y) op=accept ;;
-                *) op=cancel ;;
-            esac
-            printf "bind-key -T %s %s run-shell '#{q:@canopy_executable} prompt %s #{client_pid} #{q:client_tty}'\n" "$table" "$keyname" "$op"
-        done
+    local accept="run-shell '#{q:@canopy_executable} prompt accept #{client_pid} #{q:client_tty}'"
+    printf 'bind-key -T canopy-edit Enter %s\nbind-key -T canopy-confirm y %s\n' "$accept" "$accept"
+    prompt_cancel_keys canopy-edit
+    prompt_cancel_keys canopy-confirm
+}
+
+# Keep cancellation in the client command queue. A delayed shell cleanup
+# could otherwise erase the next prompt's label and target.
+prompt_cancel_keys() {
+    local table=$1 key
+    local -a keys=(Escape C-c)
+    if [[ $table == canopy-confirm ]]; then keys+=(Enter Any); fi
+    for key in "${keys[@]}"; do
+        printf 'bind-key -T %s %s { ' "$table" "$key"
+        printf 'set -gu "@canopy_%s_#{client_pid}" ; ' input label action
+        printf 'set -gu "@canopy_target_#{client_pid}" }\n'
     done
 }
 
+prompt_table_owned() {
+    local saved
+    saved=$(tmux show -gqv "@canopy_keys_$1")
+    [[ $saved == "$(tmux list-keys -T "$1" 2>/dev/null | cksum)" ]]
+}
+
 prompt_controls() {
-    local name table saved current
+    local name table
     if [[ $1 == on ]]; then
-        # Preserve edits to a table after the first installation.
-        if read_option @canopy_prompts_installed; then return 0; fi
-        for table in canopy-edit canopy-confirm; do
-            if tmux list-keys -T "$table" >/dev/null 2>&1; then
-                echo "Canopy: $table key table is already in use." >&2
-                return 1
-            fi
-        done
-        prompt_keys | tmux source-file -
-        for table in canopy-edit canopy-confirm; do
-            tmux set -g "@canopy_keys_$table" "$(tmux list-keys -T "$table" | cksum)"
-        done
-        tmux set -g @canopy_prompts_installed 1
+        if read_option @canopy_prompts_installed; then
+            # Upgrade v1.0.0 tables on reload, preserving user edits.
+            [[ $value == 1 ]] || return 0
+            for table in canopy-edit canopy-confirm; do
+                prompt_table_owned "$table" || continue
+                prompt_cancel_keys "$table" | tmux source-file -
+                tmux set -g "@canopy_keys_$table" "$(tmux list-keys -T "$table" | cksum)"
+            done
+        else
+            for table in canopy-edit canopy-confirm; do
+                if tmux list-keys -T "$table" >/dev/null 2>&1; then
+                    echo "Canopy: $table key table is already in use." >&2
+                    return 1
+                fi
+            done
+            prompt_keys | tmux source-file -
+            for table in canopy-edit canopy-confirm; do
+                tmux set -g "@canopy_keys_$table" "$(tmux list-keys -T "$table" | cksum)"
+            done
+        fi
+        tmux set -g @canopy_prompts_installed 2
     elif read_option @canopy_prompts_installed; then
         for table in canopy-edit canopy-confirm; do
-            saved=$(tmux show -gqv "@canopy_keys_$table")
-            current=$(tmux list-keys -T "$table" 2>/dev/null | cksum)
-            if [[ $saved == "$current" ]]; then tmux unbind-key -aqT "$table"; fi
+            if prompt_table_owned "$table"; then tmux unbind-key -aqT "$table"; fi
             tmux set -gu "@canopy_keys_$table"
         done
         while read -r name _; do
@@ -79,19 +97,20 @@ prompt_controls() {
 prompt_command() {
     local op=$1 pid=$2 tty=$3 target=${4:-} input='' label table=canopy-edit
     [[ $pid =~ ^[0-9]+$ ]] || return 1
+    # A v1.0.0 cancellation still queued during an upgrade is obsolete.
+    if [[ $op == cancel ]]; then return 0; fi
     local context session result
     context=$(tmux list-clients -F '#{client_pid} #{session_id} #{side-status}' | awk -v pid="$pid" '$1 == pid {print $2, $3}')
     session=${context% *}
     [[ $session =~ ^\$[0-9]+$ && $context != *' off' ]] || return 0
     read_option @canopy_prompts_installed || return 0
-    if [[ $op == accept || $op == cancel ]]; then
+    if [[ $op == accept ]]; then
         input=$(tmux show -gqv "@canopy_input_$pid")
         target=$(tmux show -gqv "@canopy_target_$pid")
-        if [[ $op == accept ]]; then op=$(tmux show -gqv "@canopy_action_$pid"); fi
+        op=$(tmux show -gqv "@canopy_action_$pid")
         tmux set -gu "@canopy_input_$pid" \; set -gu "@canopy_label_$pid" \; \
             set -gu "@canopy_action_$pid" \; set -gu "@canopy_target_$pid"
         case $op in
-            cancel) return 0 ;;
             kill-window) [[ $target =~ ^@[0-9]+$ ]] || return 1; tmux kill-window -t "$target"; return ;;
             kill-pane) [[ $target =~ ^%[0-9]+$ ]] || return 1; tmux kill-pane -t "$target"; return ;;
         esac
