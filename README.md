@@ -8,7 +8,7 @@ targets. The sidebar needs no dedicated pane, fzf or background daemon.
 
 Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
 Check support inside tmux with `tmux show-options -gv side-status`.
-An answer of `off` means the option is available.
+If it prints `off`, `left` or `right`, your build supports the panel.
 
 **Upgrading from Canopy 0.x?** Read the [upgrade guide](#upgrading-from-canopy-0x)
 before updating. The [legacy branch](https://github.com/jonmosco/tmux-canopy/tree/legacy)
@@ -45,6 +45,7 @@ set -g @canopy_before_modules 'sync manual'
 set -g @canopy_after_modules 'splits git task'
 set -g @canopy_drawer_controls on
 set -g @canopy_drawer_color '#AA99FF'
+set -g @canopy_drawer_text_color '#E2E0EE'
 run-shell './examples/git.tmux'
 run-shell './examples/task.tmux'
 run-shell './tmux-canopy.tmux'
@@ -111,12 +112,15 @@ Add these lines before TPM starts, reload your configuration and press
 ```tmux
 set -g side-status left
 set -g side-status-width 28
+set -g @canopy_views on
 set -g @canopy_before_modules 'sync manual'
 set -g @canopy_after_modules 'splits'
 set -g @canopy_header_modules 'mode'
 set -g @canopy_session_modules 'clients'
 set -g @plugin 'jonmosco/tmux-canopy'
 ```
+
+Press **prefix + Alt-b** to browse, then **Enter** to select a target.
 
 For a local checkout replace the plugin line with
 `run-shell '~/repos/tmux-canopy/tmux-canopy.tmux'`. Reload after changing
