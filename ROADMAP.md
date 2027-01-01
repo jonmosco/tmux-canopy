@@ -1,6 +1,6 @@
 # Canopy implementation roadmap
 
-Canopy 1.0 adopts the native tmux 3.9 sidebar developed in tmux-sideboard.
+Canopy 1.0 adopts the native tmux 3.9 sidebar.
 The initial implementation includes named slots, reversible setup, native
 built-ins, Git and task examples and isolated rendered tests. Open items
 include additional coverage for features already shipped. Follow [the architecture](ARCHITECTURE.md)
@@ -30,7 +30,7 @@ agent support. Each stage ends with a testable release criterion.
 - [x] Run macOS and Linux checks and configure Linux CI with pinned tmux.
 - [ ] Expand automated style assertions and test several additional themes.
 
-## Drawer release · Sideboard v0.2.0
+## Native drawers
 
 - [x] Render a bottom-aligned drawer with theme-aware borders, per-session
   selection, height controls and independent third-party views.
@@ -38,7 +38,7 @@ agent support. Each stage ends with a testable release criterion.
 - [x] Publish local Git counts and upstream divergence on explicit refresh
   or optional tmux events. Keep terminal previews on demand.
 
-## Drawer providers · Sideboard v0.3.0
+## Drawer providers
 
 - [x] Register executable providers with native row limits, scopes, watches and cleanup.
 - [x] Add Tasks, SSH, Agents and System drawers and validate pane jump targets.

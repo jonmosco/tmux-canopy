@@ -97,13 +97,6 @@ git fetch origin
 git switch legacy
 ```
 
-### Moving from tmux-sideboard
-
-Run `./sideboard.tmux unload` from the Sideboard checkout before switching.
-Unload any enabled example providers there too. Replace `@sideboard_` with
-`@canopy_` in options and theme slots, and update paths to `tmux-canopy.tmux`.
-Load only one native sidebar plugin.
-
 ## Quick start
 
 Add these lines before TPM starts, reload your configuration and press

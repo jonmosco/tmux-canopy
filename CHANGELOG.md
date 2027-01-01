@@ -2,8 +2,8 @@
 
 ## 1.0.0 - 2027-01-01
 
-Canopy now extends tmux 3.9’s native `side-status` panel. The native code
-and history come from tmux-sideboard. See the [upgrade guide](README.md#upgrading-from-canopy-0x)
+Canopy now extends tmux 3.9’s native `side-status` panel.
+See the [upgrade guide](README.md#upgrading-from-canopy-0x)
 before changing an existing installation.
 
 - Browse sessions, windows and panes with keyboard navigation, full-row
