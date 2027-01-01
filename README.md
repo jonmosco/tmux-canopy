@@ -10,10 +10,26 @@ This project is new and takes some of the lessons learned from the development o
 Requires Bash and a tmux build with `side-status` (tested on 3.9-rc).
 The default is manual pane badges. All other modules are opt-in.
 
-![Captured sidebar showing a sync warning, two panes and a failed task](docs/sidebar.svg)
+![Enable tmux’s native left sidebar, load Sideboard and open the Git drawer. After staging README.md and refreshing, the staged count changes from zero to one.](docs/sideboard.gif)
 
-The preview reproduces five rows from the rendered test grid. The test
-uses a sample footer and an intentionally failed command.
+<details>
+<summary>Try the demo from a local checkout</summary>
+
+Run these commands inside tmux from the root of the Sideboard checkout.
+The `[2]` next to `editor` in the demo is the pane count for that window.
+
+```sh
+tmux set -g side-status left
+tmux set -g @sideboard_after_modules splits
+tmux run ./examples/git.tmux
+tmux run ./sideboard.tmux
+./sideboard.tmux drawer git
+```
+
+After making or staging changes, run `./examples/git-refresh` to update the
+counts. You can also [refresh visible drawers automatically](#refresh-visible-drawers).
+
+</details>
 
 ## Quick start
 
