@@ -140,6 +140,51 @@ if command -v less >/dev/null; then
     wait_for 'PANE  %1' 'Preview %1'
 fi
 [[ $(tmux list-panes -a | wc -l) -eq 3 ]]
+# The footer owns the last available row independently of the drawer.
+drawer reset
+tmux set -g @sideboard_footer_position bottom
+tmux set -g @sideboard_footer_modules 'date clock'
+./sideboard.tmux
+wait_for "$(date '+%a %b %d  %H:%M')"
+tmux set -g @sideboard_date_format 'Today %Y'
+tmux set -g @sideboard_clock_format 'Hour %H'
+stamp=$(date '+Today %Y  Hour %H')
+wait_for "$stamp"
+footer_row() {
+    local i
+    for ((i=0;i<60;i++)); do
+        if outer_tmux capture-pane -p | sed -n "${1}p" | grep -Fq "$stamp"; then return 0; fi
+        sleep .05
+    done
+    outer_tmux capture-pane -p >&2
+    exit 1
+}
+footer_row 20
+drawer pane
+wait_row 15 '╭─ ▣ PANE'
+footer_row 20
+tmux set -g @sideboard_drawer_position tree
+wait_row 5 '╭─ ▣ PANE'
+footer_row 20
+tmux set -g status 2
+footer_row 18
+tmux set -gu @sideboard_drawer_position
+tmux set -g @sideboard_views on
+./sideboard.tmux
+./sideboard.tmux view outline "\$0"
+wait_for outline
+footer_row 18
+drawer reset
+footer_row 18
+tmux set -g status off
+outer_tmux resize-window -y 10
+footer_row 10
+drawer pane
+footer_row 10
+wait_for "$stamp" 'PANE'
+tmux set -g @sideboard_footer_position invalid
+if ./sideboard.tmux 2>/dev/null; then exit 1; fi
+footer_row 10
 tmux bind M-d display-message replacement
 ./sideboard.tmux unload
 [[ $(tmux list-keys -T prefix M-d) == *replacement* ]]

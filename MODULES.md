@@ -24,10 +24,11 @@ redraw. Do not overwrite another plugin's option on unload.
 | --- | --- |
 | before, after | Window and active pane, with explicit pane loops available |
 | session | Each native session label, when present |
-| header, footer | Current client at the top or after the native list |
+| header, footer | Current client at the top, after the native list or pinned at the bottom |
 
 Include conditional spacing in the module. A footer expects a template
-ending in a native newline. Header and footer use tmux truthiness, so a
+ending in a native newline. Set `@sideboard_footer_position bottom` to
+center the row below the drawer. Header and footer use tmux truthiness, so a
 single literal zero is hidden. Names of built-ins are reserved. Unknown
 IDs expand to nothing. See [task](examples/task.tmux) for pane reduction
 and [git](examples/git.tmux) for a path-scoped snapshot.

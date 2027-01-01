@@ -93,12 +93,37 @@ Set a list to `''` to disable it. Duplicate names in one list appear once.
 | `history` | after | Active pane's scrollback usage and limit |
 | `layout` | after | Columns, rows, mixed splits or single-pane dimensions |
 | `mode` | header | `PREFIX`, `COPY`, `MODE` or `NORMAL` for this client |
+| `date`, `clock` | footer | Local date and time on the tmux server |
 | `clients` | session | Attached count above one on native session headers |
 
 The default tree shows session headers only with multiple sessions. Client
 counts update on the next native redraw, which can lag after attachment.
-The optional `@sideboard_footer_modules` row follows the list, so it can
-appear above the bottom edge of a short tree.
+The `mode` header shows `NORMAL` during ordinary input, `PREFIX` while
+tmux waits for a key, `COPY` in copy mode and `MODE` in other pane modes.
+
+### Date and clock at the bottom
+
+To move the time into the sidebar, add these lines before Sideboard loads.
+Leave out `status off` to keep the horizontal bar too.
+
+```tmux
+set -g status off
+set -g status-interval 5
+set -g @sideboard_footer_position bottom
+set -g @sideboard_footer_modules 'date clock'
+set -g @sideboard_date_format '%a %b %d'
+set -g @sideboard_clock_format '%H:%M'
+```
+
+The default footer position (`tree`) follows the last list row. With
+`bottom`, Sideboard centers the footer on the last available row, below
+any open drawer. Both positions accept custom modules. Use `clock` alone
+for a narrow sidebar.
+
+The example shows the default date and clock formats. For a 12-hour clock
+use `%I:%M %p`. tmux expands these formats on native redraws. The example
+sets the global redraw interval to five seconds. For seconds, use
+`%H:%M:%S` and set `status-interval` to `1`.
 
 ## Native views and keyboard browsing
 

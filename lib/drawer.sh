@@ -120,7 +120,8 @@ compile_drawer() {
         else drawer_body='#{?#{==:#{@sideboard_drawer_mode},'"${drawer_ids[i]}"'},'"$view"','"$drawer_body"'}'
         fi
     done
-    drawer_body='#{?#{e|>=:#{client_height},#{e|+:'$size',6}},'"$drawer_body"',}'
+    drawer_fits='#{e|>=:#{client_height},#{e|+:'$size',6}}'
+    drawer_body='#{?'"$drawer_fits,$drawer_body"',}'
 }
 
 drawer_clear() {
@@ -234,7 +235,7 @@ drawer_command() {
 
 # tmux places bottom rows immediately after a short list. Measure the expanded
 # rows per client, then fill only unused space outside the scrolling range.
-drawer_padding() {
+sidebar_padding() {
     local tree=$1 rows height markers=0 separator=$'\037'
     [[ $tree != *'#[list=left-marker]'* ]] || markers=$((markers+1))
     [[ $tree != *'#[list=right-marker]'* ]] || markers=$((markers+1))
@@ -249,5 +250,5 @@ drawer_padding() {
     local offset=$((markers-1))
     if [[ $views == on ]]; then offset='#{?@sideboard_view_body,1,'$offset'}'; fi
     height='#{e|+:'"$height"','$offset'}'
-    padding='#{?#{!=:#{@sideboard_drawer_position},tree},#{R:#[nl],#{e|-:'"$height"','"$rows"'}},}'
+    padding='#{R:#[nl],#{e|-:'"$height"','"$rows"'}}'
 }

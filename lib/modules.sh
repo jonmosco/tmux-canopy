@@ -29,6 +29,8 @@ compile_slot() {
             layout)
                 # tmux 3.9 serializes split nodes as h and v in the layout JSON.
                 fragment='#{?#{m:*"t":"h"*,#{window_layout}},#{?#{m:*"t":"v"*,#{window_layout}}, mixed, columns},#{?#{m:*"t":"v"*,#{window_layout}}, rows, #{window_width}×#{window_height}}}' ;;
+            date) fragment='#{T:#{?@sideboard_date_format,#{@sideboard_date_format},%a %b %d}}' ;;
+            clock) fragment='#{T:#{?@sideboard_clock_format,#{@sideboard_clock_format},%H:%M}}' ;;
             mode) fragment='#{?client_prefix,PREFIX,#{?pane_in_mode,#{?#{==:#{pane_mode},copy-mode},COPY,MODE},NORMAL}}' ;;
             clients) fragment='#{?#{>:#{session_attached},1}, (#{session_attached} clients),}' ;;
             *) kind=external; fragment='#{E:@sideboard_module_'$id'}' ;;
@@ -37,6 +39,9 @@ compile_slot() {
         if [[ $kind == builtin ]]; then
             fragment='#{?@sideboard_override_'$id',#{E:@sideboard_override_'$id'},'$fragment'}'
         fi
+        case $seen in
+            *' date clock '|*' clock date ') compiled+='  ' ;;
+        esac
         compiled+="$fragment"
     done <<< "${list// /$'\n'}"
 }

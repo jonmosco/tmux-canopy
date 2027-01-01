@@ -90,6 +90,11 @@ for slot in "${slots[@]}"; do
         session) session=$compiled ;;
     esac
 done
+footer_position=$(tmux show -gqv @sideboard_footer_position)
+case $footer_position in
+    ''|tree|bottom) ;;
+    *) echo 'Sideboard: footer position must be tree or bottom.' >&2; exit 1 ;;
+esac
 load_palette
 if [[ $action == doctor ]]; then exit 0; fi
 views=$(tmux show -gqv @sideboard_views)

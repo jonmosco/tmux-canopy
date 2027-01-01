@@ -43,13 +43,24 @@ compose_format() {
         format='#{?@sideboard_view_body,#{E:@sideboard_view_body},#{T:@sideboard_theme}}'
     fi
     if [[ -n $header ]]; then format='#{?#{E:@sideboard_header},#{E:@sideboard_header}#[nl],}'$format; fi
-    local gap=''
+    local gap='' at_tree='#{==:#{@sideboard_drawer_position},tree}'
+    sidebar_padding "$theme"
+    if [[ -n $footer && $footer_position == bottom ]]; then
+        # Measure only visible rows. Move the gap below a tree-positioned
+        # drawer, or above a bottom-positioned drawer and the pinned footer.
+        local visible='#{&&:#{==:'"$drawer_state"',on},'"$drawer_fits"'}'
+        local panel='#{?'"$visible"',#{E:@sideboard_drawer_body}#{?#{E:@sideboard_footer},#[nl],},}'
+        local bottom='#{?#{E:@sideboard_footer},#[default]#[align=centre]#{E:@sideboard_footer},}'
+        measure=$format$panel$bottom
+        format+='#[nolist]#{?'"$at_tree"','"$panel$padding,$padding$panel"'}'$bottom
+        return
+    fi
     if [[ -n $footer ]]; then
         format=$format'#{?#{E:@sideboard_footer},#[nolist]#{E:@sideboard_footer},}'
         gap='#{?#{E:@sideboard_footer},#[nl],}'
     fi
     measure=$format$gap'#{E:@sideboard_drawer_body}'
-    drawer_padding "$theme"
+    padding='#{?'"$at_tree"',,'"$padding"'}'
     format+='#{?#{==:'"$drawer_state"',on},#[nolist]'"$gap$padding"'#{E:@sideboard_drawer_body},}'
 }
 
