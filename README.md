@@ -12,7 +12,7 @@ The default is manual pane badges. All other modules are opt-in.
 
 ![Stock tmux side-status becomes a themed sidebar with Sideboard pane counts, task badges, an expandable outline, a Git drawer and a pinned window.](docs/sideboard.gif)
 
-The demo starts with tmux’s default sidebar. Dracula Pro adds the colors
+The demo starts with tmux’s default sidebar. Dracula adds the colors
 and toolbar. Sideboard adds split counts, task badges, a browsable pane
 tree, the Git drawer and pinned windows.
 
@@ -25,7 +25,7 @@ Inside tmux, start in the root of the checkout and open the native sidebar.
 tmux set -g side-status left
 ```
 
-The recording loads a personal Dracula Pro sidebar from `~/dracula.conf`.
+The recording loads a personal Dracula sidebar from `~/dracula.conf`.
 This theme is optional and isn't bundled. Skip that step for the default
 look, or load your own [sidebar theme](#themes-and-removal) before Sideboard.
 
@@ -130,7 +130,7 @@ the outline from your theme.
 
 Pinned entries sort first in the outline, windows and sessions views.
 Views use native mouse ranges, the configured modules, header, footer and
-drawer. With the slot-aware Dracula Pro sidebar, all five views inherit
+drawer. With the slot-aware Dracula sidebar, all five views inherit
 the toolbar, scroll markers, row colors and icons. The underline follows
 the browsing cursor while the active window keeps its highlight. Other
 layouts use the portable view renderer. Press `q` while browsing to
@@ -191,6 +191,66 @@ for a second click before cycling. The popup requires `less`. Use
 `./sideboard.tmux drawer pane`, `git` or `preview` to select a view directly.
 Each session remembers its selection, visibility and height until
 `./sideboard.tmux drawer reset` restores the configured defaults.
+
+### Additional drawers
+
+Add any of these providers to the list **before** loading Sideboard, then
+reload tmux. The default list remains `pane git preview`.
+
+```tmux
+set -g @sideboard_drawer_modules 'pane git tasks ssh agents system preview'
+set -g @sideboard_drawer_controls on
+```
+
+Open a drawer from the checkout with `./sideboard.tmux drawer tasks` or
+press **prefix + Alt-m** to choose one. In Tasks, SSH and Agents the first
+number pair is the window and pane index. Use the menu's **Jump to row**
+actions or `./sideboard.tmux jump 1` to visit the first result.
+
+| ID | What it shows | Default timed refresh |
+| --- | --- | --- |
+| `tasks` | Latest tracked command in each pane, failures first, then running and successful commands | 5s |
+| `ssh` | Outbound SSH sessions, with optional destination, environment and age | 30s |
+| `agents` | Agents needing input first, then other reported agents and recognized foreground programs | 15s |
+| `system` | CPU, memory, root disk use, load and uptime on the tmux server | 5s |
+
+Tasks, SSH and Agents also follow changes through native tmux monitors.
+Set `@sideboard_tasks_scope`, `@sideboard_ssh_scope` or
+`@sideboard_agents_scope` to `pane` to limit that drawer to the active
+pane. Each defaults to the current session. Use
+`@sideboard_<id>_refresh_interval` to adjust timing. Zero disables periodic
+samples while retaining event updates. Explicitly opening a drawer collects
+a fresh snapshot even with periodic sampling off.
+
+**Tasks** uses OSC 133 events when available. Run `./examples/task make test`
+to track a command explicitly. The wrapper records the executable name,
+timing and exit code. Arguments stay private. Finished OSC-only commands
+are labeled `command`. Set `@sideboard_tasks_min_duration` in seconds to
+hide short commands. Each pane contributes at most one result.
+
+**SSH** recognizes a foreground `ssh` process but cannot infer its host.
+Use `./examples/ssh -p 2222 me@prod-web` in place of `ssh` to display
+the supplied destination. The wrapper accepts an optional port before
+the destination and forwards the remaining arguments to SSH. It does
+not resolve aliases or inspect jump hosts. Optional hostname globs such
+as `set -g @sideboard_ssh_production 'prod-*'` and
+`set -g @sideboard_ssh_staging 'stage-*'` add text labels.
+
+**Agents** requires Python 3. It recognizes foreground commands such as
+`claude`, `codex`, `gemini`, `opencode` and `cursor-agent` as `open`.
+For lifecycle details it reads existing Canopy pane reports. `WAIT` means
+a parent or child needs input, and `+N` counts active children. Reports
+need a matching pane and live process identity and expire after 24 hours.
+The drawer installs no agent hooks and reads no prompts or replies.
+
+**System** uses local macOS or Linux tools. macOS RAM estimates active,
+wired and compressed memory. Linux uses total minus available memory.
+SSH connections do not change which machine is sampled.
+
+Clients sharing a session can see its drawer data, including SSH labels.
+Snapshots live in tmux options until refreshed, removed on reload or
+unloaded. See [the provider API](MODULES.md#executable-drawer-providers)
+to add your own drawer without changing Sideboard.
 
 ### Appearance
 
@@ -332,7 +392,7 @@ Use a side-status capable tmux on PATH and a UTF-8 locale. The tests use
 disposable servers. The module suite needs Git.
 
 ```sh
-shellcheck -x sideboard.tmux tests/*.sh examples/*
+shellcheck -x sideboard.tmux tests/*.sh examples/* drawers/{agents,ssh,system,tasks}
 bash tests/smoke.sh
 bash tests/modules.sh
 bash tests/scale.sh
@@ -341,14 +401,15 @@ bash tests/git.sh
 bash tests/refresh.sh
 bash tests/views.sh
 bash tests/view-theme.sh
+bash tests/providers.sh
 ```
 
 Set `TPM_DIR` to the absolute path of a local TPM checkout for the scale
 test to load Sideboard through TPM. CI builds upstream tmux at `226c9643`
 (next-3.9). The scale test scrolls a right sidebar across 101 windows.
 For a fresh grid capture, run `SIDEBOARD_CAPTURE=/tmp/sidebar.txt bash tests/modules.sh`.
-See [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md) for planned
-agent support.
+See [architecture](ARCHITECTURE.md) and [roadmap](ROADMAP.md) for the
+agent integration roadmap.
 
 ## License
 

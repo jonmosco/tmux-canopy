@@ -17,7 +17,7 @@ key table independently. The session owns the displayed view and cursor,
 and window options hold folds and window pins. Theme mode expands the
 saved decorated template. Both branches share drawer measurement and slots.
 
-At install time, `lib/view-theme.sh` recognizes the slot-aware Dracula Pro
+At install time, `lib/view-theme.sh` recognizes the slot-aware Dracula
 layout by its toolbar, heading, scroll markers and complete range rows.
 It reuses the flat window and pane rows and the session rows as trusted
 tmux formats. Sideboard supplies pin and fold glyphs and moves list focus
@@ -42,17 +42,32 @@ indexed hooks and stores metadata on the source pane. The drawer reads that
 metadata only while the pane directory matches. A popup uses tmux's
 temporary display-popup and a local pager.
 
+### Provider lifecycle
+
+`lib/providers.sh` validates executable descriptors before installing
+drawer formats. Each drawer has a separate render option to keep long
+templates below tmux's message size limit. Only trusted formats get
+recursive expansion. Collectors publish plain text, optionally preceded
+by a pane ID. The core keeps target IDs separate, checks them against
+the session on selection and skips writes for unchanged snapshots.
+
+The optional Agents collector reads the pane fields used by Canopy
+revision `172ce40`. It validates the pane PID, walks process ancestry
+and compares Linux start ticks or macOS process start strings. Its
+24-hour snapshot cutoff and eight-child display limit are conservative
+first steps. The full lifecycle reducer and attention queue remain planned.
+
 ### Optional timed updates
 
 `lib/refresh.sh` installs one named native `set-hook -B` monitor per
 enabled view. It matches attached clients to sessions, checks the active
-view and available height, and returns the current time divided into
-intervals or an empty string. Only changed, nonempty values dispatch
+view and available height, and returns visible target IDs with an optional
+time bucket and provider watch value. Hidden views return an empty string. Only changed, nonempty values dispatch
 work. The handler rechecks visibility and deduplicates linked Git panes.
 Preview rechecks its session and pane before replacing changed rows.
 The monitor runs inside tmux independently of redraws. No external
 scheduler or persistent process is required. Reload replaces subscriptions.
-Disabling an interval or unloading removes the corresponding monitor.
+Disabling an interval preserves any provider watch. Unloading removes owned monitors.
 
 ## Native rendering contract
 

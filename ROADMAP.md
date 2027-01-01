@@ -37,6 +37,13 @@ agent support. Each stage ends with a testable release criterion.
 - [x] Publish local Git counts and upstream divergence on explicit refresh
   or optional tmux events. Keep terminal previews on demand.
 
+## Drawer providers · v0.3.0
+
+- [x] Register executable providers with native row limits, scopes, watches and cleanup.
+- [x] Add Tasks, SSH, Agents and System drawers and validate pane jump targets.
+- [x] Cover a third-party provider, fake SSH, synthetic Canopy reports and hidden refreshes.
+- [ ] Explore opt-in automatic drawer selection and pinning.
+
 ## Native views
 
 - [x] Add window alerts, zoom, marks, pins and active pane metadata.

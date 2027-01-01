@@ -4,14 +4,22 @@ set -eu
 : "${TMUX_PANE:?Run inside tmux}"
 [[ $TMUX_PANE =~ ^%[0-9]+$ ]] || exit 2
 if (( !$# )); then echo 'Usage: task COMMAND [ARG ...]' >&2; exit 2; fi
+started=$(date +%s)
+owner=$(tmux display -p -t "$TMUX_PANE" '#{pane_pid}')
+label=${1##*/}
+[[ $label =~ ^[a-zA-Z0-9_.+-]{1,32}$ ]] || label=task
 token="$$-$RANDOM-$RANDOM"
 tmux set -p -t "$TMUX_PANE" @task_run "$token" \; \
+    set -p -t "$TMUX_PANE" @task_owner "$owner" \; \
+    set -p -t "$TMUX_PANE" @task_label "$label" \; \
+    set -p -t "$TMUX_PANE" @task_started "$started" \; \
     set -p -t "$TMUX_PANE" @task_state running
 finish() {
-    local state=failed
+    local state=failed ended
+    ended=$(date +%s)
     if [[ $1 == 0 ]]; then state="done"; fi
     tmux if-shell -t "$TMUX_PANE" -F "#{==:#{@task_run},$token}" \
-        "set -p -t $TMUX_PANE @task_state $state" || :
+        "set -p -t $TMUX_PANE @task_status $1 ; set -p -t $TMUX_PANE @task_ended $ended ; set -p -t $TMUX_PANE @task_state $state" || :
 }
 trap 'finish "$?"' EXIT
 "$@"

@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# Native format monitors evaluate once a second. A nonempty time bucket
-# changes only at interval boundaries, and only for visible drawer views.
+# Native monitors evaluate once per second. Dispatch only for visible
+# drawers when targets, watched state or the optional time bucket change.
 refresh_interval() {
     local name="@sideboard_${1}_refresh_interval"
-    if ! read_option "$name"; then value=0; fi
+    if ! read_option "$name"; then value=${2:-0}; fi
     if [[ ! $value =~ ^(0|[1-9][0-9]{0,3})$ ]]; then
         printf 'Sideboard: %s must be 0 (off) or 1-9999 seconds.\n' "$name" >&2
         return 1
@@ -21,39 +21,55 @@ refresh_targets() {
     visible='#{&&:'$visible',#{==:'$drawer_state',on}}'
     visible='#{&&:'$visible',#{==:'$active','$mode'}}'
     if [[ $mode == git ]]; then visible='#{&&:'$visible',#{@sideboard_git_helper}}'; fi
+    if [[ -n $watch ]]; then
+        events='#{S:#{?#{&&:'$visible','$clients'},#{session_id}:'$watch',}}'
+    fi
     targets='#{S:#{?#{&&:'$visible','$clients'},#{session_id}:#{pane_id}:'$size' ,}}'
 }
 
 refresh_monitor() {
-    local mode=$1 seconds=$2 hook="@sideboard_tick_$1" command current targets clock
+    local mode=$1 seconds=$2 hook="@sideboard_tick_$1" command current targets clock watch=${3:-} events=''
     command='run-shell -b "#{q:@sideboard_executable} refresh '$mode'"'
     current=$(tmux show -gqv "$hook")
     if [[ -n $current && $current != "$command" ]]; then
         printf 'Sideboard: leaving occupied hook %s unchanged.\n' "$hook" >&2
         return
     fi
-    if [[ $seconds == 0 ]]; then
+    if [[ $seconds == 0 && -z $watch ]]; then
         if [[ $current == "$command" ]]; then
             tmux set-hook -guB "$hook"
-            tmux set -gu "$hook" \; set -gu "${hook}_targets"
+            tmux set -gu "$hook" \; set -gu "${hook}_targets" \; set -gqu "${hook}_events"
         fi
         return
     fi
     refresh_targets "$mode"
     tmux set -g "${hook}_targets" "$targets"
-    clock='#{?#{E:'$hook'_targets},#{e|/:#{T:#{l:%s}},'$seconds'},}'
+    clock=''
+    if [[ $seconds != 0 ]]; then clock='#{e|/:#{T:#{l:%s}},'$seconds'}'; fi
+    # tmux silently records the first monitor sample. Reconcile once
+    # after that sample if a watched drawer was already visible on load.
+    if [[ -n $watch ]]; then
+        clock+='#{e|<:#{T:#{l:%s}},'$(($(date +%s)+3))'}'
+    fi
+    tmux set -g "${hook}_events" "$events"
+    clock='#{?#{E:'$hook'_targets},#{E:'$hook'_targets}#{E:'$hook'_events}'$clock',}'
     tmux set-hook -gT -B "$hook::$clock" "$command"
 }
 
 refresh_visible() {
     local mode=$1 filter session pane drawer_height seen=' '
-    [[ $mode == git || $mode == preview ]] || return 2
+    [[ $mode =~ ^[a-z][a-z0-9_]*$ ]] || return 2
+    local scope
+    scope=$(tmux show -gqv "@sideboard_scope_$mode")
     filter="#{E:@sideboard_tick_${mode}_targets}"
     # Re-evaluate at dispatch, since visibility can change after the tick.
     while IFS=: read -r session pane drawer_height; do
         [[ $session =~ ^\$[0-9]+$ && $pane =~ ^%[0-9]+$ && $drawer_height =~ ^([3-9]|10)$ ]] || continue
         if [[ $mode == preview ]]; then
             drawer_snapshot "$session" "$pane" "$filter" || :
+        elif [[ $mode != git ]]; then
+            provider_collect "$mode" "$session" "$pane" "$filter" || :
+            if [[ $scope == server ]]; then break; fi
         elif [[ $seen != *" $pane "* ]]; then
             seen+="$pane "
             ./examples/git-refresh "$pane" || :

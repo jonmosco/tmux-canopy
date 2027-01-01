@@ -148,6 +148,67 @@ Reserved names include `pane`, `git`, `preview`, `toggle`, `next`, `previous`,
 `reset`, `popup`, `menu`, `taller`, `shorter`, `click`, `cycle` and `choose`.
 The menu assigns numeric shortcuts to the first nine configured views.
 
+## Executable drawer providers
+
+For computed content, register an executable using an absolute path.
+Sideboard runs it directly without interpreting a shell command. Register
+only trusted code. Simple `@sideboard_drawer_module_ID` formats above
+remain supported.
+
+```tmux
+set -g @sideboard_provider_workspace '/absolute/path/to/workspace'
+set -g @sideboard_drawer_modules 'git workspace tasks'
+```
+
+Make the following file executable, reload and run
+`./sideboard.tmux drawer workspace` from the checkout.
+
+```bash
+#!/usr/bin/env bash
+set -eu
+case $1 in
+  describe)
+    echo 'WORKSPACE|◆|session|0'
+    echo '#{session_windows}:#{session_attached}'
+    ;;
+  collect)
+    tmux display -p -t "$2:" 'Windows  #{session_windows}'
+    tmux display -p -t "$2:" 'Clients  #{session_attached}'
+    ;;
+esac
+```
+
+- **Registration** uses the same lowercase IDs as format drawers. The
+  core IDs `pane`, `git` and `preview` are reserved. Explicit executable
+  paths take precedence over format definitions, which in turn take
+  precedence over bundled executables in `drawers/`.
+- **`describe`** runs during setup. Print `TITLE|icon|scope|seconds`
+  with an ASCII title (letters, digits, spaces, underscores or hyphens),
+  a plain icon, scope `pane`, `session` or `server`, and 0–9999 seconds.
+  A second line can contain a trusted native watch format evaluated in
+  each visible session. Use short state identifiers and no shell jobs.
+  Changes trigger collection independently of timed sampling.
+  `@sideboard_ID_refresh_interval` overrides the interval on reload.
+- **`collect SESSION_ID PANE_ID`** runs on explicit selection and when
+  visible monitors fire. Use the supplied IDs, never an implicit current
+  pane. Keep collection short and read-only. Print one plain line per
+  row. A nonzero exit shows `Provider unavailable`. Avoid secrets and
+  control characters. The core keeps up to nine rows of 128 characters,
+  escapes hashes, applies the height budget and supplies the frame.
+- **Targets** are optional. Prefix a line with a pane ID and a tab, for
+  example `printf '%s\tBuild failed\n' "$3"`. Sideboard separates the
+  target from display text. Jump actions validate the ID against the
+  current session. Server-wide providers cannot supply targets.
+- **Lifetime** follows the configured drawer list. Server snapshots are
+  shared, session snapshots are independent, and pane snapshots are
+  hidden when the selection changes. Give pane providers a watch or
+  interval to follow pane changes. With neither, select the drawer again
+  to update it. Reloading after removal or unloading clears owned output,
+  targets and monitors. The registration and provider files stay yours.
+
+See [Tasks](drawers/tasks) for a complete session provider and
+[System](drawers/system) for a server-wide sampler.
+
 ## Lessons from status-line plugins
 
 - [Catppuccin](https://github.com/catppuccin/tmux/blob/main/docs/reference/status-line.md)

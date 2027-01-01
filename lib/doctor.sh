@@ -5,7 +5,7 @@ doctor_header() {
         state='format changed'
         if [[ $current == "$value" ]]; then state=installed; fi
     fi
-    printf 'Sideboard v0.2.0   %s\n' "$state"
+    printf 'Sideboard v0.3.0   %s\n' "$state"
     tmux display-message -p 'tmux #{version}   side-status #{side-status}   width #{side-status-width}'
     if tmux show-options | grep "^side-status-format " >/dev/null; then
         printf 'Session-local format overrides the global template.\n'

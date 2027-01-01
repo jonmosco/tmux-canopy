@@ -31,7 +31,7 @@ drawer_config() {
 # Keep formats native at redraw time. A session override changes the visible
 # row budget without rewriting the shared template for other clients.
 drawer_view() {
-    local id=$1 title icon line i required frame arrows='' row
+    local id=$1 idx=$2 title icon line i required frame arrows='' row
     local -a rows
     case $id in
         pane)
@@ -63,8 +63,12 @@ drawer_view() {
             rows[0]='#{?#{==:#{pane_id},#{@sideboard_snapshot_pane}},#{q/h:@sideboard_snapshot_1},Refresh to capture this pane}'
             ;;
         *)
-            title=$id icon='◆'
-            rows=('#{E:@sideboard_drawer_module_'$id'}')
+            if [[ -n ${workers[idx]} ]]; then
+                provider_rows "$id" "$idx"
+            else
+                title=$id icon='◆'
+                rows=('#{E:@sideboard_drawer_module_'$id'}')
+            fi
             ;;
     esac
     frame='#{?#{!=:#{@sideboard_drawer_icons},off},'"$icon"' ,}'
@@ -104,11 +108,16 @@ compile_drawer() {
         edge='#[push-default]'$accent'│#[default]#[pop-default]  '
         corner='╭─ '
     fi
-    drawer_view "${drawer_ids[0]}"
-    drawer_body=$view
-    for ((i=1;i<${#drawer_ids[@]};i++)); do
-        drawer_view "${drawer_ids[i]}"
-        drawer_body='#{?#{==:#{@sideboard_drawer_mode},'"${drawer_ids[i]}"'},'"$view"','"$drawer_body"'}'
+    provider_plan
+    renders=()
+    for ((i=0;i<${#drawer_ids[@]};i++)); do
+        drawer_view "${drawer_ids[i]}" "$i"
+        renders[i]=$view
+        # Keep providers in separate options to bound tmux message sizes.
+        view='#{E:@sideboard_render_'${drawer_ids[i]}'}'
+        if ((i==0)); then drawer_body=$view
+        else drawer_body='#{?#{==:#{@sideboard_drawer_mode},'"${drawer_ids[i]}"'},'"$view"','"$drawer_body"'}'
+        fi
     done
     drawer_body='#{?#{e|>=:#{client_height},#{e|+:'$size',6}},'"$drawer_body"',}'
 }
@@ -216,6 +225,8 @@ drawer_command() {
         drawer_snapshot "$session" "$pane"
     elif [[ $mode == git && $(tmux show -gqv @sideboard_git_helper) == "$PWD/examples/git-refresh" ]]; then
         ./examples/git-refresh "$pane"
+    else
+        provider_collect "$mode" "$session" "$pane"
     fi
     tmux set -t "$session" @sideboard_drawer_mode "$mode" \; set -t "$session" @sideboard_drawer_open on
 }

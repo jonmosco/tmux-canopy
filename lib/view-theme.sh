@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Dracula Pro's slot-aware sidebar has complete range rows delimited by
+# Dracula's slot-aware sidebar has complete range rows delimited by
 # #[nl]. Use the flat window/pane rows (the last pair of each kind) because
 # filtered and pinned views don't follow the original session tree order.
 clear_view_theme() {

@@ -72,5 +72,19 @@ drawer_menu() {
         # display-menu expands once, then run-shell expands in the caller.
         items+=("$label" "$key" "run-shell -b '##{q:@sideboard_executable} drawer $id ##{q:session_id} ##{q:client_tty}'")
     done
+    # Only numeric, session-checked IDs enter commands. Labels from
+    # providers are never parsed as menu formats or shell fragments.
+    local target keys=abcefghij limit=$((drawer_height-1))
+    if ((drawer_height>=5)) && [[ $(tmux show -gqv @sideboard_drawer_border) != off ]]; then
+        ((--limit))
+    fi
+    if [[ $(tmux display -p -t "$session:" "$drawer_state") == on ]] &&
+       read_option "@sideboard_worker_$mode"; then
+        for ((i=1;i<=limit;i++)); do
+            target=$(tmux show -qv -t "$session" "@sideboard_target_${mode}_$i")
+            [[ $target =~ ^%[0-9]+$ ]] || continue
+            items+=("Jump to row $i  ($target)" "${keys:i-1:1}" "run-shell -b '##{q:@sideboard_executable} jump $i ##{q:session_id} $target $mode'")
+        done
+    fi
     tmux "${items[@]}"
 }

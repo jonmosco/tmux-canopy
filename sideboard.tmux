@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 source lib/modules.sh
 source lib/format.sh
 source lib/doctor.sh
+source lib/providers.sh
 source lib/drawer.sh
 source lib/controls.sh
 source lib/view-theme.sh
@@ -13,11 +14,12 @@ source lib/refresh.sh
 action=${1:-install}
 
 case $action in
+    jump) shift; provider_jump "$@"; exit 0 ;;
     refresh) refresh_visible "${2:-}"; exit 0 ;;
     view) shift; view_command "$@"; exit 0 ;;
     drawer) shift; drawer_command "$@"; exit 0 ;;
     install|doctor|unload|reinstall) ;;
-    *) echo 'Usage: sideboard.tmux [view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
+    *) echo 'Usage: sideboard.tmux [jump|view|drawer|doctor|unload|reinstall]' >&2; exit 2 ;;
 esac
 
 read_option side-status-format || {
@@ -47,8 +49,7 @@ fi
 slots=(before after header footer session)
 if [[ $action == unload ]]; then
     if [[ $current != "$original" ]]; then write_template side-status-format "$original"; fi
-    refresh_monitor git 0
-    refresh_monitor preview 0
+    provider_install
     view_controls off
     drawer_controls off
     while read -r session_id; do
@@ -87,13 +88,10 @@ for slot in "${slots[@]}"; do
     esac
 done
 if [[ $action == doctor ]]; then exit 0; fi
-refresh_interval git
-git_seconds=$value
-refresh_interval preview
-preview_seconds=$value
 views=$(tmux show -gqv @sideboard_views)
 compile_drawer
 compose_format
+provider_install
 if [[ $views == on ]]; then
     write_template @sideboard_theme "$theme"
     compile_view_theme
@@ -109,5 +107,3 @@ write_template @sideboard_installed "$format"
 write_template side-status-format "$format"
 drawer_controls "$(tmux show -gqv @sideboard_drawer_controls)"
 view_controls "$views"
-refresh_monitor git "$git_seconds"
-refresh_monitor preview "$preview_seconds"

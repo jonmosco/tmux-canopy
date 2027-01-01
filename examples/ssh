@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Explicit SSH label, no parsing of arbitrary SSH options or remote commands.
+set -eu
+: "${TMUX_PANE:?Run inside tmux}"
+[[ $TMUX_PANE =~ ^%[0-9]+$ ]] || exit 2
+port=''
+if [[ ${1:-} == -p && ${2:-} =~ ^[0-9]{1,5}$ ]]; then port=":$2"; fi
+if [[ -n $port ]]; then dest=${3:-}; else dest=${1:-}; fi
+if [[ ! $dest =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@:-]*$ ]]; then
+    echo 'Usage: examples/ssh [-p port] [user@]host [command ...]' >&2
+    exit 2
+fi
+token="$$-$RANDOM"
+owner=$(tmux display -p -t "$TMUX_PANE" '#{pane_pid}')
+tmux set -p -t "$TMUX_PANE" @sideboard_ssh_owner "$owner" \; \
+    set -p -t "$TMUX_PANE" @sideboard_ssh_since "$(date +%s)" \; \
+    set -p -t "$TMUX_PANE" @sideboard_ssh_token "$token" \; \
+    set -p -t "$TMUX_PANE" @sideboard_ssh_dest "$dest$port"
+finish() {
+    tmux if-shell -t "$TMUX_PANE" -F "#{==:#{@sideboard_ssh_token},$token}" \
+        "set -pu -t $TMUX_PANE @sideboard_ssh_dest ; set -pu -t $TMUX_PANE @sideboard_ssh_since ; set -pu -t $TMUX_PANE @sideboard_ssh_owner ; set -pu -t $TMUX_PANE @sideboard_ssh_token" || :
+}
+trap finish EXIT
+command ssh "$@"

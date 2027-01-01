@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# One sample per server, independent of which pane is active.
+set -eu
+if [[ $1 == describe ]]; then
+    echo 'SYSTEM|◈|server|5'
+    exit 0
+fi
+export LC_ALL=C
+case $(uname -s) in
+    Linux)
+        cpu_sample() {
+            awk '/^cpu / {printf "%.0f %.0f\n",$2+$3+$4+$5+$6+$7+$8+$9, $5+$6;exit}' /proc/stat
+        }
+        read -r total idle < <(cpu_sample)
+        sleep .2
+        read -r next next_idle < <(cpu_sample)
+        cpu=$((100 - 100*(next_idle-idle)/(next-total)))
+        mem=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t) printf "%.0f",100*(t-a)/t}' /proc/meminfo)
+        load=$(awk '{print $1,$2,$3}' /proc/loadavg)
+        seconds=$(cut -d. -f1 /proc/uptime) ;;
+    Darwin)
+        cpu=$(top -l 1 -n 0 | awk '/CPU usage:/ {printf "%.0f",100-$7}')
+        mem=$(vm_stat | awk -v total="$(sysctl -n hw.memsize)" '
+            /page size/ {size=$8}
+            /Pages active:|Pages wired down:|Pages occupied by compressor:/ {pages+=$NF}
+            END {printf "%.0f",100*pages*size/total}')
+        load=$(sysctl -n vm.loadavg | awk '{print $2,$3,$4}')
+        boot=$(sysctl -n kern.boottime | awk '{print int($4)}')
+        seconds=$(($(date +%s)-boot)) ;;
+    *) echo 'Unsupported platform'; exit 0 ;;
+esac
+disk=$(df -Pk / | awk 'NR==2 {print int($5)}')
+meter() {
+    local i bar=''
+    if [[ ! $2 =~ ^[0-9]+$ ]]; then printf '%-5s unavailable\n' "$1"; return; fi
+    for ((i=0;i<10;i++)); do
+        if ((i*10+5 <= $2)); then bar+='█'; else bar+='░'; fi
+    done
+    printf '%-5s %s %3d%%\n' "$1" "$bar" "$2"
+}
+meter CPU "$cpu"
+meter RAM "$mem"
+meter Disk "$disk"
+printf 'Load  %s\nUp    %dd %02dh %02dm\n' "$load" "$((seconds/86400))" "$((seconds/3600%24))" "$((seconds/60%60))"
